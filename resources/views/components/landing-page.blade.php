@@ -267,12 +267,30 @@
              4 & 5. 3D FLOATING PLATE CATEGORIES + LIVE FEATURED RESTAURANTS
              Combines 3D dish pedestals & 3D character food cards with live GET /restaurants data
         ========================================================== --}}
+        @php
+            $defaultLocation = null;
+            if (auth()->check() && auth()->user()->hasRole('customer')) {
+                $defaultAddress = auth()->user()->customerAddresses()
+                    ->where('is_default', true)
+                    ->whereNotNull('latitude')
+                    ->whereNotNull('longitude')
+                    ->first();
+
+                if ($defaultAddress) {
+                    $defaultLocation = [
+                        'lat' => (float) $defaultAddress->latitude,
+                        'lng' => (float) $defaultAddress->longitude,
+                    ];
+                }
+            }
+        @endphp
         <div
             x-data="{
                 ...huhuFeaturedRestaurants({
                     endpoint: @js(route('restaurants.index')),
                     detailBaseUrl: @js(url('/restaurants')),
                     limit: 10,
+                    fallbackLocation: @js($defaultLocation),
                 }),
                 activeCategory: 'all',
                 categories: [

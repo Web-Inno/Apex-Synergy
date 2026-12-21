@@ -1,9 +1,27 @@
 <x-public-layout title="Restaurant Details — HuHu Food Delivery" active-nav="restaurants">
+    @php
+        $defaultLocation = null;
+        if (auth()->check() && auth()->user()->hasRole('customer')) {
+            $defaultAddress = auth()->user()->customerAddresses()
+                ->where('is_default', true)
+                ->whereNotNull('latitude')
+                ->whereNotNull('longitude')
+                ->first();
+
+            if ($defaultAddress) {
+                $defaultLocation = [
+                    'lat' => (float) $defaultAddress->latitude,
+                    'lng' => (float) $defaultAddress->longitude,
+                ];
+            }
+        }
+    @endphp
     <div
         x-data="huhuRestaurantDetail({
             endpoint: @js(route('restaurants.index')),
             detailBaseUrl: @js(url('/restaurants')),
             slug: @js($slug),
+            fallbackLocation: @js($defaultLocation),
         })"
         class="py-8 sm:py-12"
     >
@@ -71,7 +89,12 @@
                 </div>
                 <h1 class="font-display font-bold text-2xl text-[#171717]">Restaurant Not Found</h1>
                 <p class="mt-2 text-sm text-[#777777] leading-relaxed">
-                    We couldn't find an approved restaurant with slug <code class="font-mono text-xs bg-[#FFFBE6] px-2 py-0.5 rounded-md text-[#171717]" x-text="slug"></code>. It may no longer be listed or hasn't been approved yet.
+                    <template x-if="locationFiltered">
+                        <span>We couldn't find an approved restaurant with slug <code class="font-mono text-xs bg-[#FFFBE6] px-2 py-0.5 rounded-md text-[#171717]" x-text="slug"></code> delivering near you. It may be outside your delivery area or no longer listed.</span>
+                    </template>
+                    <template x-if="!locationFiltered">
+                        <span>We couldn't find an approved restaurant with slug <code class="font-mono text-xs bg-[#FFFBE6] px-2 py-0.5 rounded-md text-[#171717]" x-text="slug"></code>. It may no longer be listed or hasn't been approved yet.</span>
+                    </template>
                 </p>
                 <div class="mt-6">
                     <a
