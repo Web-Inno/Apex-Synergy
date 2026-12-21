@@ -36,11 +36,26 @@ class RegisteredUserController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
+        $verifiedOtp = $request->session()->get('sms_otp_verified');
+        $verifiedPhone = is_array($verifiedOtp) ? ($verifiedOtp['phone'] ?? null) : null;
+
+        if ($verifiedPhone && User::where('phone', $verifiedPhone)->exists()) {
+            throw ValidationException::withMessages([
+                'email' => 'An account with this phone number already exists. Please sign in instead.',
+            ]);
+        }
+
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
+            'phone' => $verifiedPhone,
             'password' => Hash::make($request->password),
         ]);
+
+        if ($verifiedPhone) {
+            $user->forceFill(['phone_verified_at' => now()])->save();
+            $request->session()->forget('sms_otp_verified');
+        }
 
         $user->ensureCustomerRoleAndProfile();
         $user->recordLogin();

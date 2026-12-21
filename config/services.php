@@ -38,7 +38,23 @@ return [
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+
+        // Optional override. When null, the callback URI is derived from the
+        // current request (see SocialAuthController::redirectUri) so the
+        // localhost / 127.0.0.1 / production hosts all resolve correctly.
         'redirect' => env('GOOGLE_REDIRECT_URI'),
+    ],
+
+    'sms' => [
+        // "log" writes SMS messages to storage/logs/laravel.log for local dev.
+        // Set SMS_DRIVER=twilio and fill the Twilio values below for real SMS.
+        'driver' => env('SMS_DRIVER', 'log'),
+
+        'twilio' => [
+            'account_sid' => env('TWILIO_ACCOUNT_SID'),
+            'auth_token' => env('TWILIO_AUTH_TOKEN'),
+            'from' => env('TWILIO_FROM'),
+        ],
     ],
 
 ];

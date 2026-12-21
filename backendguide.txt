@@ -135,10 +135,11 @@ PRIORITY 2: AUTHENTICATION, SECURITY & RBAC
     - GET/POST /register, /login, /forgot-password, /reset-password
     - GET /auth/{provider}/redirect, /auth/{provider}/callback
     - GET/POST /login/otp, /login/otp/verify (throttled: 5/min & 10/min)
+    - POST /auth/sms-otp/request, /auth/sms-otp/verify (throttled: 5/min & 10/min)
     - GET/POST /register/restaurant        (with NRC + private document uploads)
     - GET/POST /register/delivery-partner  (with NRC + private document uploads)
   Controllers : RegisteredUserController, AuthenticatedSessionController,
-                SocialAuthController, OtpAuthController,
+                SocialAuthController, OtpAuthController, SmsOtpController,
                 RestaurantRegisterController, DeliveryPartnerRegisterController
   Requests    : LoginRequest (5 fails -> 15 min DB lock),
                 RestaurantRegisterRequest, DeliveryPartnerRegisterRequest

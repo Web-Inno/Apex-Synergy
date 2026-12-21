@@ -38,7 +38,7 @@ class SiteSettingsAndPagesSeeder extends Seeder
             [
                 'version' => '1.0.0',
                 'title' => 'Merchant Content Policy',
-                'content' => 'Apex Synergy is a food-only marketplace. Merchants may list only lawful prepared food, beverages, and meal-related items. Illegal drugs, controlled substances, weapons, ammunition, explosives, counterfeit goods, and other illegal or dangerous non-food goods are strictly prohibited and will result in item rejection or suspension.',
+                'content' => 'HuHu is a food-only marketplace. Merchants may list only lawful prepared food, beverages, and meal-related items. Illegal drugs, controlled substances, weapons, ammunition, explosives, counterfeit goods, and other illegal or dangerous non-food goods are strictly prohibited and will result in item rejection or suspension.',
                 'meta_description' => 'Food-only marketplace rules and prohibited items policy for merchants.',
                 'is_published' => true,
                 'is_demo' => false,
@@ -53,9 +53,9 @@ class SiteSettingsAndPagesSeeder extends Seeder
         $demoPages = [
             [
                 'slug' => 'about-us',
-                'title' => 'About Apex Synergy (Demo)',
+                'title' => 'About HuHu (Demo)',
                 'content' => 'Demo placeholder content describing the online food ordering and delivery platform.',
-                'meta_description' => 'Learn more about Apex Synergy.',
+                'meta_description' => 'Learn more about HuHu.',
                 'sort_order' => 1,
                 'faqs' => [
                     ['question' => 'How does delivery work?', 'answer' => 'Choose a nearby online branch, place your order, and track your rider live.'],
@@ -65,7 +65,7 @@ class SiteSettingsAndPagesSeeder extends Seeder
                 'slug' => 'contact-us',
                 'title' => 'Contact Us (Demo)',
                 'content' => 'Demo placeholder content for customer and partner support inquiries.',
-                'meta_description' => 'Contact Apex Synergy support.',
+                'meta_description' => 'Contact HuHu support.',
                 'sort_order' => 2,
                 'faqs' => [
                     ['question' => 'How can I reach support?', 'answer' => 'Use the contact details shown on this page or open a support ticket after signing in.'],
@@ -75,7 +75,7 @@ class SiteSettingsAndPagesSeeder extends Seeder
                 'slug' => 'privacy-policy',
                 'title' => 'Privacy Policy (Demo)',
                 'content' => 'Demo privacy policy placeholder. Replace with reviewed legal text before production launch.',
-                'meta_description' => 'Privacy policy for Apex Synergy.',
+                'meta_description' => 'Privacy policy for HuHu.',
                 'sort_order' => 3,
                 'faqs' => [],
             ],
@@ -83,7 +83,7 @@ class SiteSettingsAndPagesSeeder extends Seeder
                 'slug' => 'cookie-policy',
                 'title' => 'Cookie Policy (Demo)',
                 'content' => 'Demo cookie policy placeholder. Replace with reviewed legal text before production launch.',
-                'meta_description' => 'Cookie policy for Apex Synergy.',
+                'meta_description' => 'Cookie policy for HuHu.',
                 'sort_order' => 4,
                 'faqs' => [],
             ],
@@ -91,7 +91,7 @@ class SiteSettingsAndPagesSeeder extends Seeder
                 'slug' => 'terms-and-conditions',
                 'title' => 'Terms and Conditions (Demo)',
                 'content' => 'Demo terms and conditions placeholder. Replace with reviewed legal text before production launch.',
-                'meta_description' => 'Terms and conditions for Apex Synergy.',
+                'meta_description' => 'Terms and conditions for HuHu.',
                 'sort_order' => 5,
                 'faqs' => [],
             ],

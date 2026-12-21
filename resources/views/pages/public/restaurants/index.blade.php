@@ -8,6 +8,22 @@
         ['label' => 'Soup', 'value' => 'soup'],
         ['label' => 'Pizza', 'value' => 'pizza'],
     ];
+
+    $defaultLocation = null;
+    if (auth()->check() && auth()->user()->hasRole('customer')) {
+        $defaultAddress = auth()->user()->customerAddresses()
+            ->where('is_default', true)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->first();
+
+        if ($defaultAddress) {
+            $defaultLocation = [
+                'lat' => (float) $defaultAddress->latitude,
+                'lng' => (float) $defaultAddress->longitude,
+            ];
+        }
+    }
 @endphp
 
 <x-public-layout title="Browse Restaurants — HuHu Food Delivery" active-nav="restaurants">
@@ -15,6 +31,7 @@
         x-data="huhuRestaurantDirectory({
             endpoint: @js(route('restaurants.index')),
             detailBaseUrl: @js(url('/restaurants')),
+            fallbackLocation: @js($defaultLocation),
         })"
     >
         {{-- =========================================================
@@ -100,11 +117,32 @@
         ========================================================== --}}
         <section class="py-10 sm:py-14">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+                {{-- Nearby Location Banner --}}
+                <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl bg-[#FFFBE6] border border-[#FFD900] px-4 sm:px-5 py-3.5">
+                    <div class="flex items-start sm:items-center gap-2.5 text-xs sm:text-sm font-semibold text-[#171717]">
+                        <span class="mt-0.5 sm:mt-0 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white border border-[#FFD900] text-[#171717]">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            </svg>
+                        </span>
+                        <span x-text="locationSummary"></span>
+                    </div>
+                    <button
+                        type="button"
+                        @click="useMyLocation()"
+                        :disabled="locationStatus === 'requesting' || loading"
+                        class="shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-[#171717] hover:bg-[#2a2a2a] disabled:opacity-50 text-white font-bold text-xs sm:text-sm px-4 py-2.5 transition-all"
+                    >
+                        <span>Use My Location</span>
+                    </button>
+                </div>
+
                 {{-- Status / Summary Bar --}}
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-7 pb-5 border-b border-[#ECE8DE]">
                     <div class="text-sm font-semibold text-[#171717]">
                         <template x-if="loading">
-                            <span class="text-[#777777]">Loading approved restaurants...</span>
+                            <span class="text-[#777777]">Loading nearby approved restaurants...</span>
                         </template>
                         <template x-if="!loading && !error && !isSearching && meta.total > 0">
                             <span>
@@ -113,7 +151,7 @@
                             </span>
                         </template>
                         <template x-if="!loading && !error && !isSearching && meta.total === 0">
-                            <span class="text-[#777777]">0 approved restaurants found</span>
+                            <span class="text-[#777777]">0 nearby approved restaurants found</span>
                         </template>
                         <template x-if="!loading && !error && isSearching">
                             <span>
@@ -208,7 +246,7 @@
                     </div>
                     <h2 class="font-display font-bold text-xl text-[#171717]">No Approved Restaurants Yet</h2>
                     <p class="mt-2 text-sm text-[#777777]">
-                        New restaurant partners are onboarding now. Own a local kitchen? Join HuHu today!
+                        We couldn't find any approved restaurant partners delivering near your selected location. Try turning on location or check back soon.
                     </p>
                     <a
                         href="{{ route('home') }}#choose-role"
