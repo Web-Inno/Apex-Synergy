@@ -2,10 +2,12 @@ import './bootstrap';
 
 import Alpine from 'alpinejs';
 import { huhuAuthFlow } from './auth-flow';
+import { huHuAuth } from './huhu-auth';
 import { apexRealtime } from './realtime';
 
 window.Alpine = Alpine;
 window.huhuAuthFlow = huhuAuthFlow;
+window.HuHuAuth = huHuAuth;
 window.apexRealtime = apexRealtime;
 import {
     huhuFeaturedRestaurants,

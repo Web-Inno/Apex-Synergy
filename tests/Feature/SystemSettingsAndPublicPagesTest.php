@@ -43,7 +43,7 @@ test('settings allowlist rejects arbitrary keys and invalid typed values', funct
     // Valid update persists and immediately invalidates public cache
     $this->getJson(route('settings.public'))
         ->assertOk()
-        ->assertJsonPath('data.site_name', 'Apex Synergy');
+        ->assertJsonPath('data.site_name', 'HuHu');
 
     $this->actingAs($admin)
         ->putJson(route('admin.settings.upsert'), [
@@ -145,7 +145,7 @@ test('public pages and faqs support slug lookup, publish gating, and fallback pl
     $this->getJson(route('about'))
         ->assertOk()
         ->assertJsonPath('page', 'about')
-        ->assertJsonPath('site.site_name', 'Apex Synergy');
+        ->assertJsonPath('site.site_name', 'HuHu');
 
     $this->getJson(route('contact'))
         ->assertOk()
@@ -209,7 +209,7 @@ test('admin can dynamically update and publish privacy policy and terms and cond
     $this->actingAs($admin)
         ->patchJson(route('admin.public-pages.update', $privacy), [
             'version' => '2.1.0',
-            'title' => 'Apex Synergy Privacy Policy',
+            'title' => 'HuHu Privacy Policy',
             'content' => 'Updated privacy notice from admin.',
             'is_published' => true,
         ])
@@ -219,7 +219,7 @@ test('admin can dynamically update and publish privacy policy and terms and cond
     $this->actingAs($admin)
         ->patchJson(route('admin.public-pages.update', $terms), [
             'version' => '1.2.0',
-            'title' => 'Apex Synergy Terms & Conditions',
+            'title' => 'HuHu Terms & Conditions',
             'content' => 'Updated terms and conditions from admin.',
             'is_published' => true,
         ])
@@ -229,12 +229,12 @@ test('admin can dynamically update and publish privacy policy and terms and cond
     $this->getJson(route('privacy'))
         ->assertOk()
         ->assertJsonPath('data.version', '2.1.0')
-        ->assertJsonPath('data.title', 'Apex Synergy Privacy Policy')
+        ->assertJsonPath('data.title', 'HuHu Privacy Policy')
         ->assertJsonPath('data.content', 'Updated privacy notice from admin.');
 
     $this->getJson(route('terms'))
         ->assertOk()
         ->assertJsonPath('data.version', '1.2.0')
-        ->assertJsonPath('data.title', 'Apex Synergy Terms & Conditions')
+        ->assertJsonPath('data.title', 'HuHu Terms & Conditions')
         ->assertJsonPath('data.content', 'Updated terms and conditions from admin.');
 });

@@ -152,6 +152,18 @@ Flash Messages & Errors:
              (otp.verify, 10/min)
              Fields: email, code (6 digits)
 
+[Phone / SMS OTP Verification (Registration Flow)]
+  Request  : POST /auth/sms-otp/request (sms-otp.send, 5/min)
+             Fields: countryCode (e.g. +65), phoneNumber, fullPhone, role
+  Verify   : POST /auth/sms-otp/verify (sms-otp.verify, 10/min)
+             Fields: countryCode, phoneNumber, code (4 digits), role
+  Adapter  : resources/js/huhu-auth.js -> window.HuHuAuth
+             requestSmsOtp / resendSmsOtp / verifySmsOtp -> { ok, message, expired? }
+  Delivery : SMS_DRIVER=log writes codes to storage/logs/laravel.log;
+             SMS_DRIVER=twilio uses TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_FROM.
+  Note     : A successful verify stores the phone in the session; POST /register
+             attaches phone + phone_verified_at to the new user.
+
 [Restaurant Registration]
   Metadata : GET /register/restaurant (register.restaurant) -> JSON field list
   Submit   : POST /register/restaurant (register.restaurant.store)
