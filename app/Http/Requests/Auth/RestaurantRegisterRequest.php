@@ -28,8 +28,8 @@ class RestaurantRegisterRequest extends FormRequest
             'restaurant_email' => ['nullable', 'email', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
             'nrc_number' => ['required', 'string', 'max:100', 'unique:restaurant_profiles,nrc_number'],
-            'nrc_front_image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
-            'nrc_back_image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
+            'nrc_front_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'nrc_back_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'business_document' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
         ];
     }

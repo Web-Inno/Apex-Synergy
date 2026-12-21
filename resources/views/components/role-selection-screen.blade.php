@@ -133,8 +133,8 @@
                     />
 
                     <x-role-card
-                        value="delivery_biker"
-                        title="Delivery Biker"
+                        value="delivery_partner"
+                        title="Delivery Partner"
                         description="Deliver happiness to customers."
                         :image="asset('images/huhu-rider-mascot.png')"
                         alt="HuHu delivery rider wearing a yellow helmet and uniform riding a yellow scooter with HuHu delivery box"

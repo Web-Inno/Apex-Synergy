@@ -15,6 +15,7 @@ class CustomerAddress extends Model
         'label',
         'recipient_name',
         'contact_phone',
+        'phone_verified_at',
         'address_line',
         'city',
         'township',
@@ -27,6 +28,7 @@ class CustomerAddress extends Model
     protected function casts(): array
     {
         return [
+            'phone_verified_at' => 'datetime',
             'latitude' => 'decimal:7',
             'longitude' => 'decimal:7',
             'is_default' => 'boolean',

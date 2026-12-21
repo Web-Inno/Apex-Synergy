@@ -55,6 +55,12 @@ class LoginRequest extends FormRequest
 
         $user = $this->resolveUser();
 
+        if ($user && in_array($user->status, ['suspended', 'deactivated'], true)) {
+            throw ValidationException::withMessages([
+                'email' => 'Your account is currently '.$user->status.'. Please contact support.',
+            ]);
+        }
+
         if ($user?->isLocked()) {
             $seconds = max(1, (int) now()->diffInSeconds($user->locked_until, false));
 

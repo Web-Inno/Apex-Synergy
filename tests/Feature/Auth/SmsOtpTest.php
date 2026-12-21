@@ -176,7 +176,7 @@ test('verification fails when no active code exists', function () {
     ])->assertOk()->assertJson(['ok' => false]);
 });
 
-test('registration attaches the verified phone number to the new user', function () {
+test('registration requires email otp verification even when sms otp session exists', function () {
     createSmsOtp('+6581234567', '1234');
 
     $this->postJson(route('sms-otp.verify'), [
@@ -193,12 +193,7 @@ test('registration attaches the verified phone number to the new user', function
         'password_confirmation' => 'Str0ng!Pass1',
     ]);
 
-    $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
-
-    $user = User::where('email', 'phoneuser@example.com')->first();
-
-    expect($user)->not->toBeNull()
-        ->and($user->phone)->toBe('+6581234567')
-        ->and($user->phone_verified_at)->not->toBeNull();
+    $this->assertGuest();
+    expect(User::where('email', 'phoneuser@example.com')->exists())->toBeFalse();
+    expect($response->headers->get('Location'))->toContain('/register/verify/');
 });

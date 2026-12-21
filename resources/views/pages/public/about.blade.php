@@ -1,4 +1,10 @@
-<x-public-layout title="About Us — HuHu Food Delivery" active-nav="about">
+@php
+    $pageTitle = $data['title'] ?? 'Connecting Neighborhoods Through Great Food';
+    $pageContent = $data['content'] ?? 'HuHu brings customers, verified local restaurants, and dedicated delivery riders together on one simple, reliable platform built for everyday happiness.';
+    $aboutFaqs = $data['faqs'] ?? [];
+@endphp
+
+<x-public-layout :title="($pageTitle ?? 'About Us') . ' — ' . ($site['site_name'] ?? 'HuHu Food Delivery')" active-nav="about">
     <div
         id="about"
         class="scroll-mt-24"
@@ -23,11 +29,11 @@
                         </span>
 
                         <h1 class="font-display font-bold text-4xl sm:text-5xl leading-[1.1] tracking-tight text-[#171717]">
-                            Connecting Neighborhoods Through Great Food
+                            {{ $pageTitle }}
                         </h1>
 
                         <p class="mt-4 text-base sm:text-lg text-[#171717]/80 max-w-xl mx-auto lg:mx-0 leading-relaxed font-medium">
-                            HuHu brings customers, verified local restaurants, and dedicated delivery riders together on one simple, reliable platform built for everyday happiness.
+                            {{ $pageContent }}
                         </p>
 
                         <div class="mt-7 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5">

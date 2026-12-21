@@ -1,7 +1,6 @@
 /**
- * HuHu Public Website — Restaurant Directory & Detail Frontend Integration
- * Connects strictly to the existing GET /restaurants JSON API endpoint
- * (RestaurantController::index) without modifying any backend implementation.
+ * HuHu Public Website — Restaurant Directory, Detail & Available Menu Integration
+ * Connects to GET /restaurants, GET /restaurants/{slug}, and GET /branches/{slug}/menu.
  */
 
 function resolveImageUrl(path) {
@@ -138,9 +137,22 @@ function buildDetailUrl(baseUrl, slug) {
     return `${cleanBase}/${encodeURIComponent(slug || '')}`;
 }
 
-async function fetchRestaurantsPage(endpoint, page = 1, location = null, radiusKm = DEFAULT_NEARBY_RADIUS_KM) {
+function formatPrice(amount) {
+    const num = Number(amount || 0);
+    return `${num.toLocaleString('en-US', { maximumFractionDigits: 0 })} MMK`;
+}
+
+async function fetchRestaurantsPage(endpoint, { page = 1, q = '', cuisine = '' } = {}) {
+    const params = { page };
+    if (q && q.trim()) {
+        params.q = q.trim();
+    }
+    if (cuisine && cuisine.trim()) {
+        params.cuisine = cuisine.trim();
+    }
+
     const response = await window.axios.get(endpoint, {
-        params: { page, ...buildLocationParams(location, radiusKm) },
+        params,
         headers: {
             Accept: 'application/json',
         },
@@ -152,28 +164,6 @@ async function fetchRestaurantsPage(endpoint, page = 1, location = null, radiusK
     }
 
     return payload;
-}
-
-async function fetchAllRestaurantsPages(endpoint, initialPayload = null, location = null, radiusKm = DEFAULT_NEARBY_RADIUS_KM) {
-    const first = initialPayload || (await fetchRestaurantsPage(endpoint, 1, location, radiusKm));
-    const allItems = [...first.data];
-    const lastPage = Math.max(1, Number(first.meta?.last_page || 1));
-
-    if (lastPage > 1) {
-        const requests = [];
-        for (let p = 2; p <= lastPage; p += 1) {
-            requests.push(fetchRestaurantsPage(endpoint, p, location, radiusKm));
-        }
-        const results = await Promise.all(requests);
-        for (const pagePayload of results) {
-            allItems.push(...pagePayload.data);
-        }
-    }
-
-    return {
-        items: allItems,
-        total: Number(first.meta?.total ?? allItems.length),
-    };
 }
 
 export function huhuFeaturedRestaurants(config = {}) {
@@ -199,12 +189,16 @@ export function huhuFeaturedRestaurants(config = {}) {
             this.fetchRestaurants();
         },
 
-        async fetchRestaurants() {
+        async fetchRestaurants(filters = {}) {
             this.loading = true;
             this.error = '';
 
             try {
-                const payload = await fetchRestaurantsPage(this.endpoint, 1, this.location, this.radiusKm);
+                const payload = await fetchRestaurantsPage(this.endpoint, {
+                    page: 1,
+                    q: filters.q || '',
+                    cuisine: filters.cuisine || '',
+                });
                 this.restaurants = payload.data.slice(0, this.limit);
                 this.total = Number(payload.meta?.total ?? payload.data.length);
             } catch (err) {
@@ -233,8 +227,8 @@ export function huhuRestaurantDirectory(config = {}) {
         fallbackLocation: config.fallbackLocation || null,
 
         restaurants: [],
-        allCache: null,
         searchQuery: '',
+        activeCuisine: '',
         currentPage: 1,
         location: null,
         locationStatus: 'idle',
@@ -261,23 +255,19 @@ export function huhuRestaurantDirectory(config = {}) {
         async init() {
             const params = new URLSearchParams(window.location.search);
             const initialQuery = (params.get('q') || '').trim();
+            const initialCuisine = (params.get('cuisine') || '').trim();
             const parsedPage = parseInt(params.get('page') || '1', 10);
             const initialPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
             this.searchQuery = initialQuery;
+            this.activeCuisine = initialCuisine;
             this.currentPage = initialPage;
 
-            await this.resolveLocation({ prompt: true });
-
-            if (this.searchQuery) {
-                this.applySearch();
-            } else {
-                this.loadPage(this.currentPage, false);
-            }
+            this.loadPage(this.currentPage, false);
         },
 
         get isSearching() {
-            return this.searchQuery.trim().length > 0;
+            return this.searchQuery.trim().length > 0 || this.activeCuisine.trim().length > 0;
         },
 
         get locationSummary() {
@@ -324,18 +314,7 @@ export function huhuRestaurantDirectory(config = {}) {
         },
 
         get filteredRestaurants() {
-            if (!this.isSearching) {
-                return this.restaurants;
-            }
-            const term = this.searchQuery.trim().toLowerCase();
-            const source = Array.isArray(this.allCache) ? this.allCache : this.restaurants;
-            return source.filter((item) => {
-                const haystack = [item.name, item.description, item.slug, item.email, item.phone]
-                    .filter(Boolean)
-                    .join(' ')
-                    .toLowerCase();
-                return haystack.includes(term);
-            });
+            return this.restaurants;
         },
 
         get pageNumbers() {
@@ -354,17 +333,26 @@ export function huhuRestaurantDirectory(config = {}) {
             try {
                 const url = new URL(window.location.href);
                 const q = this.searchQuery.trim();
+                const cuisine = this.activeCuisine.trim();
+
                 if (q) {
                     url.searchParams.set('q', q);
-                    url.searchParams.delete('page');
                 } else {
                     url.searchParams.delete('q');
-                    if (this.currentPage > 1) {
-                        url.searchParams.set('page', String(this.currentPage));
-                    } else {
-                        url.searchParams.delete('page');
-                    }
                 }
+
+                if (cuisine) {
+                    url.searchParams.set('cuisine', cuisine);
+                } else {
+                    url.searchParams.delete('cuisine');
+                }
+
+                if (this.currentPage > 1) {
+                    url.searchParams.set('page', String(this.currentPage));
+                } else {
+                    url.searchParams.delete('page');
+                }
+
                 window.history.replaceState({}, '', url.toString());
             } catch (e) {}
         },
@@ -374,7 +362,11 @@ export function huhuRestaurantDirectory(config = {}) {
             this.error = '';
 
             try {
-                const payload = await fetchRestaurantsPage(this.endpoint, page, this.location, this.radiusKm);
+                const payload = await fetchRestaurantsPage(this.endpoint, {
+                    page,
+                    q: this.searchQuery,
+                    cuisine: this.activeCuisine,
+                });
                 this.restaurants = payload.data;
                 const locationMeta = payload.meta.location || {};
                 this.locationFiltered = Boolean(locationMeta.filtered);
@@ -392,10 +384,6 @@ export function huhuRestaurantDirectory(config = {}) {
                 };
                 this.links = payload.links || {};
                 this.currentPage = this.meta.current_page;
-
-                if (this.meta.last_page === 1) {
-                    this.allCache = [...payload.data];
-                }
 
                 this.syncUrl();
                 if (scrollToTop) {
@@ -416,55 +404,28 @@ export function huhuRestaurantDirectory(config = {}) {
                 clearTimeout(this.searchDebounceId);
             }
             this.searchDebounceId = setTimeout(() => {
-                this.applySearch();
-            }, 200);
-        },
-
-        async applySearch() {
-            this.syncUrl();
-
-            if (!this.isSearching) {
+                this.currentPage = 1;
                 this.loadPage(1, false);
-                return;
-            }
-
-            if (Array.isArray(this.allCache)) {
-                this.error = '';
-                this.loading = false;
-                return;
-            }
-
-            this.loading = true;
-            this.error = '';
-
-            try {
-                const { items, total } = await fetchAllRestaurantsPages(
-                    this.endpoint,
-                    null,
-                    this.location,
-                    this.radiusKm
-                );
-                this.allCache = items;
-                this.meta.total = total;
-            } catch (err) {
-                this.error =
-                    err?.response?.data?.message ||
-                    'Unable to search restaurants right now. Please try again.';
-            } finally {
-                this.loading = false;
-            }
+            }, 250);
         },
 
         clearSearch() {
             this.searchQuery = '';
+            this.activeCuisine = '';
             this.currentPage = 1;
-            this.syncUrl();
+            this.loadPage(1, false);
+        },
+
+        setCuisine(slug) {
+            this.activeCuisine = slug || '';
+            this.currentPage = 1;
             this.loadPage(1, false);
         },
 
         setQuickFilter(keyword) {
             this.searchQuery = keyword;
-            this.applySearch();
+            this.currentPage = 1;
+            this.loadPage(1, false);
         },
 
         goToPage(page) {
@@ -487,12 +448,7 @@ export function huhuRestaurantDirectory(config = {}) {
         },
 
         retry() {
-            this.allCache = null;
-            if (this.isSearching) {
-                this.applySearch();
-            } else {
-                this.loadPage(this.currentPage, false);
-            }
+            this.loadPage(this.currentPage, false);
         },
 
         resolveImageUrl,
@@ -505,14 +461,17 @@ export function huhuRestaurantDirectory(config = {}) {
 
 export function huhuRestaurantDetail(config = {}) {
     return {
-        endpoint: config.endpoint || '/restaurants',
-        detailBaseUrl: config.detailBaseUrl || '/restaurants',
+        endpoint: config.endpoint || '',
+        menuBaseUrl: config.menuBaseUrl || '/branches',
         slug: String(config.slug || ''),
         radiusKm: Number(config.radiusKm || DEFAULT_NEARBY_RADIUS_KM),
         fallbackLocation: config.fallbackLocation || null,
 
         restaurant: null,
-        relatedRestaurants: [],
+        selectedBranch: null,
+        menuCategories: [],
+        menuLoading: false,
+        menuError: '',
         loading: true,
         notFound: false,
         error: '',
@@ -535,52 +494,82 @@ export function huhuRestaurantDetail(config = {}) {
             this.notFound = false;
             this.error = '';
             this.restaurant = null;
-            this.relatedRestaurants = [];
+            this.selectedBranch = null;
+            this.menuCategories = [];
+            this.menuError = '';
             this.coverFailed = false;
             this.logoFailed = false;
 
+            const detailEndpoint = this.endpoint || `/restaurants/${encodeURIComponent(this.slug)}`;
+
             try {
-                const firstPayload = await fetchRestaurantsPage(this.endpoint, 1, this.location, this.radiusKm);
-                const locationMeta = firstPayload.meta?.location || {};
-                this.locationFiltered = Boolean(locationMeta.filtered);
-                let found = firstPayload.data.find((item) => item.slug === this.slug) || null;
-                const pool = [...firstPayload.data];
-                const lastPage = Math.max(1, Number(firstPayload.meta?.last_page || 1));
+                const response = await window.axios.get(detailEndpoint, {
+                    headers: {
+                        Accept: 'application/json',
+                    },
+                });
 
-                if (!found && lastPage > 1) {
-                    for (let page = 2; page <= lastPage; page += 1) {
-                        const nextPayload = await fetchRestaurantsPage(this.endpoint, page, this.location, this.radiusKm);
-                        pool.push(...nextPayload.data);
-                        found = nextPayload.data.find((item) => item.slug === this.slug) || null;
-                        if (found) {
-                            break;
-                        }
-                    }
-                }
-
-                if (!found) {
+                const restaurant = response?.data?.data;
+                if (!restaurant) {
                     this.notFound = true;
                     return;
                 }
 
-                this.restaurant = found;
-                this.relatedRestaurants = pool
-                    .filter((item) => item.slug !== found.slug)
-                    .slice(0, 3);
+                this.restaurant = restaurant;
+
+                const branches = Array.isArray(restaurant.branches) ? restaurant.branches : [];
+                if (branches.length > 0) {
+                    await this.selectBranch(branches[0]);
+                }
             } catch (err) {
-                this.error =
-                    err?.response?.data?.message ||
-                    'Could not load restaurant details right now. Please try again.';
+                if (err?.response?.status === 404) {
+                    this.notFound = true;
+                } else {
+                    this.error =
+                        err?.response?.data?.message ||
+                        'Could not load restaurant details right now. Please try again.';
+                }
             } finally {
                 this.loading = false;
             }
         },
 
+        async selectBranch(branch) {
+            if (!branch || !branch.slug) {
+                return;
+            }
+
+            this.selectedBranch = branch;
+            this.menuLoading = true;
+            this.menuError = '';
+            this.menuCategories = [];
+
+            const base = String(this.menuBaseUrl || '/branches').replace(/\/+$/, '');
+            const url = `${base}/${encodeURIComponent(branch.slug)}/menu`;
+
+            try {
+                const response = await window.axios.get(url, {
+                    headers: {
+                        Accept: 'application/json',
+                    },
+                });
+
+                this.menuCategories = Array.isArray(response?.data?.categories)
+                    ? response.data.categories
+                    : [];
+            } catch (err) {
+                this.menuCategories = [];
+                this.menuError =
+                    err?.response?.data?.message ||
+                    'Could not load the menu for this branch right now.';
+            } finally {
+                this.menuLoading = false;
+            }
+        },
+
         resolveImageUrl,
         initials,
-        detailUrl(slug) {
-            return buildDetailUrl(this.detailBaseUrl, slug);
-        },
+        formatPrice,
     };
 }
 
@@ -597,7 +586,7 @@ export function huhuPublicStats(config = {}) {
         async loadStats() {
             this.loading = true;
             try {
-                const payload = await fetchRestaurantsPage(this.endpoint, 1);
+                const payload = await fetchRestaurantsPage(this.endpoint, { page: 1 });
                 this.approvedCount = Number(payload.meta?.total ?? 0);
             } catch (err) {
                 this.approvedCount = null;

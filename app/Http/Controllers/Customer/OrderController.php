@@ -8,8 +8,10 @@ use App\Models\Cart;
 use App\Models\CustomerAddress;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\VerifiedOrderPhone;
 use App\Notifications\OrderStatusNotification;
 use App\Services\CartPricingService;
+use App\Services\ContactNormalizer;
 use App\Services\DeliveryPricingService;
 use App\Services\LocationService;
 use App\Services\MenuPublicationService;
@@ -58,7 +60,8 @@ class OrderController extends Controller
         CartPricingService $pricing,
         LocationService $locationService,
         MenuPublicationService $publicationService,
-        DeliveryPricingService $deliveryPricing
+        DeliveryPricingService $deliveryPricing,
+        ContactNormalizer $normalizer
     ): JsonResponse {
         $validated = $request->validate([
             'customer_address_id' => ['nullable', 'integer', 'exists:customer_addresses,id'],
@@ -80,7 +83,7 @@ class OrderController extends Controller
                 ->findOrFail($validated['customer_address_id']);
         }
 
-        $result = DB::transaction(function () use ($user, $address, $validated, $pricing, $publicationService, $deliveryPricing) {
+        $result = DB::transaction(function () use ($user, $address, $validated, $pricing, $publicationService, $deliveryPricing, $normalizer) {
             $cart = Cart::query()
                 ->where('user_id', $user->id)
                 ->lockForUpdate()
@@ -156,6 +159,39 @@ class OrderController extends Controller
                 ? (float) $address->longitude
                 : (isset($validated['delivery_longitude']) ? (float) $validated['delivery_longitude'] : null);
 
+            $rawRecipientPhone = $address?->contact_phone ?? $validated['recipient_phone'];
+
+            try {
+                $recipientPhone = $normalizer->normalizePhone((string) $rawRecipientPhone);
+            } catch (InvalidArgumentException $e) {
+                return ['error' => $e->getMessage(), 'status' => 422];
+            }
+
+            $matchesAccountPhone = $user->phone_verified_at !== null
+                && $user->phone !== null
+                && $user->phone === $recipientPhone;
+
+            $matchesVerifiedAddressPhone = $address !== null
+                && $address->phone_verified_at !== null
+                && $address->contact_phone === $recipientPhone;
+
+            $matchesOrderPhoneChallenge = VerifiedOrderPhone::query()
+                ->where('user_id', $user->id)
+                ->where('phone', $recipientPhone)
+                ->where('expires_at', '>', now())
+                ->exists();
+
+            if (! $matchesAccountPhone && ! $matchesVerifiedAddressPhone && ! $matchesOrderPhoneChallenge) {
+                return [
+                    'error' => 'Please verify your delivery contact phone number via SMS OTP before placing this order.',
+                    'status' => 422,
+                    'extra' => [
+                        'requires_phone_verification' => true,
+                        'verification_phone' => $recipientPhone,
+                    ],
+                ];
+            }
+
             try {
                 $pricingResult = $deliveryPricing->calculateCustomerDeliveryFee($branch, $deliveryLat, $deliveryLng);
             } catch (InvalidArgumentException $e) {
@@ -187,7 +223,7 @@ class OrderController extends Controller
                 'payment_status' => 'unpaid',
                 'payment_method' => $validated['payment_method'],
                 'recipient_name' => $address?->recipient_name ?? $validated['recipient_name'],
-                'recipient_phone' => $address?->contact_phone ?? $validated['recipient_phone'],
+                'recipient_phone' => $recipientPhone,
                 'delivery_address' => $address?->address_line ?? $validated['delivery_address'],
                 'delivery_latitude' => $deliveryLat,
                 'delivery_longitude' => $deliveryLng,
@@ -230,7 +266,10 @@ class OrderController extends Controller
         });
 
         if (isset($result['error'])) {
-            return response()->json(['message' => $result['error']], $result['status']);
+            return response()->json([
+                'message' => $result['error'],
+                ...($result['extra'] ?? []),
+            ], $result['status']);
         }
 
         $order = $result['order'];

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountPhoneController;
 use App\Http\Controllers\Admin\ApprovalController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\MenuModerationController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Customer\CartController;
 use App\Http\Controllers\Customer\CustomerAddressController;
 use App\Http\Controllers\Customer\FavouriteController;
 use App\Http\Controllers\Customer\OrderController;
+use App\Http\Controllers\Customer\OrderPhoneVerificationController;
 use App\Http\Controllers\Customer\ReviewController;
 use App\Http\Controllers\Delivery\DeliveryAvailabilityController;
 use App\Http\Controllers\Delivery\DeliveryOrderController;
@@ -24,6 +26,7 @@ use App\Http\Controllers\DeliveryLocationController;
 use App\Http\Controllers\EarningsController;
 use App\Http\Controllers\NearbyBranchController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\NrcController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicPageController;
 use App\Http\Controllers\Restaurant\AddonGroupController;
@@ -35,6 +38,8 @@ use App\Http\Controllers\Restaurant\RestaurantOrderController;
 use App\Http\Controllers\Restaurant\SubscriptionController;
 use App\Http\Controllers\RestaurantController;
 use App\Http\Controllers\SupportTicketController;
+use App\Models\CuisineCategory;
+use App\Services\SiteSettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -55,7 +60,12 @@ Route::get('/restaurants', function (Request $request, RestaurantController $con
         return $controller->index($request);
     }
 
-    return view('pages.public.restaurants.index');
+    return view('pages.public.restaurants.index', [
+        'cuisines' => CuisineCategory::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug']),
+    ]);
 })->name('restaurants.index');
 
 Route::get('/restaurants/nearby', NearbyBranchController::class)->name('restaurants.nearby');
@@ -76,39 +86,52 @@ Route::get('/branches/{slug}/menu', BranchMenuController::class)->name('branches
 
 // Public site settings & CMS/policy pages (About, Contact, Privacy, Terms)
 Route::get('/settings/public', [SystemSettingController::class, 'publicIndex'])->name('settings.public');
+Route::get('/nrc/regions', [NrcController::class, 'index'])->name('nrc.regions');
 Route::get('/pages', [PublicPageController::class, 'index'])->name('pages.index');
 Route::get('/pages/{slug}', [PublicPageController::class, 'show'])->name('pages.show');
 
-Route::get('/about-us', function (Request $request, PublicPageController $controller) {
+Route::get('/about-us', function (Request $request, PublicPageController $controller, SiteSettingsService $settingsService) {
     if ($request->expectsJson()) {
-        return app()->call([$controller, 'about']);
+        return $controller->about($settingsService);
     }
 
-    return view('pages.public.about');
+    return view('pages.public.about', $controller->aboutData($settingsService));
 })->name('about');
 
-Route::get('/contact-us', function (Request $request, PublicPageController $controller) {
+Route::get('/contact-us', function (Request $request, PublicPageController $controller, SiteSettingsService $settingsService) {
     if ($request->expectsJson()) {
-        return app()->call([$controller, 'contact']);
+        return $controller->contact($settingsService);
     }
 
-    return view('pages.public.contact');
+    return view('pages.public.contact', $controller->contactData($settingsService));
 })->name('contact');
 
-Route::get('/privacy-policy', function (Request $request, PublicPageController $controller) {
+Route::get('/privacy-policy', function (Request $request, PublicPageController $controller, SiteSettingsService $settingsService) {
     if (! $request->expectsJson() && view()->exists('pages.public.privacy')) {
-        return view('pages.public.privacy');
+        return view('pages.public.privacy', $controller->policyData(
+            'privacy',
+            'privacy-policy',
+            'Privacy Policy',
+            'Privacy policy details will be published here soon.',
+            $settingsService
+        ));
     }
 
-    return app()->call([$controller, 'privacy']);
+    return $controller->privacy($settingsService);
 })->name('privacy');
 
-Route::get('/terms-and-conditions', function (Request $request, PublicPageController $controller) {
+Route::get('/terms-and-conditions', function (Request $request, PublicPageController $controller, SiteSettingsService $settingsService) {
     if (! $request->expectsJson() && view()->exists('pages.public.terms')) {
-        return view('pages.public.terms');
+        return view('pages.public.terms', $controller->policyData(
+            'terms',
+            'terms-and-conditions',
+            'Terms and Conditions',
+            'Terms and conditions will be published here soon.',
+            $settingsService
+        ));
     }
 
-    return app()->call([$controller, 'terms']);
+    return $controller->terms($settingsService);
 })->name('terms');
 
 /*
@@ -117,9 +140,14 @@ Route::get('/terms-and-conditions', function (Request $request, PublicPageContro
 |--------------------------------------------------------------------------
 */
 
-// Verified customer dashboard
-Route::get('/dashboard', function () {
-    return view('dashboard');
+// Verified customer dashboard (redirects other roles to their own dashboard)
+Route::get('/dashboard', function (Request $request) {
+    $user = $request->user();
+    if ($user && $user->dashboardRoute() !== 'dashboard') {
+        return redirect()->route($user->dashboardRoute());
+    }
+
+    return view('pages.customers.dashboard');
 })->middleware(['auth', 'verified', 'account.active'])->name('dashboard');
 
 // Shopping cart (single branch per cart)
@@ -140,6 +168,12 @@ Route::middleware(['auth', 'account.active', 'role:customer'])
         Route::prefix('orders')->name('orders.')->group(function () {
             Route::get('/', [OrderController::class, 'index'])->name('index');
             Route::post('/', [OrderController::class, 'store'])->name('store');
+            Route::post('/phone-otp', [OrderPhoneVerificationController::class, 'sendOtp'])
+                ->middleware('throttle:5,1')
+                ->name('phone-otp.send');
+            Route::post('/phone-otp/verify', [OrderPhoneVerificationController::class, 'verifyOtp'])
+                ->middleware('throttle:10,1')
+                ->name('phone-otp.verify');
             Route::get('/{order}', [OrderController::class, 'show'])->name('show');
             Route::post('/{order}/cancel', [OrderController::class, 'cancel'])->name('cancel');
             Route::post('/{order}/review', [ReviewController::class, 'store'])->name('review.store');
@@ -167,12 +201,16 @@ Route::middleware(['auth', 'account.active', 'role:restaurant'])
     ->prefix('restaurant')
     ->name('restaurant.')
     ->group(function () {
-        Route::get('/dashboard', function () {
-            return response()->json([
-                'role' => 'restaurant',
-                'approval_status' => auth()->user()?->restaurantProfile?->approval_status,
-                'message' => 'Restaurant dashboard endpoint ready.',
-            ]);
+        Route::get('/dashboard', function (Request $request) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'role' => 'restaurant',
+                    'approval_status' => auth()->user()?->restaurantProfile?->approval_status,
+                    'message' => 'Restaurant dashboard endpoint ready.',
+                ]);
+            }
+
+            return view('pages.restaurants.dashboard');
         })->name('dashboard');
 
         // Menu categories, items, resubmission, and add-ons
@@ -225,12 +263,16 @@ Route::middleware(['auth', 'account.active', 'role:delivery_partner'])
     ->prefix('delivery')
     ->name('delivery.')
     ->group(function () {
-        Route::get('/dashboard', function () {
-            return response()->json([
-                'role' => 'delivery_partner',
-                'verification_status' => auth()->user()?->deliveryPartnerProfile?->verification_status,
-                'message' => 'Delivery partner dashboard endpoint ready.',
-            ]);
+        Route::get('/dashboard', function (Request $request) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'role' => 'delivery_partner',
+                    'verification_status' => auth()->user()?->deliveryPartnerProfile?->verification_status,
+                    'message' => 'Delivery partner dashboard endpoint ready.',
+                ]);
+            }
+
+            return view('pages.delivery.dashboard');
         })->name('dashboard');
 
         // Availability & throttled live GPS reporting
@@ -259,11 +301,15 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
-        Route::get('/dashboard', function () {
-            return response()->json([
-                'role' => 'admin',
-                'message' => 'Admin dashboard endpoint ready.',
-            ]);
+        Route::get('/dashboard', function (Request $request) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'role' => 'admin',
+                    'message' => 'Admin dashboard endpoint ready.',
+                ]);
+            }
+
+            return view('pages.admin.dashboard');
         })->name('dashboard');
 
         // Partner approvals, branch approvals, and subscription activation
@@ -357,7 +403,14 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     Route::patch('/support-tickets/{supportTicket}/status', [SupportTicketController::class, 'updateStatus'])
         ->name('support-tickets.status');
 
-    // User profile
+    // User profile & phone verification
+    Route::post('/account/phone/otp', [AccountPhoneController::class, 'sendOtp'])
+        ->middleware('throttle:5,1')
+        ->name('account.phone.otp');
+    Route::post('/account/phone/verify', [AccountPhoneController::class, 'verifyOtp'])
+        ->middleware('throttle:10,1')
+        ->name('account.phone.verify');
+
     Route::get('/profile', [ProfileController::class, 'edit'])
         ->middleware('throttle:30,1')
         ->name('profile.edit');

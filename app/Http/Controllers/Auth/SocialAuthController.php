@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\ContactNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,7 +36,7 @@ class SocialAuthController extends Controller
         return $this->driver($provider)->redirect();
     }
 
-    public function callback(Request $request, string $provider): RedirectResponse
+    public function callback(Request $request, string $provider, ContactNormalizer $normalizer): RedirectResponse
     {
         $this->ensureSupported($provider);
 
@@ -54,27 +55,58 @@ class SocialAuthController extends Controller
             return $this->failed('Unable to sign in with Google. Please try again.');
         }
 
-        $email = $socialUser->getEmail();
+        $rawEmail = $socialUser->getEmail();
 
-        if (! $email) {
-            return $this->failed('Google did not return an email address for this account.');
+        if (! $rawEmail) {
+            return redirect()
+                ->route('login')
+                ->withErrors(['email' => 'Google did not return an email address for this account.']);
         }
 
-        $user = User::updateOrCreate(
-            ['email' => strtolower($email)],
-            [
+        $email = $normalizer->normalizeEmail($rawEmail);
+        $existingUser = $this->findUser($provider, (string) $socialUser->getId(), $email);
+
+        if ($existingUser) {
+            if (in_array($existingUser->status, ['suspended', 'deactivated'], true)) {
+                return redirect()
+                    ->route('login')
+                    ->withErrors(['email' => 'Your account is currently '.$existingUser->status.'. Please contact support.']);
+            }
+
+            if ($existingUser->isLocked()) {
+                $seconds = max(1, (int) now()->diffInSeconds($existingUser->locked_until, false));
+
+                return redirect()
+                    ->route('login')
+                    ->withErrors(['email' => trans('auth.throttle', [
+                        'seconds' => $seconds,
+                        'minutes' => (int) ceil($seconds / 60),
+                    ])]);
+            }
+
+            $existingUser->forceFill([
+                'name' => $existingUser->name ?: ($socialUser->getName() ?: $socialUser->getNickname() ?: 'User'),
+                'provider' => $provider,
+                'provider_id' => $socialUser->getId(),
+                'avatar' => $existingUser->avatar ?: $socialUser->getAvatar(),
+                'email_verified_at' => $existingUser->email_verified_at ?? now(),
+            ])->save();
+
+            $user = $existingUser;
+        } else {
+            $user = User::create([
                 'name' => $socialUser->getName() ?: $socialUser->getNickname() ?: 'User',
+                'email' => $email,
                 'provider' => $provider,
                 'provider_id' => $socialUser->getId(),
                 'avatar' => $socialUser->getAvatar(),
-            ]
-        );
+            ]);
 
-        if (! $user->email_verified_at) {
             $user->forceFill(['email_verified_at' => now()])->save();
+            $user->ensureCustomerRoleAndProfile();
         }
 
-        $user->ensureCustomerRoleAndProfile();
+        $user->clearFailedLogins();
         $user->recordLogin();
 
         Auth::login($user, remember: true);

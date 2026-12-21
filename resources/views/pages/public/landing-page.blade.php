@@ -391,16 +391,11 @@
                     return this.categories.find((c) => c.id === this.activeCategory) || this.categories[0];
                 },
                 get visibleRestaurants() {
-                    if (this.activeCategory === 'all') {
-                        return this.restaurants.slice(0, 6);
-                    }
-                    const kws = this.activeCategoryObj.keywords || [];
-                    return this.restaurants
-                        .filter((r) => {
-                            const text = `${r.name || ''} ${r.description || ''}`.toLowerCase();
-                            return kws.some((k) => text.includes(k));
-                        })
-                        .slice(0, 6);
+                    return this.restaurants.slice(0, 6);
+                },
+                selectCategory(cat) {
+                    this.activeCategory = cat.id;
+                    this.fetchRestaurants({ q: cat.query || '' });
                 },
                 directoryCategoryUrl() {
                     const q = this.activeCategoryObj.query;
@@ -450,7 +445,7 @@
                             <template x-for="cat in categories" :key="cat.id">
                                 <button
                                     type="button"
-                                    @click="activeCategory = cat.id"
+                                    @click="selectCategory(cat)"
                                     :class="[
                                         cat.id === 'all' ? 'col-span-2 sm:col-span-2 lg:col-span-1' : '',
                                         activeCategory === cat.id
@@ -680,20 +675,20 @@
                                     <img
                                         src="{{ asset('images/huhu-hungry-person-3d.png') }}"
                                         alt="Hungry 3D character eagerly holding the restaurant card"
-                                        class="pointer-events-none select-none absolute -top-[84px] sm:-top-[87px] lg:-top-[91px] right-2 z-0 w-[96px] sm:w-[100px] lg:w-[104px] h-auto huhu-hungry-peek drop-shadow-[0_9px_14px_rgba(23,23,23,0.18)]"
+                                        class="pointer-events-none select-none absolute -top-[84px] sm:-top-[87px] lg:-top-[91px] right-2 z-0 w-[96px] sm:w-[100px] lg:w-[104px] h-auto huhu-kid-reveal drop-shadow-[0_9px_14px_rgba(23,23,23,0.18)]"
                                         loading="lazy"
                                         decoding="async"
                                     />
 
                                     {{-- Urgent Hunger Badge beside the 3D Person --}}
-                                    <div class="pointer-events-none select-none absolute -top-[72px] sm:-top-[76px] lg:-top-[80px] right-[100px] sm:right-[104px] lg:right-[108px] z-20 inline-flex items-center gap-1 rounded-full bg-white border-[1.5px] border-[#FFD900] px-2 py-0.5 text-[10px] font-extrabold text-[#171717] shadow-[0_3px_0_#E0A800,0_6px_12px_rgba(23,23,23,0.10)] -rotate-6 huhu-float-slow">
+                                    <div class="pointer-events-none select-none absolute -top-[72px] sm:-top-[76px] lg:-top-[80px] right-[100px] sm:right-[104px] lg:right-[108px] z-20 inline-flex items-center gap-1 rounded-full bg-white border-[1.5px] border-[#FFD900] px-2 py-0.5 text-[10px] font-extrabold text-[#171717] shadow-[0_3px_0_#E0A800,0_6px_12px_rgba(23,23,23,0.10)] -rotate-6 huhu-float-slow opacity-0 transition-opacity duration-300 ease-out delay-0 group-hover:opacity-100 group-hover:delay-[850ms]">
                                         <span class="w-1.5 h-1.5 rounded-full bg-[#FF665F]"></span>
                                         <span>So Hungry!</span>
                                     </div>
 
                                     {{-- LEFT 3D CARTOON ARM & WHITE GLOVE --}}
                                     <svg
-                                        class="pointer-events-none select-none absolute -left-[34px] top-[39%] z-0 w-[40px] h-[36px] origin-right transition-transform duration-300 group-hover:-rotate-12 drop-shadow-[0_5px_6px_rgba(23,23,23,0.15)]"
+                                        class="pointer-events-none select-none absolute -left-[34px] top-[39%] z-0 w-[40px] h-[36px] origin-right opacity-0 -translate-x-2 transition-all duration-300 ease-out group-hover:translate-x-0 group-hover:-rotate-12 group-hover:opacity-100 drop-shadow-[0_5px_6px_rgba(23,23,23,0.15)]"
                                         viewBox="0 0 64 58"
                                         fill="none"
                                         aria-hidden="true"
@@ -708,7 +703,7 @@
 
                                     {{-- RIGHT 3D CARTOON ARM & WHITE GLOVE --}}
                                     <svg
-                                        class="pointer-events-none select-none absolute -right-[34px] top-[39%] z-0 w-[40px] h-[36px] origin-left transition-transform duration-300 group-hover:rotate-12 drop-shadow-[0_5px_6px_rgba(23,23,23,0.15)]"
+                                        class="pointer-events-none select-none absolute -right-[34px] top-[39%] z-0 w-[40px] h-[36px] origin-left opacity-0 translate-x-2 transition-all duration-300 ease-out group-hover:translate-x-0 group-hover:rotate-12 group-hover:opacity-100 drop-shadow-[0_5px_6px_rgba(23,23,23,0.15)]"
                                         viewBox="0 0 64 58"
                                         fill="none"
                                         aria-hidden="true"
@@ -811,13 +806,13 @@
                                         src="{{ asset('images/huhu-hungry-hands-3d.png') }}"
                                         alt=""
                                         aria-hidden="true"
-                                        class="pointer-events-none select-none absolute -top-[84px] sm:-top-[87px] lg:-top-[91px] right-2 z-30 w-[96px] sm:w-[100px] lg:w-[104px] h-auto huhu-hungry-peek drop-shadow-[0_3px_4px_rgba(23,23,23,0.30)]"
+                                        class="pointer-events-none select-none absolute -top-[84px] sm:-top-[87px] lg:-top-[91px] right-2 z-30 w-[96px] sm:w-[100px] lg:w-[104px] h-auto huhu-kid-reveal drop-shadow-[0_3px_4px_rgba(23,23,23,0.30)]"
                                         loading="lazy"
                                         decoding="async"
                                     />
 
                                     {{-- STANDING 3D CARTOON LEGS & YELLOW-WHITE SHOES --}}
-                                    <div class="pointer-events-none select-none absolute -bottom-[35px] left-1/2 -translate-x-1/2 z-0 flex items-end justify-center gap-10">
+                                    <div class="pointer-events-none select-none absolute -bottom-[35px] left-1/2 -translate-x-1/2 z-0 flex items-end justify-center gap-10 opacity-0 translate-y-3 transition-all duration-300 ease-out group-hover:translate-y-0 group-hover:opacity-100">
                                         <svg class="w-9 h-10 drop-shadow-[0_5px_5px_rgba(23,23,23,0.15)]" viewBox="0 0 46 50" fill="none" aria-hidden="true">
                                             <rect x="20" y="0" width="9" height="27" rx="4.5" fill="url(#huhuLegGrad)" stroke="#C99100" stroke-width="1.3"/>
                                             <path d="M23 3 V23" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1.8" stroke-linecap="round"/>
@@ -837,7 +832,7 @@
                                 </div>
 
                                 {{-- Soft Ground Contact Shadow beneath the Standing Shoes --}}
-                                <div class="pointer-events-none mx-auto mt-7 w-2/3 h-3 rounded-full bg-[#171717]/10 blur-md transition-transform duration-300 group-hover:scale-90"></div>
+                                <div class="pointer-events-none mx-auto mt-7 w-2/3 h-3 rounded-full bg-[#171717]/10 blur-md opacity-0 transition-all duration-300 ease-out group-hover:scale-90 group-hover:opacity-100"></div>
                             </div>
                         </template>
                     </div>

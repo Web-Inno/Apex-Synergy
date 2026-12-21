@@ -28,72 +28,16 @@
     <div
         x-data="{
             ...huhuRestaurantDetail({
-                endpoint: @js(route('restaurants.index')),
-                detailBaseUrl: @js(url('/restaurants')),
+                endpoint: @js(route('restaurants.show', $slug)),
+                menuBaseUrl: @js(url('/branches')),
                 slug: @js($slug),
                 fallbackLocation: @js($defaultLocation),
             }),
-            branches: [],
-            cuisines: [],
-            selectedBranchIndex: 0,
-            menuCategories: [],
-            menuLoading: false,
             activeMenuCategory: 'all',
             featuredImageFailed: false,
 
-            async loadExtraDetails() {
-                if (!this.slug) return;
-                this.menuLoading = true;
-                try {
-                    const res = await window.axios.get(@js(url('/restaurants')) + '/' + encodeURIComponent(this.slug), {
-                        headers: { Accept: 'application/json' },
-                    });
-                    const detail = res?.data?.data;
-                    if (detail) {
-                        this.restaurant = { ...(this.restaurant || {}), ...detail };
-                        this.branches = Array.isArray(detail.branches) ? detail.branches : [];
-                        this.cuisines = Array.isArray(detail.cuisines) ? detail.cuisines : [];
-                        this.selectedBranchIndex = 0;
-                        if (this.branches.length > 0 && this.branches[0].slug) {
-                            await this.loadBranchMenu(this.branches[0].slug);
-                        }
-                    }
-                } catch (e) {
-                    // Gracefully keep base restaurant details if extra fetch fails
-                } finally {
-                    this.menuLoading = false;
-                }
-            },
-
-            async loadBranchMenu(branchSlug) {
-                if (!branchSlug) return;
-                this.menuLoading = true;
-                this.activeMenuCategory = 'all';
-                try {
-                    const res = await window.axios.get(@js(url('/branches')) + '/' + encodeURIComponent(branchSlug) + '/menu', {
-                        headers: { Accept: 'application/json' },
-                    });
-                    this.menuCategories = Array.isArray(res?.data?.categories) ? res.data.categories : [];
-                } catch (e) {
-                    this.menuCategories = [];
-                } finally {
-                    this.menuLoading = false;
-                }
-            },
-
-            async selectBranch(idx) {
-                this.selectedBranchIndex = idx;
-                const branch = this.branches[idx];
-                if (branch?.slug) {
-                    await this.loadBranchMenu(branch.slug);
-                }
-            },
-
             get activeBranch() {
-                if (this.branches.length > 0) {
-                    return this.branches[this.selectedBranchIndex] || this.branches[0];
-                }
-                return this.restaurant?.nearest_branch || null;
+                return this.selectedBranch || (this.restaurant?.branches?.[0] ?? this.restaurant?.nearest_branch ?? null);
             },
 
             get formattedAddress() {
@@ -135,7 +79,7 @@
 
             get allMenuItems() {
                 const items = [];
-                for (const cat of this.menuCategories) {
+                for (const cat of (this.menuCategories || [])) {
                     for (const item of (cat.items || [])) {
                         items.push({
                             ...item,
@@ -156,17 +100,17 @@
                 const hay = [name, this.restaurant?.description, this.restaurant?.slug].filter(Boolean).join(' ').toLowerCase();
                 if (/(kfc|chicken|fried|grill|bbq|fast)/.test(hay)) {
                     return [
-                        { id: 's1', name: 'Signature Crispy Fried Chicken', description: 'Golden crunchy chicken pieces fried fresh to order with house seasoning.', effective_price: 6500, preparation_time: 15, is_available: true, is_featured: true, category_name: 'Signature', image: @js(asset('images/huhu-food-local.jpg')) },
-                        { id: 's2', name: 'Spicy Glazed Chicken Wings', description: 'Juicy wings tossed in smoky savory glaze with dipping sauce.', effective_price: 5500, preparation_time: 15, is_available: true, is_featured: false, category_name: 'Sides', image: @js(asset('images/huhu-food-rice.jpg')) },
-                        { id: 's3', name: 'Crunchy Chicken Rice Box', description: 'Crispy chicken fillet served over warm steamed rice and fresh greens.', effective_price: 6000, preparation_time: 18, is_available: true, is_featured: false, category_name: 'Rice Bowls', image: @js(asset('images/huhu-food-healthy.jpg')) },
-                        { id: 's4', name: 'Iced Citrus Cooler', description: 'Chilled sparkling citrus tea to pair with your crispy meal.', effective_price: 2500, preparation_time: 10, is_available: true, is_featured: false, category_name: 'Drinks', image: @js(asset('images/huhu-food-drinks.jpg')) },
+                        { id: 's1', name: 'Signature Crispy Fried Chicken', description: 'Golden crunchy chicken pieces fried fresh to order with house seasoning.', effective_price: 6500, preparation_time: 15, is_available: true, is_featured: true, category_name: 'Signature', image: @js(asset('images/huhu-food-local.jpg')), variants: [] },
+                        { id: 's2', name: 'Spicy Glazed Chicken Wings', description: 'Juicy wings tossed in smoky savory glaze with dipping sauce.', effective_price: 5500, preparation_time: 15, is_available: true, is_featured: false, category_name: 'Sides', image: @js(asset('images/huhu-food-rice.jpg')), variants: [] },
+                        { id: 's3', name: 'Crunchy Chicken Rice Box', description: 'Crispy chicken fillet served over warm steamed rice and fresh greens.', effective_price: 6000, preparation_time: 18, is_available: true, is_featured: false, category_name: 'Rice Bowls', image: @js(asset('images/huhu-food-healthy.jpg')), variants: [] },
+                        { id: 's4', name: 'Iced Citrus Cooler', description: 'Chilled sparkling citrus tea to pair with your crispy meal.', effective_price: 2500, preparation_time: 10, is_available: true, is_featured: false, category_name: 'Drinks', image: @js(asset('images/huhu-food-drinks.jpg')), variants: [] },
                     ];
                 }
                 return [
-                    { id: 's1', name: name + ' Signature Plate', description: 'House-favorite freshly prepared signature dish.', effective_price: 5500, preparation_time: 18, is_available: true, is_featured: true, category_name: 'Signature', image: this.dishImageFor(hay, 0) },
-                    { id: 's2', name: 'Warm Noodle Special', description: 'Rich savory broth with tender toppings and herbs.', effective_price: 4800, preparation_time: 15, is_available: true, is_featured: false, category_name: 'Mains', image: @js(asset('images/huhu-food-noodles.jpg')) },
-                    { id: 's3', name: 'Chef Fresh Harvest Bowl', description: 'Crisp seasonal greens with warm grains and house dressing.', effective_price: 5200, preparation_time: 15, is_available: true, is_featured: false, category_name: 'Bowls', image: @js(asset('images/huhu-food-healthy.jpg')) },
-                    { id: 's4', name: 'Chilled House Fruit Tea', description: 'Refreshing iced tea brewed fresh every morning.', effective_price: 2500, preparation_time: 10, is_available: true, is_featured: false, category_name: 'Drinks', image: @js(asset('images/huhu-food-drinks.jpg')) },
+                    { id: 's1', name: name + ' Signature Plate', description: 'House-favorite freshly prepared signature dish.', effective_price: 5500, preparation_time: 18, is_available: true, is_featured: true, category_name: 'Signature', image: this.dishImageFor(hay, 0), variants: [] },
+                    { id: 's2', name: 'Warm Noodle Special', description: 'Rich savory broth with tender toppings and herbs.', effective_price: 4800, preparation_time: 15, is_available: true, is_featured: false, category_name: 'Mains', image: @js(asset('images/huhu-food-noodles.jpg')), variants: [] },
+                    { id: 's3', name: 'Chef Fresh Harvest Bowl', description: 'Crisp seasonal greens with warm grains and house dressing.', effective_price: 5200, preparation_time: 15, is_available: true, is_featured: false, category_name: 'Bowls', image: @js(asset('images/huhu-food-healthy.jpg')), variants: [] },
+                    { id: 's4', name: 'Chilled House Fruit Tea', description: 'Refreshing iced tea brewed fresh every morning.', effective_price: 2500, preparation_time: 10, is_available: true, is_featured: false, category_name: 'Drinks', image: @js(asset('images/huhu-food-drinks.jpg')), variants: [] },
                 ];
             },
 
@@ -188,8 +132,7 @@
             },
 
             get menuCategoryNames() {
-                const names = [...new Set(this.displayMenuItems.map((i) => i.category_name).filter(Boolean))];
-                return names;
+                return [...new Set(this.displayMenuItems.map((i) => i.category_name).filter(Boolean))];
             },
 
             get featuredHeroImage() {
@@ -205,13 +148,11 @@
                 );
             },
 
-            formatPrice(price) {
-                const num = Number(price || 0);
-                if (!Number.isFinite(num) || num <= 0) return 'Menu Price';
-                return num >= 100 ? `${num.toLocaleString()} MMK` : `$${num.toFixed(2)}`;
+            async chooseBranch(branch) {
+                this.activeMenuCategory = 'all';
+                await this.selectBranch(branch);
             },
         }"
-        x-init="loadExtraDetails()"
         class="py-6 sm:py-10"
     >
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
@@ -253,7 +194,7 @@
                 <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
                     <button
                         type="button"
-                        @click="fetchRestaurant(); loadExtraDetails()"
+                        @click="fetchRestaurant()"
                         class="inline-flex items-center gap-2 rounded-full bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] font-bold text-sm px-6 py-3 transition-all"
                     >
                         <span>Try Again</span>
@@ -292,7 +233,7 @@
             </div>
 
             {{-- =========================================================
-                 FOUND RESTAURANT: SIGNATURE FOOD + ADDRESS + OTHER FOODS CARDS
+                 FOUND RESTAURANT: SIGNATURE FOOD + ADDRESS + ONLINE BRANCHES & MENU CARDS
             ========================================================== --}}
             <div x-show="!loading && !error && !notFound && restaurant" x-cloak class="space-y-10">
 
@@ -350,7 +291,7 @@
 
                                         <div class="min-w-0">
                                             <h1 class="font-display font-bold text-2xl sm:text-3xl lg:text-4xl text-[#171717] tracking-tight truncate" x-text="restaurant?.name"></h1>
-                                            <div class="mt-1 flex flex-wrap items-center gap-3 text-xs font-semibold text-[#666666]">
+                                            <div class="mt-1 flex flex-wrap items-center gap-2.5 text-xs font-semibold text-[#666666]">
                                                 <span class="inline-flex items-center gap-1 text-[#171717]">
                                                     <span class="text-[#FFB800] text-sm">★</span>
                                                     <span class="font-bold">4.8</span>
@@ -363,7 +304,7 @@
                                                         <span x-text="activeBranch.average_preparation_time + '–' + (Number(activeBranch.average_preparation_time) + 10) + ' min'"></span>
                                                     </span>
                                                 </template>
-                                                <template x-for="cuisine in cuisines" :key="cuisine.id">
+                                                <template x-for="cuisine in (restaurant?.cuisines || [])" :key="cuisine.id">
                                                     <span class="rounded-full bg-[#FFFBE6] border border-[#FFD900]/70 px-2.5 py-0.5 text-[11px] font-bold text-[#7A5B00]" x-text="cuisine.name"></span>
                                                 </template>
                                             </div>
@@ -385,24 +326,28 @@
                                 ></p>
                             </div>
 
-                            {{-- Restaurant Address & Branch Details Panel --}}
+                            {{-- Restaurant Address & Online Branch Details Panel --}}
                             <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 sm:p-5 space-y-3.5">
-                                {{-- Branch Tabs if Multiple Branches Exist --}}
-                                <div x-show="branches.length > 1" x-cloak class="flex flex-wrap items-center gap-2 pb-2 border-b border-[#ECE8DE]">
+                                {{-- Online Branch Selector --}}
+                                <div x-show="restaurant?.branches?.length > 1" x-cloak class="flex flex-wrap items-center gap-2 pb-2.5 border-b border-[#ECE8DE]">
                                     <span class="text-[11px] font-bold uppercase tracking-wider text-[#777777]">Branches:</span>
-                                    <template x-for="(branch, idx) in branches" :key="branch.id">
+                                    <template x-for="branch in (restaurant?.branches || [])" :key="branch.id">
                                         <button
                                             type="button"
-                                            @click="selectBranch(idx)"
-                                            :class="selectedBranchIndex === idx ? 'bg-[#FFD900] text-[#171717] border-[#FFD900]' : 'bg-white text-[#666666] border-[#E6E2D8] hover:border-[#FFD900]'"
-                                            class="rounded-full border px-3 py-1 text-xs font-bold transition-all"
-                                            x-text="branch.name"
-                                        ></button>
+                                            @click="chooseBranch(branch)"
+                                            :class="selectedBranch?.id === branch.id
+                                                ? 'bg-[#171717] text-[#FFD900] border-[#171717] shadow-xs'
+                                                : 'bg-white text-[#171717] border-[#E6E2D8] hover:border-[#FFD900]'"
+                                            class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-all"
+                                        >
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                            <span x-text="branch.name"></span>
+                                        </button>
                                     </template>
                                 </div>
 
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
-                                    {{-- Address --}}
+                                    {{-- Full Address --}}
                                     <div class="flex items-start gap-3 sm:col-span-2">
                                         <span class="w-9 h-9 rounded-xl bg-[#FFD900] text-[#171717] inline-flex items-center justify-center shrink-0">
                                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
@@ -434,7 +379,7 @@
                                         </div>
                                     </div>
 
-                                    {{-- Email / Min Order --}}
+                                    {{-- Email --}}
                                     <div class="flex items-center gap-3">
                                         <span class="w-9 h-9 rounded-xl bg-[#FFFBE6] border border-[#FFD900]/70 text-[#171717] inline-flex items-center justify-center shrink-0">
                                             <svg class="w-4 h-4 text-[#171717]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
@@ -446,6 +391,19 @@
                                             <div class="font-bold text-xs sm:text-sm text-[#171717] truncate" x-text="restaurant?.email || 'Not listed'"></div>
                                         </div>
                                     </div>
+                                </div>
+
+                                {{-- Branch Prep / Radius / Min Order Pills (from incoming branch info bar) --}}
+                                <div x-show="activeBranch" x-cloak class="pt-2.5 border-t border-[#ECE8DE] flex flex-wrap items-center gap-2 text-xs">
+                                    <span class="rounded-full bg-white border border-[#ECE8DE] px-3 py-1 font-semibold text-[#171717]">
+                                        Prep: <strong x-text="(activeBranch?.average_preparation_time || 20) + ' min'"></strong>
+                                    </span>
+                                    <span class="rounded-full bg-white border border-[#ECE8DE] px-3 py-1 font-semibold text-[#171717]">
+                                        Radius: <strong x-text="(activeBranch?.delivery_radius_km || 5) + ' km'"></strong>
+                                    </span>
+                                    <span x-show="activeBranch?.minimum_order_amount > 0" class="rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-1 font-semibold text-[#171717]">
+                                        Min Order: <strong x-text="formatPrice(activeBranch?.minimum_order_amount)"></strong>
+                                    </span>
                                 </div>
                             </div>
 
@@ -478,21 +436,18 @@
                 </article>
 
                 {{-- 2. OTHER FOODS OF THIS RESTAURANT (SHOWN USING REFERENCE FOOD CARDS) --}}
-                <section>
-                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
+                <section class="space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                         <div>
-                            <div class="flex items-center gap-2">
-                                <h2 class="font-display font-bold text-2xl sm:text-3xl text-[#171717]">
-                                    Menu at <span x-text="restaurant?.name"></span>
-                                </h2>
-                                <span
-                                    x-show="!menuLoading && !hasLiveMenu"
-                                    x-cloak
-                                    class="rounded-full bg-[#FFFBE6] border border-[#FFD900] px-2.5 py-0.5 text-[10px] font-bold text-[#7A5B00]"
-                                >
-                                    Sample Preview
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-0.5 text-[11px] font-bold text-[#171717]">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-[#FF665F]"></span>
+                                    <span x-text="hasLiveMenu ? 'Available Menu' : 'Sample Preview'"></span>
                                 </span>
                             </div>
+                            <h2 class="mt-2 font-display font-bold text-2xl sm:text-3xl text-[#171717]">
+                                Menu at <span x-text="restaurant?.name"></span>
+                            </h2>
                             <p class="mt-1 text-sm text-[#777777]">
                                 Explore signature dishes and other freshly prepared foods from this kitchen.
                             </p>
@@ -520,8 +475,13 @@
                         </div>
                     </div>
 
+                    {{-- Menu Error Alert --}}
+                    <div x-show="!menuLoading && menuError" x-cloak role="alert" class="rounded-2xl bg-white border border-[#FF665F]/40 p-5 text-center">
+                        <p class="text-sm font-semibold text-[#FF665F]" x-text="menuError"></p>
+                    </div>
+
                     {{-- Menu Loading Skeleton --}}
-                    <div x-show="menuLoading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 animate-pulse">
+                    <div x-show="menuLoading" x-cloak class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 animate-pulse">
                         @for ($i = 0; $i < 4; $i++)
                             <div class="bg-white rounded-[22px] border border-[#ECE8DE] overflow-hidden">
                                 <div class="aspect-[16/10] bg-[#FFFBE6]"></div>
@@ -536,7 +496,7 @@
 
                     {{-- 4-Column Reference Food Cards Grid --}}
                     <div
-                        x-show="!menuLoading"
+                        x-show="!menuLoading && !menuError"
                         class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
                     >
                         <template x-for="(item, idx) in otherMenuItems" :key="item.id">
@@ -590,15 +550,20 @@
 
                                         <h3 class="mt-1.5 font-display font-bold text-[16px] text-[#171717] leading-snug line-clamp-1" x-text="item.name"></h3>
                                         <p class="mt-1 text-xs text-[#777777] leading-relaxed line-clamp-2" x-text="item.description || 'Freshly prepared to order by our kitchen team.'"></p>
+
+                                        {{-- Dish Variants (if provided by menu API) --}}
+                                        <div x-show="item.variants?.length > 0" class="mt-2.5 flex flex-wrap gap-1.5">
+                                            <template x-for="variant in (item.variants || [])" :key="variant.id">
+                                                <span class="inline-flex items-center gap-1 rounded-lg bg-[#FFFDF8] border border-[#ECE8DE] px-2 py-0.5 text-[10px] font-semibold text-[#171717]">
+                                                    <span x-text="variant.name"></span>
+                                                    <span class="text-[#777777]" x-text="'· ' + formatPrice(variant.price)"></span>
+                                                </span>
+                                            </template>
+                                        </div>
                                     </div>
 
                                     <div class="mt-3.5 pt-2.5 flex items-center justify-between gap-2">
-                                        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                                            <span class="inline-flex items-center rounded-full bg-[#FFFBE6] border border-[#FFD900]/65 px-2.5 py-0.5 text-[11px] font-bold text-[#7A5B00] truncate" x-text="item.category_name || 'Dish'"></span>
-                                            <template x-if="item.variants && item.variants.length > 0">
-                                                <span class="inline-flex items-center rounded-full bg-[#F5F2EA] px-2 py-0.5 text-[10px] font-bold text-[#555555]" x-text="item.variants.length + ' sizes'"></span>
-                                            </template>
-                                        </div>
+                                        <span class="inline-flex items-center rounded-full bg-[#FFFBE6] border border-[#FFD900]/65 px-2.5 py-0.5 text-[11px] font-bold text-[#7A5B00] truncate" x-text="item.category_name || 'Dish'"></span>
 
                                         @auth
                                             <a
@@ -625,25 +590,6 @@
                                     </div>
                                 </div>
                             </article>
-                        </template>
-                    </div>
-                </section>
-
-                {{-- 3. MORE APPROVED RESTAURANTS --}}
-                <section x-show="relatedRestaurants.length > 0" x-cloak class="pt-4 border-t border-[#ECE8DE]">
-                    <div class="flex items-end justify-between gap-4 mb-6">
-                        <div>
-                            <h2 class="font-display font-bold text-2xl sm:text-3xl text-[#171717]">More Approved Restaurants</h2>
-                            <p class="mt-1 text-sm text-[#777777]">Explore other local kitchens on HuHu.</p>
-                        </div>
-                        <a href="{{ route('restaurants.index') }}" class="text-sm font-bold text-[#171717] hover:text-[#FF665F] underline underline-offset-4 decoration-[#FFD900] decoration-2">
-                            View All &rarr;
-                        </a>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                        <template x-for="restaurant in relatedRestaurants" :key="restaurant.id">
-                            <x-public-restaurant-card />
                         </template>
                     </div>
                 </section>

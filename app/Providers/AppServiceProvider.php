@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Contracts\SmsSender;
 use App\Services\SiteSettingsService;
+use App\Services\Sms\FakeSmsSender;
+use App\Services\Sms\UnavailableSmsSender;
+use App\Services\Sms\WebhookSmsSender;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -14,7 +18,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(SmsSender::class, function () {
+            return match (config('otp.sms.driver')) {
+                'webhook' => new WebhookSmsSender,
+                'fake' => new FakeSmsSender,
+                default => new UnavailableSmsSender,
+            };
+        });
     }
 
     /**

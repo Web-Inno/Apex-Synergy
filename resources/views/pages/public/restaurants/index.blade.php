@@ -1,4 +1,5 @@
 @php
+    $cuisineList = $cuisines ?? collect();
     $quickKeywords = [
         ['label' => 'All', 'value' => '', 'icon' => 'grid'],
         ['label' => 'Chicken & Grill', 'value' => 'grill', 'icon' => 'flame'],
@@ -305,7 +306,7 @@
 
             {{-- Centered Circular Reference Pagination --}}
             <nav
-                x-show="!loading && !error && !isSearching && meta.last_page > 1"
+                x-show="!loading && !error && meta.last_page > 1"
                 x-cloak
                 aria-label="Restaurant directory pagination"
                 class="mt-10 flex items-center justify-center gap-2"
