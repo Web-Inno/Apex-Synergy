@@ -95,6 +95,6 @@ class OtpAuthController extends Controller
         Auth::login($user, remember: true);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        return redirect()->intended(route($user->dashboardRoute(), absolute: false));
     }
 }

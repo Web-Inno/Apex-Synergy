@@ -16,6 +16,14 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(RolePermissionSeeder::class);
+        $this->call(SubscriptionPlanSeeder::class);
+        $this->call(SiteSettingsAndPagesSeeder::class);
+
+        $isDemoEnv = app()->environment(['local', 'testing']);
+
+        if (! $isDemoEnv) {
+            return;
+        }
 
         $adminRoleId = Role::where('slug', 'admin')->value('id');
         $customerRoleId = Role::where('slug', 'customer')->value('id');
@@ -49,5 +57,8 @@ class DatabaseSeeder extends Seeder
         }
 
         $testUser->customerProfile()->firstOrCreate([]);
+
+        $this->call(RestaurantProfileSeeder::class);
+        $this->call(DemoDataSeeder::class);
     }
 }

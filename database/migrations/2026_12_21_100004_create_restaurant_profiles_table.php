@@ -21,6 +21,9 @@ return new class extends Migration
             $table->string('cover_image', 255)->nullable();
             $table->string('phone', 20);
             $table->string('email', 255)->nullable();
+            $table->string('nrc_number', 100)->nullable()->unique();
+            $table->string('nrc_front_image', 255)->nullable();
+            $table->string('nrc_back_image', 255)->nullable();
             $table->string('business_document', 255)->nullable();
             $table->decimal('commission_rate', 5, 2)->default(15.00);
             $table->string('approval_status', 30)->default('pending');

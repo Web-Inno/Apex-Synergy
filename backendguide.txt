@@ -1,0 +1,303 @@
+================================================================================
+APEX SYNERGY - BACKEND ARCHITECTURE & TEAM REVIEW GUIDE
+================================================================================
+
+Purpose:
+  Organize every backend module in REVIEW PRIORITY ORDER — starting with
+  Customer-facing modules first — listing routes, middleware, controllers,
+  requests, services, events/notifications, models, migrations, and tests.
+
+Automated Test Command (isolated in-memory SQLite, never touches MySQL):
+  php artisan test
+
+Code Style Check:
+  .\vendor\bin\pint.bat --test
+
+
+================================================================================
+PRIORITY 1: CUSTOMER MODULES (Review First)
+================================================================================
+
+1.1 Public Discovery & Restaurant Listing
+--------------------------------------------------------------------------------
+  Routes (routes/web.php):
+    - GET /                              (home)
+    - GET /restaurants                   (restaurants.index)  [?q=&cuisine=&page=]
+    - GET /restaurants/nearby            (restaurants.nearby) [?lat=&lng=&radius_km=]
+    - GET /restaurants/{slug}            (restaurants.show)
+    - GET /restaurants/{restaurant}/reviews (restaurants.reviews.index)
+    - GET /branches/{slug}/menu          (branches.menu)
+    - GET /about-us                      (about)   [view + JSON]
+    - GET /contact-us                    (contact) [view + JSON]
+    - GET /settings/public               (settings.public)
+    - GET /pages                         (pages.index)
+    - GET /pages/{slug}                  (pages.show)
+  Middleware  : web (public)
+  Controllers : RestaurantController, NearbyBranchController, BranchMenuController,
+                Customer\ReviewController@indexByRestaurant,
+                PublicPageController, Admin\SystemSettingController@publicIndex
+  Services    : LocationService (boundingBox + Haversine), SiteSettingsService
+  Config      : config/location.php (default_search_radius_km, max_search_radius_km)
+  Models      : RestaurantProfile, RestaurantBranch, CuisineCategory,
+                MenuCategory, MenuItem, MenuItemVariant, BranchMenuItem, Review,
+                SystemSetting, PublicPage, Faq
+  Migrations  : 2026_12_21_100004_create_restaurant_profiles_table.php
+                2026_12_21_100007_create_restaurant_branches_table.php
+                2026_12_21_110002_create_cuisine_categories_table.php
+                2026_12_21_110003_create_cuisine_category_restaurant_table.php
+                2026_12_21_110004_create_menu_categories_table.php
+                2026_12_21_110005_create_menu_items_table.php
+                2026_12_21_110006_create_menu_item_variants_table.php
+                2026_12_21_110007_create_branch_menu_items_table.php
+  Seeders     : RestaurantProfileSeeder (12 fictional approved restaurants),
+                DemoDataSeeder (local/testing full demo workflow + factories)
+  Tests       : PublicPagesTest, PublicRestaurantListingTest,
+                LocationAndTrackingMvpTest, Batch1ControllersTest,
+                SystemSettingsAndPublicPagesTest
+  Review Check: Confirm NO sensitive fields (NRC, documents, commission_rate,
+                approval metadata) appear in any public JSON response.
+
+1.2 Customer Addresses
+--------------------------------------------------------------------------------
+  Routes      : GET    /addresses                   (addresses.index)
+                POST   /addresses                   (addresses.store)
+                PATCH  /addresses/{address}         (addresses.update)
+                PATCH  /addresses/{address}/default (addresses.default)
+                DELETE /addresses/{address}         (addresses.destroy)
+  Middleware  : auth, account.active, role:customer
+  Controller  : Customer\CustomerAddressController
+  Model       : CustomerAddress
+  Migration   : 2026_12_21_100002_create_customer_addresses_table.php
+  Review Check: Verify lat/lng are validated as a pair (required_with) and
+                cross-user edits/deletes return 403.
+
+1.3 Shopping Cart
+--------------------------------------------------------------------------------
+  Routes      : GET    /cart                        (cart.show)
+                POST   /cart/items                  (cart.items.store)
+                PATCH  /cart/items/{cartItem}       (cart.items.update)
+                DELETE /cart/items/{cartItem}       (cart.items.destroy)
+                DELETE /cart                        (cart.clear)
+  Middleware  : auth, account.active, role:customer
+  Controller  : Customer\CartController
+  Service     : CartPricingService (variant -> branch override -> base price)
+  Models      : Cart, CartItem, CartItemAddon
+  Migrations  : 2026_12_21_120001_create_carts_table.php
+                2026_12_21_120002_create_cart_items_table.php
+                2026_12_21_140004_create_cart_item_addons_table.php
+  Tests       : CustomerCartTest
+  Review Check: 1 cart per customer, 1 branch per cart (409 conflict unless
+                replace_cart=true), all prices calculated server-side only.
+
+1.4 Checkout & Customer Orders
+--------------------------------------------------------------------------------
+  Routes      : GET  /orders                        (orders.index)
+                POST /orders                        (orders.store)
+                GET  /orders/{order}                (orders.show)
+                POST /orders/{order}/cancel         (orders.cancel)
+  Middleware  : auth, account.active, role:customer
+  Controller  : Customer\OrderController
+  Services    : CartPricingService, LocationService, OrderStatusService
+  Events      : App\Events\OrderPlaced (ShouldBroadcast + ShouldDispatchAfterCommit)
+  Notifications: App\Notifications\OrderStatusNotification
+  Models      : Order, OrderItem, OrderItemAddon, OrderStatusHistory, Payment
+  Migrations  : 2026_12_21_120003_create_orders_table.php
+                2026_12_21_120004_create_order_items_table.php
+                2026_12_21_120005_create_order_status_histories_table.php
+                2026_12_21_140005_create_order_item_addons_table.php
+                2026_12_21_130002_create_payments_table.php
+  Tests       : OrderAndCartBatch2Test, EndToEndOrderFlowTest
+  Review Check: Inside DB::transaction, checkout revalidates branch status,
+                item/variant/override availability, minimum order, paired coords,
+                and branch delivery_radius_km. Order snapshots address & prices.
+                orders.index/show include delivery.tracking_token.
+
+1.5 Reviews & Favourites
+--------------------------------------------------------------------------------
+  Routes      : POST /orders/{order}/review           (orders.review.store)
+                GET  /favourites                      (favourites.index)
+                POST /favourites/{restaurant}/toggle  (favourites.toggle)
+  Middleware  : auth, account.active, role:customer
+  Controllers : Customer\ReviewController, Customer\FavouriteController
+  Models      : Review, Favourite
+  Migrations  : 2026_12_21_140009_create_reviews_table.php
+                2026_12_21_140010_create_favourites_table.php
+  Review Check: Only completed orders can be reviewed, 1 review per order (unique).
+
+
+================================================================================
+PRIORITY 2: AUTHENTICATION, SECURITY & RBAC
+================================================================================
+
+2.1 Login, OTP, Google Socialite & Partner Registration
+--------------------------------------------------------------------------------
+  Routes (routes/auth.php):
+    - GET/POST /register, /login, /forgot-password, /reset-password
+    - GET /auth/{provider}/redirect, /auth/{provider}/callback
+    - GET/POST /login/otp, /login/otp/verify (throttled: 5/min & 10/min)
+    - GET/POST /register/restaurant        (with NRC + private document uploads)
+    - GET/POST /register/delivery-partner  (with NRC + private document uploads)
+  Controllers : RegisteredUserController, AuthenticatedSessionController,
+                SocialAuthController, OtpAuthController,
+                RestaurantRegisterController, DeliveryPartnerRegisterController
+  Requests    : LoginRequest (5 fails -> 15 min DB lock),
+                RestaurantRegisterRequest, DeliveryPartnerRegisterRequest
+  Security    : AppServiceProvider::boot() configures Password::defaults()
+                (min 8, mixedCase, numbers, symbols; uncompromised in prod).
+                NRC/license files stored on private 'local' disk.
+  Middleware  : EnsureAccountActive (account.active), RoleMiddleware (role),
+                PermissionMiddleware (permission) — aliased in bootstrap/app.php.
+  Models      : User, Role, Module, Permission, OtpCode, CustomerProfile
+  Migrations  : 0001_01_00_000000_create_roles_table.php
+                0001_01_01_000000_create_users_table.php
+                2026_12_20_000001_add_social_fields_to_users_table.php
+                2026_12_20_000002_create_otp_codes_table.php
+                2026_12_21_063432_create_modules_table.php
+                2026_12_21_063433_create_permissions_table.php
+                2026_12_21_063611_create_role_permissions_table.php
+                2026_12_21_100001_create_customer_profiles_table.php
+  Config/Seed : config/permissions.php, RolePermissionSeeder, DatabaseSeeder
+                (demo accounts guarded to local/testing only!)
+  Tests       : OtpAndSocialAuthTest, PartnerRegistrationAndRedirectsTest,
+                PasswordStrengthAndLockoutTest, RbacMiddlewareAndRoleAssignmentTest,
+                RolePermissionSeederTest
+
+
+================================================================================
+PRIORITY 3: REAL-TIME TRACKING & DELIVERY PARTNER MODULES
+================================================================================
+
+3.1 Delivery Partner Profile, Availability, Dispatch & Fulfillment
+--------------------------------------------------------------------------------
+  Routes      : PATCH /delivery/availability
+                POST  /delivery/location            (throttle:30,1)
+                GET   /delivery/requests
+                PATCH /delivery/requests/{deliveryRequest}/respond
+                GET   /delivery/deliveries
+                PATCH /delivery/deliveries/{delivery}/status
+                GET   /delivery/earnings
+  Middleware  : auth, account.active, role:delivery_partner
+  Controllers : Delivery\DeliveryAvailabilityController,
+                DeliveryLocationController,
+                Delivery\DeliveryRequestController,
+                Delivery\DeliveryOrderController,
+                EarningsController
+  Services    : DeliveryDispatchService, LocationService, OrderStatusService
+  Models      : DeliveryPartnerProfile, DeliveryRequest, Delivery,
+                DeliveryLocation, DeliveryStatusHistory
+  Migrations  : 2026_12_21_100003_create_delivery_partner_profiles_table.php
+                2026_12_21_100009_create_delivery_locations_table.php
+                2026_12_21_130001_create_deliveries_table.php (has tracking_token)
+                2026_12_21_150003_create_delivery_requests_table.php
+                2026_12_21_150004_create_delivery_status_histories_table.php
+  Commands    : app/Console/Commands/PruneDeliveryLocations.php
+                Scheduled daily in routes/console.php (14-day default retention).
+
+3.2 Real-Time Broadcasting & Tracking Authorization
+--------------------------------------------------------------------------------
+  Routes      : GET /orders/{order}/tracking        (orders.tracking, preferred)
+                GET /tracking/{trackingCode}        (tracking.show)
+  Config      : config/broadcasting.php, config/reverb.php, config/location.php
+  Channels    : routes/channels.php
+                  - private-orders.{order}
+                  - private-restaurants.{restaurantProfile}
+                  - private-delivery-partners.{deliveryPartnerProfile}
+                  - private-dispatch.admin (admin + permission:deliveries.assign)
+  Events      : OrderPlaced, OrderStatusUpdated, PaymentStatusUpdated,
+                DeliveryOfferCreated, DeliveryOfferUpdated,
+                DeliveryPartnerAssigned, DeliveryLocationUpdated
+                (all ShouldBroadcast + ShouldDispatchAfterCommit)
+  Frontend JS : resources/js/echo.js, resources/js/realtime.js (window.apexRealtime)
+  Docs        : docs/location-and-tracking-mvp.md
+  Tests       : LocationDispatchAndBroadcastTest, RealtimeBroadcastWorkflowTest,
+                PruneDeliveryLocationsTest
+  Review Check: Completed/failed deliveries return is_live=false and null
+                current_latitude/longitude (never leaks partner global live GPS).
+
+
+================================================================================
+PRIORITY 4: RESTAURANT PORTAL MODULES
+================================================================================
+
+  Routes      : GET/POST/PATCH/DELETE /restaurant/menu-categories
+                GET/POST/PATCH/DELETE /restaurant/menu-items
+                GET/POST /restaurant/addon-groups
+                POST /restaurant/menu-items/{menuItem}/addon-groups/{addonGroup}
+                GET/POST /restaurant/branches
+                PATCH /restaurant/branches/{branch}/status
+                PUT /restaurant/branches/{branch}/hours
+                PUT /restaurant/branches/{branch}/menu-items/{menuItem}
+                GET /restaurant/subscription-plans
+                GET/POST /restaurant/subscriptions
+                GET /restaurant/orders
+                PATCH /restaurant/orders/{order}/status
+                GET /restaurant/earnings
+  Middleware  : auth, account.active, role:restaurant
+  Controllers : Restaurant\MenuCategoryController, Restaurant\MenuItemController,
+                Restaurant\AddonGroupController, Restaurant\RestaurantBranchController,
+                Restaurant\SubscriptionController, Restaurant\RestaurantOrderController,
+                EarningsController
+  Requests    : StoreMenuItemRequest, StoreRestaurantBranchRequest
+  Models      : RestaurantProfile, RestaurantBranch, RestaurantHour,
+                SubscriptionPlan, RestaurantSubscription, MenuCategory,
+                MenuItem, MenuItemVariant, BranchMenuItem, AddonGroup, Addon
+  Migrations  : 2026_12_21_100004..100007, 2026_12_21_110001..110007,
+                2026_12_21_140001..140003
+  Review Check: Every action strictly scoped to auth user's restaurant_profile_id;
+                branch creation locks profile row & checks canCreateBranch().
+
+
+================================================================================
+PRIORITY 5: ADMIN, FINANCE, SUPPORT & SYSTEM MODULES
+================================================================================
+
+  Routes      : PATCH /admin/restaurants/{restaurant}/approval
+                PATCH /admin/branches/{branch}/approval
+                PATCH /admin/delivery-partners/{deliveryPartner}/verification
+                PATCH /admin/subscriptions/{subscription}/status
+                POST  /admin/orders/{order}/assign-delivery
+                POST  /admin/orders/{order}/dispatch
+                POST  /admin/orders/{order}/offer-delivery
+                PATCH /admin/payments/{payment}/status
+                GET   /admin/refunds | POST /admin/payments/{payment}/refunds
+                PATCH /admin/refunds/{refund}/process
+                GET/POST/PATCH/DELETE /admin/vouchers
+                GET /admin/roles | PUT /admin/roles/{role}/permissions
+                GET /admin/audit-logs
+                GET/POST /admin/service-zones | POST .../fee-rules
+                GET/POST /admin/settlements | PATCH .../process
+                GET/PUT /admin/settings | POST /admin/settings/logo
+                GET/POST/PATCH/DELETE /admin/public-pages
+                POST /admin/public-pages/{publicPage}/faqs
+                PATCH/DELETE /admin/faqs/{faq}
+                GET/POST /support-tickets | POST .../reply | PATCH .../status
+                GET /notifications | PATCH .../read | POST .../read-all
+  Middleware  : auth, account.active, role:admin (with permission:settings.manage
+                for settings/public-pages/faqs; notifications & tickets shared)
+  Controllers : Admin\ApprovalController, Admin\OrderDispatchController,
+                Admin\RefundController, Admin\VoucherController,
+                Admin\RoleManagementController, Admin\AuditLogController,
+                Admin\ServiceZoneController, Admin\SettlementController,
+                Admin\SystemSettingController, Admin\PublicPageAdminController,
+                SupportTicketController, NotificationController
+  Tests       : FullPlatformPhasesTest, SystemSettingsAndPublicPagesTest
+
+
+================================================================================
+KNOWN CLEANUP ITEMS FOR TEAM REVIEW
+================================================================================
+
+  1. PSR-4 Filename Casing (Linux deploy blocker):
+     Composer warns about lowercase files in app/Models/:
+       - app/Models/role.php       (rename/remove duplicate -> Role.php)
+       - app/Models/permission.php (rename/remove duplicate -> Permission.php)
+       - app/Models/role_permission.php (verify if unused)
+
+  2. Redundant Legacy Seeders / Controllers:
+     Check whether RoleSeeder.php, PermissionSeeder.php, GoogleAuthController.php,
+     RoleController.php, PermissionController.php, and RolePermissionController.php
+     are still needed by anyone on the team.
+
+  3. Test DB Isolation:
+     phpunit.xml is now configured with DB_CONNECTION=sqlite and DB_DATABASE=:memory:
+     so running `php artisan test` will never modify your MySQL database.

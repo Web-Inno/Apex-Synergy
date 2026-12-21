@@ -16,6 +16,9 @@ return new class extends Migration
             $table->foreignId('user_id')->unique()->constrained('users')->cascadeOnDelete();
             $table->string('vehicle_type', 30);
             $table->string('vehicle_number', 50)->nullable();
+            $table->string('nrc_number', 100)->nullable()->unique();
+            $table->string('nrc_front_image', 255)->nullable();
+            $table->string('nrc_back_image', 255)->nullable();
             $table->string('identity_document', 255)->nullable();
             $table->string('license_document', 255)->nullable();
             $table->string('verification_status', 30)->default('pending');
