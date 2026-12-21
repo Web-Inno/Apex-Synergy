@@ -13,11 +13,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class RestaurantBranchController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request): JsonResponse|View
     {
+        if (! $request->expectsJson()) {
+            return view('pages.restaurants.branches.index');
+        }
+
         $profile = $this->resolveProfile($request);
 
         $branches = $profile->branches()

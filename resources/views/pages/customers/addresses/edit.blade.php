@@ -52,16 +52,7 @@
                 <textarea id="edit-line" rows="2" required maxlength="1000" x-model="form.address_line" class="w-full rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-4 py-3 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"></textarea>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label for="edit-lat" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Latitude</label>
-                    <input id="edit-lat" type="number" step="any" x-model="form.latitude" class="w-full rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-3.5 py-2.5 text-sm" />
-                </div>
-                <div>
-                    <label for="edit-lng" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Longitude</label>
-                    <input id="edit-lng" type="number" step="any" x-model="form.longitude" class="w-full rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-3.5 py-2.5 text-sm" />
-                </div>
-            </div>
+            <x-map-location-picker lat-model="form.latitude" lng-model="form.longitude" lat-id="edit-lat" lng-id="edit-lng" label="Delivery Pin Location" />
 
             <div>
                 <label for="edit-notes" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Delivery Instructions</label>

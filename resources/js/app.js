@@ -4,17 +4,53 @@ import Alpine from 'alpinejs';
 import { huhuAuthFlow } from './auth-flow';
 import { huHuAuth } from './huhu-auth';
 import { apexRealtime } from './realtime';
+import {
+    createOrderTrackingMapController,
+    huhuAdminDeliveryMap,
+    huhuMapPicker,
+    huhuRiderTracker,
+} from './maps';
 
 window.Alpine = Alpine;
 window.huhuAuthFlow = huhuAuthFlow;
 window.HuHuAuth = huHuAuth;
 window.apexRealtime = apexRealtime;
+window.huhuMapPicker = huhuMapPicker;
+window.createOrderTrackingMapController = createOrderTrackingMapController;
+window.huhuRiderTracker = huhuRiderTracker;
+window.huhuAdminDeliveryMap = huhuAdminDeliveryMap;
 import {
     huhuFeaturedRestaurants,
     huhuPublicStats,
     huhuRestaurantDetail,
     huhuRestaurantDirectory,
 } from './public-restaurants';
+import {
+    adminApprovalList,
+    adminAuditLogs,
+    adminBoundarySummary,
+    adminCollection,
+    adminDashboard,
+    adminFormatDate,
+    adminFormatDateTime,
+    adminFormatMoney,
+    adminHttp,
+    adminLabel,
+    adminMenuModeration,
+    adminOrders,
+    adminPublicPageEdit,
+    adminPublicPages,
+    adminRefunds,
+    adminRoles,
+    adminServiceZones,
+    adminSettlementShow,
+    adminSettlements,
+    adminSettings,
+    adminStatusClass,
+    adminSubscriptions,
+    adminVouchers,
+    registerAdminUi,
+} from './admin';
 
 window.Alpine = Alpine;
 window.huhuAuthFlow = huhuAuthFlow;
@@ -23,4 +59,29 @@ window.huhuRestaurantDirectory = huhuRestaurantDirectory;
 window.huhuRestaurantDetail = huhuRestaurantDetail;
 window.huhuPublicStats = huhuPublicStats;
 
+window.adminHttp = adminHttp;
+window.adminCollection = adminCollection;
+window.adminApprovalList = adminApprovalList;
+window.adminAuditLogs = adminAuditLogs;
+window.adminBoundarySummary = adminBoundarySummary;
+window.adminDashboard = adminDashboard;
+window.adminFormatDate = adminFormatDate;
+window.adminFormatDateTime = adminFormatDateTime;
+window.adminFormatMoney = adminFormatMoney;
+window.adminLabel = adminLabel;
+window.adminMenuModeration = adminMenuModeration;
+window.adminOrders = adminOrders;
+window.adminPublicPageEdit = adminPublicPageEdit;
+window.adminPublicPages = adminPublicPages;
+window.adminRefunds = adminRefunds;
+window.adminRoles = adminRoles;
+window.adminServiceZones = adminServiceZones;
+window.adminSettlementShow = adminSettlementShow;
+window.adminSettlements = adminSettlements;
+window.adminSettings = adminSettings;
+window.adminStatusClass = adminStatusClass;
+window.adminSubscriptions = adminSubscriptions;
+window.adminVouchers = adminVouchers;
+
+registerAdminUi(Alpine);
 Alpine.start();

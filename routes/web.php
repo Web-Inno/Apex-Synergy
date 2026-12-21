@@ -1,8 +1,11 @@
 <?php
 
 use App\Http\Controllers\AccountPhoneController;
+use App\Http\Controllers\Admin\AdminListController;
 use App\Http\Controllers\Admin\ApprovalController;
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DeliveryMonitorController;
 use App\Http\Controllers\Admin\MenuModerationController;
 use App\Http\Controllers\Admin\OrderDispatchController;
 use App\Http\Controllers\Admin\PublicPageAdminController;
@@ -316,6 +319,7 @@ Route::middleware(['auth', 'account.active', 'role:restaurant'])
 
         // Branches, operating hours, and branch-level menu overrides
         Route::get('/branches', [RestaurantBranchController::class, 'index'])->name('branches.index');
+        Route::get('/branches/create', fn () => view('pages.restaurants.branches.create'))->name('branches.create');
         Route::post('/branches', [RestaurantBranchController::class, 'store'])->name('branches.store');
         Route::patch('/branches/{branch}/status', [RestaurantBranchController::class, 'updateStatus'])->name('branches.status');
         Route::put('/branches/{branch}/hours', [RestaurantBranchController::class, 'updateHours'])->name('branches.hours');
@@ -381,60 +385,125 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
-        Route::get('/dashboard', function (Request $request) {
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'role' => 'admin',
-                    'message' => 'Admin dashboard endpoint ready.',
-                ]);
-            }
+        Route::get('/dashboard', [DashboardController::class, 'show'])
+            ->middleware('permission:reports.view')
+            ->name('dashboard');
 
-            return view('pages.admin.dashboard');
-        })->name('dashboard');
+        // Admin review lists (read-only, paginated)
+        Route::get('/restaurants', [AdminListController::class, 'restaurants'])
+            ->middleware('permission:restaurants.view')
+            ->name('restaurants.index');
+        Route::get('/branches', [AdminListController::class, 'branches'])
+            ->middleware('permission:branches.view')
+            ->name('branches.index');
+        Route::get('/delivery-partners', [AdminListController::class, 'deliveryPartners'])
+            ->middleware('permission:delivery_partners.view')
+            ->name('delivery-partners.index');
+        Route::get('/subscriptions', [AdminListController::class, 'subscriptions'])
+            ->middleware('permission:subscriptions.view')
+            ->name('subscriptions.index');
+        Route::get('/orders', [AdminListController::class, 'orders'])
+            ->middleware('permission:orders.view')
+            ->name('orders.index');
+        Route::get('/deliveries/monitor', fn () => view('pages.admin.deliveries.monitor'))
+            ->middleware('permission:orders.track')
+            ->name('deliveries.monitor');
+        Route::get('/deliveries/active', [DeliveryMonitorController::class, 'index'])
+            ->middleware('permission:orders.track')
+            ->name('deliveries.active');
+        Route::get('/users', [AdminListController::class, 'users'])
+            ->middleware('permission:users.view')
+            ->name('users.index');
 
         // Partner approvals, branch approvals, and subscription activation
         Route::patch('/restaurants/{restaurant}/approval', [ApprovalController::class, 'updateRestaurant'])
+            ->middleware('permission:restaurants.approve')
             ->name('restaurants.approval');
         Route::patch('/branches/{branch}/approval', [ApprovalController::class, 'updateBranch'])
+            ->middleware('permission:branches.approve')
             ->name('branches.approval');
         Route::patch('/delivery-partners/{deliveryPartner}/verification', [ApprovalController::class, 'updateDeliveryPartner'])
+            ->middleware('permission:delivery_partners.verify')
             ->name('delivery-partners.verification');
         Route::patch('/subscriptions/{subscription}/status', [ApprovalController::class, 'updateSubscription'])
+            ->middleware('permission:subscriptions.manage')
             ->name('subscriptions.status');
 
         // Order dispatch, delivery offers, payments, and refunds
         Route::post('/orders/{order}/assign-delivery', [OrderDispatchController::class, 'assignDelivery'])
+            ->middleware('permission:deliveries.assign')
             ->name('orders.assign-delivery');
         Route::post('/orders/{order}/dispatch', [DeliveryRequestController::class, 'dispatchNearby'])
+            ->middleware('permission:deliveries.assign')
             ->name('orders.dispatch');
         Route::post('/orders/{order}/offer-delivery', [DeliveryRequestController::class, 'offer'])
+            ->middleware('permission:deliveries.assign')
             ->name('orders.offer-delivery');
         Route::patch('/payments/{payment}/status', [OrderDispatchController::class, 'updatePaymentStatus'])
+            ->middleware('permission:payments.manage')
             ->name('payments.status');
-        Route::get('/refunds', [RefundController::class, 'index'])->name('refunds.index');
-        Route::post('/payments/{payment}/refunds', [RefundController::class, 'store'])->name('refunds.store');
-        Route::patch('/refunds/{refund}/process', [RefundController::class, 'process'])->name('refunds.process');
+        Route::get('/refunds', [RefundController::class, 'index'])
+            ->middleware('permission:payments.view')
+            ->name('refunds.index');
+        Route::post('/payments/{payment}/refunds', [RefundController::class, 'store'])
+            ->middleware('permission:payments.refund')
+            ->name('refunds.store');
+        Route::patch('/refunds/{refund}/process', [RefundController::class, 'process'])
+            ->middleware('permission:payments.refund')
+            ->name('refunds.process');
 
         // Promotional vouchers
-        Route::get('/vouchers', [VoucherController::class, 'index'])->name('vouchers.index');
-        Route::post('/vouchers', [VoucherController::class, 'store'])->name('vouchers.store');
-        Route::patch('/vouchers/{voucher}', [VoucherController::class, 'update'])->name('vouchers.update');
-        Route::delete('/vouchers/{voucher}', [VoucherController::class, 'destroy'])->name('vouchers.destroy');
+        Route::middleware('permission:vouchers.manage')->group(function () {
+            Route::get('/vouchers', [VoucherController::class, 'index'])->name('vouchers.index');
+            Route::post('/vouchers', [VoucherController::class, 'store'])->name('vouchers.store');
+            Route::patch('/vouchers/{voucher}', [VoucherController::class, 'update'])->name('vouchers.update');
+            Route::delete('/vouchers/{voucher}', [VoucherController::class, 'destroy'])->name('vouchers.destroy');
+        });
 
         // RBAC management & audit logs
-        Route::get('/roles', [RoleManagementController::class, 'index'])->name('roles.index');
-        Route::put('/roles/{role}/permissions', [RoleManagementController::class, 'syncPermissions'])->name('roles.permissions.sync');
-        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+        Route::middleware('permission:roles.manage')->group(function () {
+            Route::get('/roles', [RoleManagementController::class, 'index'])->name('roles.index');
+            Route::put('/roles/{role}/permissions', [RoleManagementController::class, 'syncPermissions'])->name('roles.permissions.sync');
+        });
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])
+            ->middleware('permission:audit_logs.view')
+            ->name('audit-logs.index');
 
         // Service zones, fee rules, and settlements
-        Route::get('/service-zones', [ServiceZoneController::class, 'index'])->name('service-zones.index');
-        Route::post('/service-zones', [ServiceZoneController::class, 'store'])->name('service-zones.store');
-        Route::post('/service-zones/{serviceZone}/fee-rules', [ServiceZoneController::class, 'storeFeeRule'])
-            ->name('service-zones.fee-rules.store');
+        Route::get('/service-zones', [ServiceZoneController::class, 'index'])
+            ->middleware('permission:service_zones.view')
+            ->name('service-zones.index');
+        Route::get('/service-zones/{serviceZone}', [ServiceZoneController::class, 'show'])
+            ->middleware('permission:service_zones.view')
+            ->name('service-zones.show');
+        Route::middleware('permission:service_zones.manage')->group(function () {
+            Route::post('/service-zones', [ServiceZoneController::class, 'store'])->name('service-zones.store');
+            Route::match(['put', 'patch'], '/service-zones/{serviceZone}', [ServiceZoneController::class, 'update'])
+                ->name('service-zones.update');
+            Route::patch('/service-zones/{serviceZone}/status', [ServiceZoneController::class, 'updateStatus'])
+                ->name('service-zones.status');
+            Route::delete('/service-zones/{serviceZone}', [ServiceZoneController::class, 'destroy'])
+                ->name('service-zones.destroy');
+            Route::post('/service-zones/{serviceZone}/fee-rules', [ServiceZoneController::class, 'storeFeeRule'])
+                ->name('service-zones.fee-rules.store');
+            Route::match(['put', 'patch'], '/service-zones/{serviceZone}/fee-rules/{feeRule}', [ServiceZoneController::class, 'updateFeeRule'])
+                ->name('service-zones.fee-rules.update');
+            Route::patch('/service-zones/{serviceZone}/fee-rules/{feeRule}/status', [ServiceZoneController::class, 'updateFeeRuleStatus'])
+                ->name('service-zones.fee-rules.status');
+            Route::delete('/service-zones/{serviceZone}/fee-rules/{feeRule}', [ServiceZoneController::class, 'destroyFeeRule'])
+                ->name('service-zones.fee-rules.destroy');
+        });
 
-        Route::get('/settlements', [SettlementController::class, 'index'])->name('settlements.index');
-        Route::post('/settlements', [SettlementController::class, 'store'])->name('settlements.store');
-        Route::patch('/settlements/{settlement}/process', [SettlementController::class, 'process'])->name('settlements.process');
+        Route::get('/settlements', [SettlementController::class, 'index'])
+            ->middleware('permission:settlements.view')
+            ->name('settlements.index');
+        Route::get('/settlements/{settlement}', [SettlementController::class, 'show'])
+            ->middleware('permission:settlements.view')
+            ->name('settlements.show');
+        Route::middleware('permission:settlements.manage')->group(function () {
+            Route::post('/settlements', [SettlementController::class, 'store'])->name('settlements.store');
+            Route::patch('/settlements/{settlement}/process', [SettlementController::class, 'process'])->name('settlements.process');
+        });
 
         // Site settings, public CMS/policy pages, and FAQs
         Route::middleware('permission:settings.manage')->group(function () {

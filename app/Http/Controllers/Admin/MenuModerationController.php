@@ -9,11 +9,16 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class MenuModerationController extends Controller
 {
-    public function pending(): JsonResponse
+    public function pending(Request $request): JsonResponse|View
     {
+        if (! $request->expectsJson()) {
+            return view('pages.admin.menu-items.pending');
+        }
+
         $items = MenuItem::query()
             ->where('moderation_status', MenuItem::MODERATION_PENDING)
             ->with([

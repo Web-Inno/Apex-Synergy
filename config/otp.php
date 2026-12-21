@@ -22,6 +22,11 @@ return [
         'webhook_token' => env('SMS_WEBHOOK_TOKEN'),
         'sender_id' => env('SMS_SENDER_ID', 'ApexSynergy'),
         'timeout_seconds' => (int) env('SMS_TIMEOUT_SECONDS', 10),
+        'textbee' => [
+            'api_key' => env('TEXTBEE_API_KEY'),
+            'device_id' => env('TEXTBEE_DEVICE_ID'),
+            'base_url' => env('TEXTBEE_BASE_URL', 'https://api.textbee.dev/api/v1'),
+        ],
     ],
 
 ];

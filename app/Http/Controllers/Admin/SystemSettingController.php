@@ -4,15 +4,20 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SystemSetting;
+use App\Services\AuditLogService;
 use App\Services\SiteSettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class SystemSettingController extends Controller
 {
+    public function __construct(private readonly AuditLogService $audit) {}
+
     public function publicIndex(SiteSettingsService $settingsService): JsonResponse
     {
         return response()->json([
@@ -20,8 +25,12 @@ class SystemSettingController extends Controller
         ]);
     }
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse|View
     {
+        if (! $request->expectsJson()) {
+            return view('pages.admin.settings.index');
+        }
+
         $existing = SystemSetting::query()
             ->whereIn('key', array_keys(SystemSetting::ALLOWLIST))
             ->get()
@@ -73,16 +82,32 @@ class SystemSettingController extends Controller
             ? json_encode($validated['value'])
             : ($validated['value'] !== null ? (string) $validated['value'] : null);
 
-        $setting = SystemSetting::updateOrCreate(
-            ['key' => $key],
-            [
-                'value' => $storedValue,
-                'group' => $meta['group'],
-                'type' => $meta['type'],
-                'is_public' => $meta['is_public'],
-                'updated_by' => $request->user()->id,
-            ]
-        );
+        $setting = DB::transaction(function () use ($request, $key, $meta, $storedValue) {
+            $existing = SystemSetting::query()->where('key', $key)->first();
+            $oldValue = $existing?->typedValue();
+
+            $setting = SystemSetting::updateOrCreate(
+                ['key' => $key],
+                [
+                    'value' => $storedValue,
+                    'group' => $meta['group'],
+                    'type' => $meta['type'],
+                    'is_public' => $meta['is_public'],
+                    'updated_by' => $request->user()->id,
+                ]
+            );
+
+            $this->audit->record(
+                $request,
+                'setting.updated',
+                'settings',
+                $setting,
+                $existing ? ['key' => $key, 'value' => $oldValue] : null,
+                ['key' => $key, 'value' => $setting->typedValue()]
+            );
+
+            return $setting;
+        });
 
         $settingsService->forgetCache();
 
@@ -111,16 +136,29 @@ class SystemSettingController extends Controller
             Storage::disk('public')->delete($previous);
         }
 
-        SystemSetting::updateOrCreate(
-            ['key' => 'site_logo_path'],
-            [
-                'value' => $path,
-                'group' => 'identity',
-                'type' => 'string',
-                'is_public' => true,
-                'updated_by' => $request->user()->id,
-            ]
-        );
+        $setting = DB::transaction(function () use ($request, $path, $previous) {
+            $setting = SystemSetting::updateOrCreate(
+                ['key' => 'site_logo_path'],
+                [
+                    'value' => $path,
+                    'group' => 'identity',
+                    'type' => 'string',
+                    'is_public' => true,
+                    'updated_by' => $request->user()->id,
+                ]
+            );
+
+            $this->audit->record(
+                $request,
+                'setting.logo.updated',
+                'settings',
+                $setting,
+                $previous ? ['site_logo_path' => $previous] : null,
+                ['site_logo_path' => $path]
+            );
+
+            return $setting;
+        });
 
         $settingsService->forgetCache();
 

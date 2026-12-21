@@ -1,15 +1,21 @@
 <?php
 
+use App\Contracts\SmsSender;
 use App\Models\OtpCode;
 use App\Models\PendingRegistration;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\OtpChallengeService;
+use App\Services\Sms\FakeSmsSender;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+
+beforeEach(function () {
+    $this->app->instance(SmsSender::class, new FakeSmsSender);
+});
 
 test('partner registration get endpoints render browser forms and return json metadata when requested', function () {
     $this->get(route('register.restaurant'))
@@ -68,8 +74,15 @@ test('restaurant registration requires email otp verification, stores nrc, and r
 
     $emailOtp = $pending->otpCodes()->where('channel', 'email')->firstOrFail();
     $emailOtp->forceFill(['code' => Hash::make('111222')])->save();
+    $phoneOtp = $pending->otpCodes()->where('channel', 'sms')->firstOrFail();
+    $phoneOtp->forceFill(['code' => Hash::make('555666')])->save();
 
     $this->post(route('register.verify.email', $pending->token), ['code' => '111222'])
+        ->assertRedirect(route('register.verify.show', ['token' => $pending->token], absolute: false));
+
+    $this->assertGuest();
+
+    $this->post(route('register.verify.phone', $pending->token), ['code' => '555666'])
         ->assertRedirect(route('restaurant.dashboard', absolute: false));
 
     $this->assertAuthenticated();
@@ -121,7 +134,13 @@ test('delivery partner registration requires email otp verification and remains 
 
     $emailOtp = $pending->otpCodes()->where('channel', 'email')->firstOrFail();
     $emailOtp->forceFill(['code' => Hash::make('333444')])->save();
+    $phoneOtp = $pending->otpCodes()->where('channel', 'sms')->firstOrFail();
+    $phoneOtp->forceFill(['code' => Hash::make('777888')])->save();
+
     $this->post(route('register.verify.email', $pending->token), ['code' => '333444'])
+        ->assertRedirect(route('register.verify.show', ['token' => $pending->token], absolute: false));
+
+    $this->post(route('register.verify.phone', $pending->token), ['code' => '777888'])
         ->assertRedirect(route('delivery.dashboard', absolute: false));
 
     $user = User::where('email', 'joe@delivery.test')->firstOrFail();
@@ -150,7 +169,9 @@ test('partner registration requires a unique nrc number', function () {
 
     $pending = PendingRegistration::where('email', 'first@delivery.test')->firstOrFail();
     $pending->otpCodes()->where('channel', 'email')->firstOrFail()->forceFill(['code' => Hash::make('123456')])->save();
+    $pending->otpCodes()->where('channel', 'sms')->firstOrFail()->forceFill(['code' => Hash::make('654321')])->save();
     $this->post(route('register.verify.email', $pending->token), ['code' => '123456']);
+    $this->post(route('register.verify.phone', $pending->token), ['code' => '654321']);
     $this->post('/logout');
 
     $this->post(route('register.delivery-partner.store'), [

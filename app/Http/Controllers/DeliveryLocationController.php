@@ -54,8 +54,20 @@ class DeliveryLocationController extends Controller
             ], 404);
         }
 
+        if ($profile->verification_status !== 'approved') {
+            return response()->json([
+                'message' => 'Only approved delivery partners can submit location updates.',
+            ], 403);
+        }
+
         $trackingCode = $validated['tracking_code'] ?? null;
         $delivery = null;
+
+        if (($trackingCode === null || $trackingCode === '') && $profile->availability_status === 'offline') {
+            return response()->json([
+                'message' => 'Go online or have an active delivery before sending location updates.',
+            ], 422);
+        }
 
         if ($trackingCode !== null && $trackingCode !== '') {
             $delivery = Delivery::query()
@@ -180,7 +192,7 @@ class DeliveryLocationController extends Controller
     {
         $user = $request->user();
         $isAuthorized = $user !== null && (
-            $user->hasRole('admin')
+            ($user->hasRole('admin') && $user->hasPermission('orders.track'))
             || $delivery->order->customer_id === $user->id
             || $delivery->deliveryPartner->user_id === $user->id
             || $delivery->order->branch->restaurantProfile->user_id === $user->id
