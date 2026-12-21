@@ -18,8 +18,8 @@
     @endphp
     <div
         x-data="huhuRestaurantDetail({
-            endpoint: @js(route('restaurants.index')),
-            detailBaseUrl: @js(url('/restaurants')),
+            endpoint: @js(route('restaurants.show', $slug)),
+            menuBaseUrl: @js(url('/branches')),
             slug: @js($slug),
             fallbackLocation: @js($defaultLocation),
         })"
@@ -172,6 +172,12 @@
                                 <h1 class="font-display font-bold text-3xl sm:text-4xl text-[#171717] tracking-tight" x-text="restaurant?.name"></h1>
                                 <p class="mt-1 text-xs font-semibold uppercase tracking-wider text-[#777777]" x-text="restaurant ? '@' + restaurant.slug : ''"></p>
 
+                                <div x-show="restaurant?.cuisines?.length > 0" x-cloak class="mt-3 flex flex-wrap gap-2">
+                                    <template x-for="cuisine in (restaurant?.cuisines || [])" :key="cuisine.id">
+                                        <span class="inline-flex items-center rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-1 text-xs font-bold text-[#171717]" x-text="cuisine.name"></span>
+                                    </template>
+                                </div>
+
                                 <div class="mt-5">
                                     <h2 class="text-xs font-bold uppercase tracking-wider text-[#777777] mb-2">About This Kitchen</h2>
                                     <p
@@ -251,21 +257,146 @@
                     </div>
                 </article>
 
-                {{-- More Approved Restaurants --}}
-                <section x-show="relatedRestaurants.length > 0" x-cloak>
-                    <div class="flex items-end justify-between gap-4 mb-6">
+                {{-- Branches & Available Menu --}}
+                <section class="space-y-8">
+                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                         <div>
-                            <h2 class="font-display font-bold text-2xl sm:text-3xl text-[#171717]">More Approved Restaurants</h2>
-                            <p class="mt-1 text-sm text-[#777777]">Explore other local kitchens on HuHu.</p>
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-1 text-xs font-bold text-[#171717] mb-2">
+                                <span class="w-2 h-2 rounded-full bg-[#FF665F]"></span>
+                                <span>Available Menu</span>
+                            </span>
+                            <h2 class="font-display font-bold text-2xl sm:text-3xl text-[#171717]">
+                                Menu &amp; Online Branches
+                            </h2>
+                            <p class="mt-1 text-sm text-[#777777]">
+                                Browse approved menu items currently offered by <span class="font-semibold text-[#171717]" x-text="restaurant?.name"></span>.
+                            </p>
                         </div>
-                        <a href="{{ route('restaurants.index') }}" class="text-sm font-bold text-[#171717] hover:text-[#FF665F] underline underline-offset-4 decoration-[#FFD900] decoration-2">
-                            View All &rarr;
-                        </a>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                        <template x-for="restaurant in relatedRestaurants" :key="restaurant.id">
-                            <x-public-restaurant-card />
+                    {{-- Branch Selector --}}
+                    <template x-if="restaurant?.branches?.length > 0">
+                        <div class="space-y-4">
+                            <div class="flex flex-wrap gap-2.5">
+                                <template x-for="branch in restaurant.branches" :key="branch.id">
+                                    <button
+                                        type="button"
+                                        @click="selectBranch(branch)"
+                                        :class="selectedBranch?.id === branch.id
+                                            ? 'bg-[#171717] text-[#FFD900] border-[#171717] shadow-sm'
+                                            : 'bg-white text-[#171717] border-[#ECE8DE] hover:border-[#FFD900]'"
+                                        class="inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-bold transition-all"
+                                    >
+                                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                        <span x-text="branch.name"></span>
+                                    </button>
+                                </template>
+                            </div>
+
+                            {{-- Selected Branch Info Bar --}}
+                            <div x-show="selectedBranch" x-cloak class="rounded-2xl bg-white border border-[#ECE8DE] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 text-xs sm:text-sm">
+                                <div class="space-y-1">
+                                    <div class="font-bold text-[#171717]" x-text="selectedBranch?.name"></div>
+                                    <div class="text-[#777777]" x-text="[selectedBranch?.address, selectedBranch?.township, selectedBranch?.city].filter(Boolean).join(', ')"></div>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-3">
+                                    <span class="rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] px-3 py-1.5 font-semibold text-[#171717]">
+                                        Prep: <strong x-text="(selectedBranch?.average_preparation_time || 20) + ' min'"></strong>
+                                    </span>
+                                    <span class="rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] px-3 py-1.5 font-semibold text-[#171717]">
+                                        Radius: <strong x-text="(selectedBranch?.delivery_radius_km || 5) + ' km'"></strong>
+                                    </span>
+                                    <span x-show="selectedBranch?.minimum_order_amount > 0" class="rounded-xl bg-[#FFFBE6] border border-[#FFD900] px-3 py-1.5 font-semibold text-[#171717]">
+                                        Min Order: <strong x-text="formatPrice(selectedBranch?.minimum_order_amount)"></strong>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    {{-- No Online Branches --}}
+                    <div x-show="!restaurant?.branches || restaurant.branches.length === 0" x-cloak class="rounded-[26px] bg-white border border-[#ECE8DE] p-8 text-center">
+                        <h3 class="font-display font-bold text-lg text-[#171717]">No Online Branches Right Now</h3>
+                        <p class="mt-1 text-sm text-[#777777]">This restaurant does not currently have an approved online branch serving orders.</p>
+                    </div>
+
+                    {{-- Menu Loading Skeleton --}}
+                    <div x-show="menuLoading" x-cloak class="grid grid-cols-1 md:grid-cols-2 gap-5 animate-pulse">
+                        @for ($i = 0; $i < 4; $i++)
+                            <div class="rounded-2xl bg-white border border-[#ECE8DE] p-5 flex gap-4">
+                                <div class="w-20 h-20 rounded-xl bg-[#FFFBE6] shrink-0"></div>
+                                <div class="flex-1 space-y-2.5">
+                                    <div class="h-4 bg-[#ECE8DE] rounded-full w-1/2"></div>
+                                    <div class="h-3 bg-[#F2EFE7] rounded-full w-4/5"></div>
+                                    <div class="h-4 bg-[#ECE8DE] rounded-full w-1/4"></div>
+                                </div>
+                            </div>
+                        @endfor
+                    </div>
+
+                    {{-- Menu Error --}}
+                    <div x-show="!menuLoading && menuError" x-cloak role="alert" class="rounded-2xl bg-white border border-[#FF665F]/40 p-6 text-center">
+                        <p class="text-sm font-semibold text-[#FF665F]" x-text="menuError"></p>
+                    </div>
+
+                    {{-- Empty Menu --}}
+                    <div x-show="!menuLoading && !menuError && restaurant?.branches?.length > 0 && menuCategories.length === 0" x-cloak class="rounded-[26px] bg-white border border-[#ECE8DE] p-8 text-center">
+                        <h3 class="font-display font-bold text-lg text-[#171717]">No Available Menu Items</h3>
+                        <p class="mt-1 text-sm text-[#777777]">This branch has no published menu items available right now.</p>
+                    </div>
+
+                    {{-- Category-Grouped Menu Items --}}
+                    <div x-show="!menuLoading && !menuError && menuCategories.length > 0" x-cloak class="space-y-8">
+                        <template x-for="category in menuCategories" :key="category.id">
+                            <div class="space-y-4">
+                                <div class="border-b border-[#ECE8DE] pb-2">
+                                    <h3 class="font-display font-bold text-xl text-[#171717]" x-text="category.name"></h3>
+                                    <p x-show="category.description" class="text-xs text-[#777777] mt-0.5" x-text="category.description"></p>
+                                </div>
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    <template x-for="item in category.items" :key="item.id">
+                                        <div class="rounded-[22px] bg-white border border-[#ECE8DE] p-5 flex gap-4 shadow-sm hover:border-[#FFD900] transition-all">
+                                            <div class="w-24 h-24 rounded-2xl bg-[#FFFBE6] border border-[#ECE8DE] overflow-hidden shrink-0 flex items-center justify-center">
+                                                <template x-if="resolveImageUrl(item.image)">
+                                                    <img :src="resolveImageUrl(item.image)" :alt="item.name" class="w-full h-full object-cover" />
+                                                </template>
+                                                <template x-if="!resolveImageUrl(item.image)">
+                                                    <span class="font-display font-bold text-lg text-[#171717]" x-text="initials(item.name)"></span>
+                                                </template>
+                                            </div>
+
+                                            <div class="flex-1 min-w-0 flex flex-col justify-between gap-2">
+                                                <div>
+                                                    <div class="flex items-start justify-between gap-2">
+                                                        <h4 class="font-display font-bold text-base text-[#171717] truncate" x-text="item.name"></h4>
+                                                        <span
+                                                            :class="item.is_available ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-stone-100 text-stone-500 border-stone-200'"
+                                                            class="shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
+                                                            x-text="item.is_available ? 'Available' : 'Sold Out'"
+                                                        ></span>
+                                                    </div>
+                                                    <p x-show="item.description" class="mt-1 text-xs text-[#777777] line-clamp-2" x-text="item.description"></p>
+                                                </div>
+
+                                                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                                    <span class="font-display font-bold text-base text-[#171717]" x-text="formatPrice(item.effective_price)"></span>
+                                                    <span x-show="item.preparation_time" class="text-[11px] font-semibold text-[#777777]" x-text="item.preparation_time + ' min'"></span>
+                                                </div>
+
+                                                <div x-show="item.variants?.length > 0" class="pt-2 border-t border-[#F2EFE7] flex flex-wrap gap-1.5">
+                                                    <template x-for="variant in item.variants" :key="variant.id">
+                                                        <span class="inline-flex items-center gap-1 rounded-lg bg-[#FFFDF8] border border-[#ECE8DE] px-2 py-0.5 text-[11px] font-semibold text-[#171717]">
+                                                            <span x-text="variant.name"></span>
+                                                            <span class="text-[#777777]" x-text="'· ' + formatPrice(variant.price)"></span>
+                                                        </span>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                         </template>
                     </div>
                 </section>

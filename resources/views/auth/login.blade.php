@@ -22,9 +22,6 @@
             </p>
         </div>
 
-        {{-- Selected Role Indicator (Frontend Navigation State Only) --}}
-        <x-selected-role-badge />
-
         {{-- Session Status (e.g. after password reset) --}}
         @if (session('status'))
             <div class="mb-5 flex items-start gap-2.5 rounded-2xl bg-[#FFFDF8] border border-[#FFD900] px-4 py-3 text-sm font-medium text-[#171717]" role="status">

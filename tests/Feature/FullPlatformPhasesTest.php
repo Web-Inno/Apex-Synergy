@@ -23,7 +23,11 @@ test('wave 1: addresses, branch hours/status/overrides, subscriptions, biker ava
     $this->seed(SubscriptionPlanSeeder::class);
 
     $admin = User::factory()->create(['role_id' => Role::where('slug', 'admin')->value('id')]);
-    $customer = User::factory()->create(['role_id' => Role::where('slug', 'customer')->value('id')]);
+    $customer = User::factory()->create([
+        'role_id' => Role::where('slug', 'customer')->value('id'),
+        'phone' => '+959111111111',
+        'phone_verified_at' => now(),
+    ]);
     $owner = User::factory()->create(['role_id' => Role::where('slug', 'restaurant')->value('id')]);
     $biker = User::factory()->create(['role_id' => Role::where('slug', 'delivery_partner')->value('id')]);
 
@@ -198,7 +202,11 @@ test('wave 2: addons, vouchers, refunds, reviews, favourites, rbac sync, earning
     $this->seed(RolePermissionSeeder::class);
 
     $admin = User::factory()->create(['role_id' => Role::where('slug', 'admin')->value('id')]);
-    $customer = User::factory()->create(['role_id' => Role::where('slug', 'customer')->value('id')]);
+    $customer = User::factory()->create([
+        'role_id' => Role::where('slug', 'customer')->value('id'),
+        'phone' => '+959111111111',
+        'phone_verified_at' => now(),
+    ]);
     $owner = User::factory()->create(['role_id' => Role::where('slug', 'restaurant')->value('id')]);
 
     $restaurant = RestaurantProfile::create([
@@ -330,7 +338,11 @@ test('wave 3: service zones, delivery requests, settlements, support tickets, an
     $this->seed(RolePermissionSeeder::class);
 
     $admin = User::factory()->create(['role_id' => Role::where('slug', 'admin')->value('id')]);
-    $customer = User::factory()->create(['role_id' => Role::where('slug', 'customer')->value('id')]);
+    $customer = User::factory()->create([
+        'role_id' => Role::where('slug', 'customer')->value('id'),
+        'phone' => '+959111111111',
+        'phone_verified_at' => now(),
+    ]);
     $owner = User::factory()->create(['role_id' => Role::where('slug', 'restaurant')->value('id')]);
     $bikerUser = User::factory()->create(['role_id' => Role::where('slug', 'delivery_partner')->value('id')]);
 

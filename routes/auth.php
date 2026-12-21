@@ -10,6 +10,7 @@ use App\Http\Controllers\Auth\OtpAuthController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Auth\RegistrationVerificationController;
 use App\Http\Controllers\Auth\RestaurantRegisterController;
 use App\Http\Controllers\Auth\SmsOtpController;
 use App\Http\Controllers\Auth\SocialAuthController;
@@ -33,6 +34,21 @@ Route::middleware('guest')->group(function () {
 
     Route::post('register/delivery-partner', [DeliveryPartnerRegisterController::class, 'store'])
         ->name('register.delivery-partner.store');
+
+    Route::get('register/verify/{token}', [RegistrationVerificationController::class, 'show'])
+        ->name('register.verify.show');
+
+    Route::post('register/verify/{token}/email', [RegistrationVerificationController::class, 'verifyEmail'])
+        ->middleware('throttle:10,1')
+        ->name('register.verify.email');
+
+    Route::post('register/verify/{token}/phone', [RegistrationVerificationController::class, 'verifyPhone'])
+        ->middleware('throttle:10,1')
+        ->name('register.verify.phone');
+
+    Route::post('register/verify/{token}/resend', [RegistrationVerificationController::class, 'resend'])
+        ->middleware('throttle:5,1')
+        ->name('register.verify.resend');
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');

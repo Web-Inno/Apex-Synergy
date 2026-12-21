@@ -2,6 +2,7 @@
 
 use App\Models\OtpCode;
 use App\Models\User;
+use App\Services\OtpChallengeService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Socialite\Facades\Socialite;
@@ -37,72 +38,93 @@ test('otp request screen can be rendered', function () {
     $response->assertStatus(200);
 });
 
-test('user can request an email otp code', function () {
+test('existing user can request and verify an email otp login code', function () {
+    Mail::fake();
+    $user = User::factory()->create(['email' => 'otpuser@example.com']);
+
+    $response = $this->post(route('otp.send'), [
+        'email' => 'otpuser@example.com',
+    ]);
+
+    $response->assertRedirect(route('otp.verify.form', ['email' => 'otpuser@example.com']));
+
+    $otp = OtpCode::where('channel', 'email')
+        ->where('purpose', OtpChallengeService::PURPOSE_LOGIN_EMAIL)
+        ->where('destination', 'otpuser@example.com')
+        ->where('user_id', $user->id)
+        ->whereNull('used_at')
+        ->firstOrFail();
+
+    $otp->forceFill(['code' => Hash::make('123456')])->save();
+
+    $verifyResponse = $this->post(route('otp.verify'), [
+        'email' => 'otpuser@example.com',
+        'code' => '123456',
+    ]);
+
+    $this->assertAuthenticatedAs($user);
+    $verifyResponse->assertRedirect(route('dashboard', absolute: false));
+    expect($otp->refresh()->used_at)->not->toBeNull();
+});
+
+test('unknown email otp login does not create an account or issue an otp', function () {
     Mail::fake();
 
     $response = $this->post(route('otp.send'), [
-        'email' => 'student@example.com',
+        'email' => 'unknown@example.com',
     ]);
 
-    $response->assertRedirect(route('otp.verify.form', ['email' => 'student@example.com']));
-    expect(OtpCode::where('email', 'student@example.com')->whereNull('used_at')->exists())->toBeTrue();
-});
+    $response->assertRedirect(route('otp.verify.form', ['email' => 'unknown@example.com']));
+    expect(OtpCode::where('destination', 'unknown@example.com')->exists())->toBeFalse()
+        ->and(User::where('email', 'unknown@example.com')->exists())->toBeFalse();
 
-test('user can login with a valid otp code', function () {
-    OtpCode::create([
-        'email' => 'otpuser@example.com',
-        'code' => Hash::make('123456'),
-        'expires_at' => now()->addMinutes(5),
-    ]);
-
-    $response = $this->post(route('otp.verify'), [
-        'email' => 'otpuser@example.com',
+    $this->post(route('otp.verify'), [
+        'email' => 'unknown@example.com',
         'code' => '123456',
-    ]);
+    ])->assertSessionHasErrors('code');
 
-    $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
-
-    $user = User::where('email', 'otpuser@example.com')->first();
-    expect($user)->not->toBeNull()
-        ->and($user->email_verified_at)->not->toBeNull()
-        ->and(OtpCode::where('email', 'otpuser@example.com')->whereNotNull('used_at')->exists())->toBeTrue();
+    $this->assertGuest();
+    expect(User::where('email', 'unknown@example.com')->exists())->toBeFalse();
 });
 
-test('user cannot login with an invalid otp code', function () {
+test('user cannot login with an invalid or expired otp code', function () {
+    $user = User::factory()->create(['email' => 'otpfail@example.com']);
+
     OtpCode::create([
-        'email' => 'otpuser@example.com',
+        'channel' => 'email',
+        'purpose' => OtpChallengeService::PURPOSE_LOGIN_EMAIL,
+        'destination' => 'otpfail@example.com',
+        'email' => 'otpfail@example.com',
+        'user_id' => $user->id,
         'code' => Hash::make('123456'),
         'expires_at' => now()->addMinutes(5),
     ]);
 
-    $response = $this->post(route('otp.verify'), [
-        'email' => 'otpuser@example.com',
+    $this->post(route('otp.verify'), [
+        'email' => 'otpfail@example.com',
         'code' => '654321',
-    ]);
-
+    ])->assertSessionHasErrors('code');
     $this->assertGuest();
-    $response->assertSessionHasErrors('code');
-});
 
-test('user cannot login with an expired otp code', function () {
-    OtpCode::create([
-        'email' => 'expired@example.com',
-        'code' => Hash::make('123456'),
-        'expires_at' => now()->subMinute(),
-    ]);
+    OtpCode::where('user_id', $user->id)->update(['expires_at' => now()->subMinute()]);
 
-    $response = $this->post(route('otp.verify'), [
-        'email' => 'expired@example.com',
+    $this->post(route('otp.verify'), [
+        'email' => 'otpfail@example.com',
         'code' => '123456',
-    ]);
-
+    ])->assertSessionHasErrors('code');
     $this->assertGuest();
-    $response->assertSessionHasErrors('code');
 });
 
-test('google callback creates and logs in user', function () {
-    fakeGoogleUser();
+test('google callback creates and logs in customer user', function () {
+    $socialiteUser = Mockery::mock(SocialiteUser::class);
+    $socialiteUser->shouldReceive('getEmail')->andReturn('googleuser@example.com');
+    $socialiteUser->shouldReceive('getName')->andReturn('Google User');
+    $socialiteUser->shouldReceive('getNickname')->andReturn(null);
+    $socialiteUser->shouldReceive('getId')->andReturn('google-12345');
+    $socialiteUser->shouldReceive('getAvatar')->andReturn('https://example.com/avatar.png');
+
+    Socialite::shouldReceive('driver')->with('google')->andReturnSelf();
+    Socialite::shouldReceive('user')->andReturn($socialiteUser);
 
     $response = $this->get(route('social.callback', 'google'));
 

@@ -1,5 +1,11 @@
 @php
-    $faqs = [
+    $supportEmail = $contact['contact_email'] ?? 'hello@example.test';
+    $supportPhone = $contact['contact_phone'] ?? '+95 9 000 000 000';
+    $supportAddress = $contact['contact_address'] ?? 'Yangon, Myanmar';
+    $pageTitle = $data['title'] ?? "Have Questions? We're Here to Help!";
+    $pageContent = $data['content'] ?? "Whether you're a hungry customer, a local restaurant owner, or a delivery partner, our friendly support team is ready to assist.";
+    $dbFaqs = collect($data['faqs'] ?? [])->map(fn ($f) => ['q' => $f['question'], 'a' => $f['answer']])->all();
+    $faqs = ! empty($dbFaqs) ? $dbFaqs : [
         [
             'q' => 'Can I browse restaurants on HuHu without creating an account?',
             'a' => 'Yes! Our public restaurant directory is open to everyone so you can explore approved local kitchens and view their details before signing up.',
@@ -19,7 +25,7 @@
     ];
 @endphp
 
-<x-public-layout title="Contact Us — HuHu Food Delivery" active-nav="contact">
+<x-public-layout :title="($data['title'] ?? 'Contact Us') . ' — ' . ($contact['site_name'] ?? 'HuHu Food Delivery')" active-nav="contact">
     {{-- =========================================================
          CONTACT HERO SECTION (#contact)
     ========================================================== --}}
@@ -36,11 +42,11 @@
                 </span>
 
                 <h1 class="font-display font-bold text-4xl sm:text-5xl leading-tight tracking-tight text-[#171717]">
-                    Have Questions? We're Here to Help!
+                    {{ $pageTitle }}
                 </h1>
 
                 <p class="mt-3 text-base sm:text-lg text-[#171717]/80 leading-relaxed font-medium">
-                    Whether you're a hungry customer, a local restaurant owner, or a delivery partner, our friendly support team is ready to assist.
+                    {{ $pageContent }}
                 </p>
             </div>
         </div>
@@ -71,12 +77,12 @@
                             Order assistance, account questions, or general feedback.
                         </p>
                         <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] px-4 py-3">
-                            <a href="mailto:support@huhu-delivery.example" class="text-sm font-bold text-[#171717] hover:text-[#FF665F] transition-colors break-all">
-                                support@huhu-delivery.example
+                            <a href="mailto:{{ $supportEmail }}" class="text-sm font-bold text-[#171717] hover:text-[#FF665F] transition-colors break-all">
+                                {{ $supportEmail }}
                             </a>
                             <button
                                 type="button"
-                                @click="navigator.clipboard?.writeText('support@huhu-delivery.example'); copied = 'support'; setTimeout(() => copied = '', 2000)"
+                                @click="navigator.clipboard?.writeText(@js($supportEmail)); copied = 'support'; setTimeout(() => copied = '', 2000)"
                                 class="text-xs font-bold text-[#171717] bg-[#FFFBE6] hover:bg-[#FFD900] px-2.5 py-1 rounded-lg transition-colors"
                                 x-text="copied === 'support' ? 'Copied!' : 'Copy'"
                             ></button>
@@ -86,22 +92,22 @@
                     <div class="rounded-[26px] bg-white border border-[#ECE8DE] p-6 shadow-sm">
                         <span class="w-11 h-11 rounded-xl bg-[#FFFBE6] border border-[#FFD900] text-[#171717] inline-flex items-center justify-center mb-4">
                             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
                             </svg>
                         </span>
-                        <h2 class="font-display font-bold text-xl text-[#171717]">Restaurant & Rider Partnerships</h2>
+                        <h2 class="font-display font-bold text-xl text-[#171717]">Phone &amp; Office</h2>
                         <p class="mt-1.5 text-sm text-[#777777] leading-relaxed">
-                            Questions about joining HuHu as a restaurant partner or delivery rider.
+                            {{ $supportAddress }}
                         </p>
                         <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] px-4 py-3">
-                            <a href="mailto:partners@huhu-delivery.example" class="text-sm font-bold text-[#171717] hover:text-[#FF665F] transition-colors break-all">
-                                partners@huhu-delivery.example
+                            <a href="tel:{{ $supportPhone }}" class="text-sm font-bold text-[#171717] hover:text-[#FF665F] transition-colors break-all">
+                                {{ $supportPhone }}
                             </a>
                             <button
                                 type="button"
-                                @click="navigator.clipboard?.writeText('partners@huhu-delivery.example'); copied = 'partners'; setTimeout(() => copied = '', 2000)"
+                                @click="navigator.clipboard?.writeText(@js($supportPhone)); copied = 'phone'; setTimeout(() => copied = '', 2000)"
                                 class="text-xs font-bold text-[#171717] bg-[#FFFBE6] hover:bg-[#FFD900] px-2.5 py-1 rounded-lg transition-colors"
-                                x-text="copied === 'partners' ? 'Copied!' : 'Copy'"
+                                x-text="copied === 'phone' ? 'Copied!' : 'Copy'"
                             ></button>
                         </div>
                     </div>
@@ -143,9 +149,7 @@
                             }
                             if (Object.keys(this.errors).length > 0) return;
 
-                            const recipient = this.topic === 'Customer Support'
-                                ? 'support@huhu-delivery.example'
-                                : 'partners@huhu-delivery.example';
+                            const recipient = @js($supportEmail);
                             const subject = `[HuHu ${this.topic}] Message from ${this.name.trim()}`;
                             const body = `Name: ${this.name.trim()}\nEmail: ${this.email.trim()}\nTopic: ${this.topic}\n\n${this.message.trim()}`;
                             this.readyMailto = `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;

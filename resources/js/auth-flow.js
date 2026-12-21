@@ -10,12 +10,12 @@
  *   }
  */
 
-const VALID_ROLES = ['customer', 'restaurant', 'delivery_biker'];
+const VALID_ROLES = ['customer', 'restaurant', 'delivery_partner'];
 
 const ROLE_LABELS = {
     customer: 'Customer',
     restaurant: 'Restaurant',
-    delivery_biker: 'Delivery Biker',
+    delivery_partner: 'Delivery Partner',
 };
 
 const COUNTRY_CODES = [
@@ -73,8 +73,8 @@ export function huhuAuthFlow(config = {}) {
         smsIntegrationMissing: false,
 
         // OTP verification state (strictly in-memory; never stored in URL or storage)
-        otpLength: 4,
-        otpDigits: ['', '', '', ''],
+        otpLength: 6,
+        otpDigits: ['', '', '', '', '', ''],
         otpLoading: false,
         otpError: '',
         otpNotice: '',
@@ -88,13 +88,6 @@ export function huhuAuthFlow(config = {}) {
         resendTimerId: null,
 
         init() {
-            try {
-                const savedRole = sessionStorage.getItem('huhu_selected_role');
-                if (savedRole && VALID_ROLES.includes(savedRole)) {
-                    this.selectedRole = savedRole;
-                }
-            } catch (e) {}
-
             if (this.hasRegisterErrors && (!window.location.hash || window.location.hash === '#welcome')) {
                 this.step = 'create-account';
                 window.location.hash = '#create-account';
@@ -202,9 +195,6 @@ export function huhuAuthFlow(config = {}) {
             if (!VALID_ROLES.includes(role)) return;
             this.selectedRole = role;
             this.showRoleHint = false;
-            try {
-                sessionStorage.setItem('huhu_selected_role', role);
-            } catch (e) {}
         },
 
         continueFromRole() {
@@ -212,19 +202,23 @@ export function huhuAuthFlow(config = {}) {
                 this.showRoleHint = true;
                 return;
             }
-            this.phoneError = '';
-            this.phoneNotice = '';
-            this.phoneSuccess = '';
-            this.smsIntegrationMissing = false;
-            this.navigateToStep('phone');
+
+            if (this.selectedRole === 'restaurant') {
+                window.location.href = '/register/restaurant';
+                return;
+            }
+
+            if (this.selectedRole === 'delivery_partner') {
+                window.location.href = '/register/delivery-partner';
+                return;
+            }
+
+            this.navigateToStep('create-account');
         },
 
         skipRoleSelection() {
             this.selectedRole = null;
             this.otpVerified = false;
-            try {
-                sessionStorage.removeItem('huhu_selected_role');
-            } catch (e) {}
             window.location.href = this.loginUrl;
         },
 

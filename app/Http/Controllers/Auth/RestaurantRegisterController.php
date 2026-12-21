@@ -4,86 +4,131 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\RestaurantRegisterRequest;
-use App\Models\Role;
+use App\Models\PendingRegistration;
 use App\Models\User;
-use Illuminate\Auth\Events\Registered;
+use App\Services\ContactNormalizer;
+use App\Services\OtpChallengeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\View\View;
+use InvalidArgumentException;
+use Throwable;
 
 class RestaurantRegisterController extends Controller
 {
-    public function create(): JsonResponse
+    public function create(Request $request): View|JsonResponse
     {
-        return response()->json([
-            'role' => 'restaurant',
-            'submit_url' => route('register.restaurant.store'),
-            'fields' => [
-                'name',
-                'email',
-                'phone',
-                'password',
-                'password_confirmation',
-                'restaurant_name',
-                'restaurant_phone',
-                'restaurant_email',
-                'description',
-                'nrc_number',
-                'nrc_front_image',
-                'nrc_back_image',
-                'business_document',
-            ],
-        ]);
+        if ($request->expectsJson()) {
+            return response()->json([
+                'role' => 'restaurant',
+                'submit_url' => route('register.restaurant.store'),
+                'fields' => [
+                    'name',
+                    'email',
+                    'phone',
+                    'password',
+                    'password_confirmation',
+                    'restaurant_name',
+                    'restaurant_phone',
+                    'restaurant_email',
+                    'description',
+                    'nrc_number',
+                    'nrc_front_image',
+                    'nrc_back_image',
+                    'business_document',
+                ],
+            ]);
+        }
+
+        return view('auth.register-restaurant');
     }
 
-    public function store(RestaurantRegisterRequest $request): RedirectResponse
-    {
+    public function store(
+        RestaurantRegisterRequest $request,
+        ContactNormalizer $normalizer,
+        OtpChallengeService $otpService
+    ): RedirectResponse|JsonResponse {
         $validated = $request->validated();
+        $email = $normalizer->normalizeEmail($validated['email']);
+
+        try {
+            $phone = $normalizer->normalizePhone($validated['phone']);
+        } catch (InvalidArgumentException $e) {
+            return back()->withInput($request->except('password', 'password_confirmation'))
+                ->withErrors(['phone' => $e->getMessage()]);
+        }
+
+        if (User::where('phone', $phone)->exists()) {
+            return back()->withInput($request->except('password', 'password_confirmation'))
+                ->withErrors(['phone' => 'The phone number has already been taken.']);
+        }
 
         $nrcFrontPath = $request->file('nrc_front_image')?->store('documents/restaurants/nrc', 'local');
         $nrcBackPath = $request->file('nrc_back_image')?->store('documents/restaurants/nrc', 'local');
         $businessDocumentPath = $request->file('business_document')?->store('documents/restaurants/business', 'local');
 
-        $user = DB::transaction(function () use ($validated, $nrcFrontPath, $nrcBackPath, $businessDocumentPath) {
-            $restaurantRole = Role::where('slug', 'restaurant')->firstOrFail();
+        PendingRegistration::query()
+            ->where('email', $email)
+            ->whereNull('completed_at')
+            ->delete();
 
-            $user = User::create([
-                'role_id' => $restaurantRole->id,
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'phone' => $validated['phone'],
-                'password' => Hash::make($validated['password']),
-                'status' => 'active',
-            ]);
-
-            $baseSlug = Str::slug($validated['restaurant_name']);
-            $slug = $baseSlug.'-'.Str::lower(Str::random(6));
-
-            $user->restaurantProfile()->create([
-                'name' => $validated['restaurant_name'],
-                'slug' => $slug,
-                'phone' => $validated['restaurant_phone'],
-                'email' => $validated['restaurant_email'] ?? $validated['email'],
+        $pending = PendingRegistration::create([
+            'token' => Str::random(48),
+            'role_slug' => 'restaurant',
+            'name' => $validated['name'],
+            'email' => $email,
+            'phone' => $phone,
+            'password_hash' => Hash::make($validated['password']),
+            'payload' => [
+                'restaurant_name' => $validated['restaurant_name'],
+                'restaurant_phone' => $validated['restaurant_phone'],
+                'restaurant_email' => $validated['restaurant_email'] ?? $email,
                 'description' => $validated['description'] ?? null,
                 'nrc_number' => $validated['nrc_number'],
                 'nrc_front_image' => $nrcFrontPath,
                 'nrc_back_image' => $nrcBackPath,
                 'business_document' => $businessDocumentPath,
-                'approval_status' => 'pending',
-            ]);
+            ],
+            'expires_at' => now()->addMinutes((int) config('otp.pending_registration_ttl_minutes', 60)),
+        ]);
 
-            $user->recordLogin();
+        try {
+            $otpService->issue(
+                OtpChallengeService::CHANNEL_EMAIL,
+                OtpChallengeService::PURPOSE_REGISTRATION_EMAIL,
+                $email,
+                null,
+                $pending->id,
+                $request->ip(),
+                false
+            );
+        } catch (Throwable $e) {
+            $pending->delete();
 
-            return $user;
-        });
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $e->getMessage()], 503);
+            }
 
-        event(new Registered($user));
+            return back()
+                ->withInput($request->except('password', 'password_confirmation'))
+                ->withErrors(['email' => $e->getMessage()]);
+        }
 
-        Auth::login($user);
+        $verifyUrl = route('register.verify.show', ['token' => $pending->token]);
 
-        return redirect(route($user->dashboardRoute(), absolute: false));
+        if ($request->expectsJson()) {
+            return response()->json([
+                'token' => $pending->token,
+                'verify_url' => $verifyUrl,
+                'requires_email_verification' => true,
+                'requires_phone_verification' => false,
+            ], 201);
+        }
+
+        return redirect($verifyUrl)
+            ->with('status', 'We sent a 6-digit verification code to your email. Verify it to complete restaurant registration.');
     }
 }
