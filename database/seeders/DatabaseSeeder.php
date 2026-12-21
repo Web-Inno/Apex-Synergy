@@ -49,5 +49,7 @@ class DatabaseSeeder extends Seeder
         }
 
         $testUser->customerProfile()->firstOrCreate([]);
+
+        $this->call(RestaurantProfileSeeder::class);
     }
 }

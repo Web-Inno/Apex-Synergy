@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
+use App\Http\Controllers\Auth\DeliveryPartnerRegisterController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
 use App\Http\Controllers\Auth\NewPasswordController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\Auth\OtpAuthController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Auth\RestaurantRegisterController;
 use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +20,18 @@ Route::middleware('guest')->group(function () {
         ->name('register');
 
     Route::post('register', [RegisteredUserController::class, 'store']);
+
+    Route::get('register/restaurant', [RestaurantRegisterController::class, 'create'])
+        ->name('register.restaurant');
+
+    Route::post('register/restaurant', [RestaurantRegisterController::class, 'store'])
+        ->name('register.restaurant.store');
+
+    Route::get('register/delivery-partner', [DeliveryPartnerRegisterController::class, 'create'])
+        ->name('register.delivery-partner');
+
+    Route::post('register/delivery-partner', [DeliveryPartnerRegisterController::class, 'store'])
+        ->name('register.delivery-partner.store');
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');

@@ -2,16 +2,22 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
+    private const MAX_ATTEMPTS = 5;
+
+    private const LOCK_MINUTES = 15;
+
     /**
      * The resolved rate limiting throttle key.
      */
@@ -47,8 +53,36 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
+        $user = $this->resolveUser();
+
+        if ($user?->isLocked()) {
+            $seconds = max(1, (int) now()->diffInSeconds($user->locked_until, false));
+
+            throw ValidationException::withMessages([
+                'email' => trans('auth.throttle', [
+                    'seconds' => $seconds,
+                    'minutes' => (int) ceil($seconds / 60),
+                ]),
+            ]);
+        }
+
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
+
+            if ($user) {
+                $user->recordFailedLogin(self::MAX_ATTEMPTS, self::LOCK_MINUTES);
+
+                Log::warning('Failed login attempt', [
+                    'user_id' => $user->id,
+                    'ip' => $this->ip(),
+                    'failed_login_attempts' => $user->failed_login_attempts,
+                    'locked' => $user->isLocked(),
+                ]);
+
+                if ($user->isLocked()) {
+                    event(new Lockout($this));
+                }
+            }
 
             throw ValidationException::withMessages([
                 'email' => trans('auth.failed'),
@@ -56,6 +90,7 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+        $user?->clearFailedLogins();
     }
 
     /**
@@ -65,7 +100,7 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        if (! RateLimiter::tooManyAttempts($this->throttleKey(), self::MAX_ATTEMPTS)) {
             return;
         }
 
@@ -90,14 +125,21 @@ class LoginRequest extends FormRequest
             return $this->throttleKey;
         }
 
-        $email = $this->input('email');
-
-        $user = is_string($email) && $email !== ''
-            ? Auth::getProvider()->retrieveByCredentials(['email' => $email])
-            : null;
+        $user = $this->resolveUser();
 
         return $this->throttleKey = $user
             ? 'user:'.$user->getAuthIdentifier().'|'.$this->ip()
             : Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+    }
+
+    protected function resolveUser(): ?User
+    {
+        $email = $this->input('email');
+
+        if (! is_string($email) || $email === '') {
+            return null;
+        }
+
+        return User::where('email', Str::lower($email))->first();
     }
 }

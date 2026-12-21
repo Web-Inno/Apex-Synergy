@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+class RestaurantProfile extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'user_id',
+        'name',
+        'slug',
+        'description',
+        'logo',
+        'cover_image',
+        'phone',
+        'email',
+        'nrc_number',
+        'nrc_front_image',
+        'nrc_back_image',
+        'business_document',
+        'commission_rate',
+        'approval_status',
+        'approved_by',
+        'approved_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'commission_rate' => 'decimal:2',
+            'approved_at' => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function branches(): HasMany
+    {
+        return $this->hasMany(RestaurantBranch::class);
+    }
+
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(RestaurantSubscription::class);
+    }
+
+    public function activeSubscription(): HasOne
+    {
+        return $this->hasOne(RestaurantSubscription::class)
+            ->where('status', 'active')
+            ->where(function ($query) {
+                $query->whereNull('ends_at')->orWhere('ends_at', '>', now());
+            })
+            ->latestOfMany('starts_at');
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->approval_status === 'approved';
+    }
+
+    public function canCreateBranch(): bool
+    {
+        $subscription = $this->activeSubscription;
+
+        if (! $subscription) {
+            return false;
+        }
+
+        $usedBranches = $this->branches()
+            ->whereIn('approval_status', ['pending', 'approved'])
+            ->count();
+
+        return $usedBranches < $subscription->max_branches_snapshot;
+    }
+}
