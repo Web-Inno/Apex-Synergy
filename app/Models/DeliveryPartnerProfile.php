@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class DeliveryPartnerProfile extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'user_id',
+        'vehicle_type',
+        'vehicle_number',
+        'nrc_number',
+        'nrc_front_image',
+        'nrc_back_image',
+        'identity_document',
+        'license_document',
+        'verification_status',
+        'availability_status',
+        'current_latitude',
+        'current_longitude',
+        'location_updated_at',
+        'verified_by',
+        'verified_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'current_latitude' => 'decimal:7',
+            'current_longitude' => 'decimal:7',
+            'location_updated_at' => 'datetime',
+            'verified_at' => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function verifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->verification_status === 'approved';
+    }
+}

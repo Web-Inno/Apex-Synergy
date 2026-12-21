@@ -30,7 +30,9 @@ class AuthenticatedSessionController extends Controller
 
         $request->user()?->recordLogin();
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        $dashboardRoute = $request->user()?->dashboardRoute() ?? 'dashboard';
+
+        return redirect()->intended(route($dashboardRoute, absolute: false));
     }
 
     /**

@@ -14,8 +14,8 @@ test('registration assigns customer role, creates customer profile, and records 
     $response = $this->post('/register', [
         'name' => 'Jane Customer',
         'email' => 'jane@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'password' => 'Str0ng!Pass1',
+        'password_confirmation' => 'Str0ng!Pass1',
     ]);
 
     $response->assertRedirect(route('dashboard', absolute: false));
