@@ -25,6 +25,9 @@
             </p>
         </div>
 
+        {{-- Selected Role Indicator (Frontend Navigation State Only) --}}
+        <x-selected-role-badge />
+
         {{-- Registration Form (Preserves exact existing Breeze POST /register route & field names) --}}
         <form
             method="POST"
