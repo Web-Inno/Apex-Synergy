@@ -27,7 +27,11 @@ function setupPricingAndEarningsContext(): array
     test()->seed(SubscriptionPlanSeeder::class);
     test()->seed(SiteSettingsAndPagesSeeder::class);
 
-    $customer = User::factory()->create(['role_id' => Role::where('slug', 'customer')->value('id')]);
+    $customer = User::factory()->create([
+        'role_id' => Role::where('slug', 'customer')->value('id'),
+        'phone' => '+959111222333',
+        'phone_verified_at' => now(),
+    ]);
     $owner = User::factory()->create(['role_id' => Role::where('slug', 'restaurant')->value('id')]);
     $bikerUser = User::factory()->create(['role_id' => Role::where('slug', 'delivery_partner')->value('id')]);
 

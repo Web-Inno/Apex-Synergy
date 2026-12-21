@@ -59,3 +59,8 @@ IMPORTANT IMPLEMENTATION NOTES
 - Real-time status updates are not complete: there is no corresponding broadcast event for each order lifecycle transition.
 - Reverb is installed, but config/broadcasting.php defaults to the log driver, and the frontend does not currently subscribe to channels. The backend has real-time building blocks, but users may still need polling or frontend integration to see live updates.
 - Most role routes return JSON; treat this as the backend workflow/API map, not proof that every role’s frontend screen is complete.
+
+
+
+
+this system is a four users roles + public accessible pages system with four different panels for each users roles, users roles are admin , restaurant, delivery and customers and public users. the flow is customers can register themselves , restaurant and delivery can register but they need admin approval for account activation and to run the business. and admin can also create more users and permission for different module  to mange the platform related tasks like manging restaurant menu posting content management not to violate the platform policies and restaurant registration approval and . And creation subscription for restaurant to buy to be able to post menu posting to get posting right and post limti quota. and delivery-partner managements like that. now for admin panel there might be business analysis module for incomes and outcomes, with restaurants, delivery and customer

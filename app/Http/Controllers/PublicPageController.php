@@ -41,7 +41,7 @@ class PublicPageController extends Controller
         ]);
     }
 
-    public function about(SiteSettingsService $settingsService): JsonResponse
+    public function aboutData(SiteSettingsService $settingsService): array
     {
         $settings = $settingsService->publicSettings();
         $page = PublicPage::query()
@@ -50,16 +50,18 @@ class PublicPageController extends Controller
             ->with('publishedFaqs:id,public_page_id,question,answer,sort_order')
             ->first();
 
-        return response()->json([
+        return [
             'page' => 'about',
             'data' => $page ? [
                 'slug' => $page->slug,
+                'version' => $page->version,
                 'title' => $page->title,
                 'content' => $page->content,
                 'meta_description' => $page->meta_description,
-                'faqs' => $page->publishedFaqs,
+                'faqs' => $page->publishedFaqs->toArray(),
             ] : [
                 'slug' => 'about-us',
+                'version' => $settings['policy_version'] ?? '1.0.0',
                 'title' => 'About '.$settings['site_name'],
                 'content' => $settings['site_tagline'],
                 'meta_description' => null,
@@ -70,10 +72,15 @@ class PublicPageController extends Controller
                 'site_tagline' => $settings['site_tagline'],
                 'site_logo_url' => $settings['site_logo_url'],
             ],
-        ]);
+        ];
     }
 
-    public function contact(SiteSettingsService $settingsService): JsonResponse
+    public function about(SiteSettingsService $settingsService): JsonResponse
+    {
+        return response()->json($this->aboutData($settingsService));
+    }
+
+    public function contactData(SiteSettingsService $settingsService): array
     {
         $settings = $settingsService->publicSettings();
         $page = PublicPage::query()
@@ -82,16 +89,18 @@ class PublicPageController extends Controller
             ->with('publishedFaqs:id,public_page_id,question,answer,sort_order')
             ->first();
 
-        return response()->json([
+        return [
             'page' => 'contact',
             'data' => $page ? [
                 'slug' => $page->slug,
+                'version' => $page->version,
                 'title' => $page->title,
                 'content' => $page->content,
                 'meta_description' => $page->meta_description,
-                'faqs' => $page->publishedFaqs,
+                'faqs' => $page->publishedFaqs->toArray(),
             ] : [
                 'slug' => 'contact-us',
+                'version' => $settings['policy_version'] ?? '1.0.0',
                 'title' => 'Contact '.$settings['site_name'],
                 'content' => 'Reach out to our support team using the contact details below.',
                 'meta_description' => null,
@@ -104,38 +113,43 @@ class PublicPageController extends Controller
                 'contact_address' => $settings['contact_address'],
                 'social_links' => $settings['social_links'],
             ],
-        ]);
+        ];
+    }
+
+    public function contact(SiteSettingsService $settingsService): JsonResponse
+    {
+        return response()->json($this->contactData($settingsService));
     }
 
     public function privacy(SiteSettingsService $settingsService): JsonResponse
     {
-        return $this->policyResponse(
+        return response()->json($this->policyData(
             'privacy',
             'privacy-policy',
             'Privacy Policy',
             'Privacy policy details will be published here soon.',
             $settingsService
-        );
+        ));
     }
 
     public function terms(SiteSettingsService $settingsService): JsonResponse
     {
-        return $this->policyResponse(
+        return response()->json($this->policyData(
             'terms',
             'terms-and-conditions',
             'Terms and Conditions',
             'Terms and conditions will be published here soon.',
             $settingsService
-        );
+        ));
     }
 
-    private function policyResponse(
+    public function policyData(
         string $pageKey,
         string $slug,
         string $defaultTitle,
         string $defaultContent,
         SiteSettingsService $settingsService
-    ): JsonResponse {
+    ): array {
         $settings = $settingsService->publicSettings();
         $page = PublicPage::query()
             ->where('slug', $slug)
@@ -143,7 +157,7 @@ class PublicPageController extends Controller
             ->with('publishedFaqs:id,public_page_id,question,answer,sort_order')
             ->first();
 
-        return response()->json([
+        return [
             'page' => $pageKey,
             'data' => $page ? [
                 'slug' => $page->slug,
@@ -151,7 +165,7 @@ class PublicPageController extends Controller
                 'title' => $page->title,
                 'content' => $page->content,
                 'meta_description' => $page->meta_description,
-                'faqs' => $page->publishedFaqs,
+                'faqs' => $page->publishedFaqs->toArray(),
             ] : [
                 'slug' => $slug,
                 'version' => $settings['policy_version'] ?? '1.0.0',
@@ -164,6 +178,6 @@ class PublicPageController extends Controller
                 'site_name' => $settings['site_name'],
                 'policy_version' => $settings['policy_version'] ?? '1.0.0',
             ],
-        ]);
+        ];
     }
 }

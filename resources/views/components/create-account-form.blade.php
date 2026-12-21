@@ -21,16 +21,12 @@
         </p>
     </div>
 
-    {{-- Selected Role Indicator (Frontend Navigation State) --}}
+    {{-- Customer Account Indicator --}}
     @if ($inFlow)
-        <div
-            x-show="selectedRoleLabel"
-            x-cloak
-            class="mb-4 flex items-center justify-between gap-2 rounded-2xl bg-[#FFFBE6] border border-[#FFD900] px-3.5 py-2 text-xs font-semibold text-[#171717]"
-        >
+        <div class="mb-4 flex items-center justify-between gap-2 rounded-2xl bg-[#FFFBE6] border border-[#FFD900] px-3.5 py-2 text-xs font-semibold text-[#171717]">
             <div class="inline-flex items-center gap-2 min-w-0">
                 <span class="w-2 h-2 rounded-full bg-[#FF665F] shrink-0"></span>
-                <span class="truncate">Selected Role: <strong x-text="selectedRoleLabel"></strong></span>
+                <span class="truncate">Account Type: <strong>Customer</strong></span>
             </div>
             <button
                 type="button"
@@ -40,33 +36,6 @@
                 Change
             </button>
         </div>
-
-        {{-- Verified Phone Number (Shown read-only with checkmark ONLY after actual verification) --}}
-        <div
-            x-show="otpVerified && fullPhoneNumber"
-            x-cloak
-            class="mb-4"
-        >
-            <span class="block text-xs font-semibold uppercase tracking-wider text-[#171717]/75 mb-1.5">
-                Verified Phone Number
-            </span>
-            <div class="flex items-center justify-between gap-2 rounded-2xl bg-[#FFFDF8] border border-[#FFD900] px-4 py-3 text-sm font-semibold text-[#171717]">
-                <div class="inline-flex items-center gap-2.5 min-w-0">
-                    <svg class="w-4 h-4 text-[#777777] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
-                    </svg>
-                    <span class="truncate" x-text="fullPhoneNumber"></span>
-                </div>
-                <span class="inline-flex items-center gap-1 rounded-full bg-[#FFD900] px-2.5 py-0.5 text-[11px] font-bold text-[#171717] shrink-0">
-                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-                    </svg>
-                    Verified
-                </span>
-            </div>
-        </div>
-    @else
-        <x-selected-role-badge />
     @endif
 
     {{-- Registration Form (Preserves exact existing Breeze POST /register route & field names) --}}

@@ -27,8 +27,8 @@ class DeliveryPartnerRegisterRequest extends FormRequest
             'vehicle_type' => ['required', 'string', Rule::in(['bicycle', 'motorcycle', 'car', 'van'])],
             'vehicle_number' => ['nullable', 'string', 'max:50'],
             'nrc_number' => ['required', 'string', 'max:100', 'unique:delivery_partner_profiles,nrc_number'],
-            'nrc_front_image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
-            'nrc_back_image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
+            'nrc_front_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'nrc_back_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'identity_document' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
             'license_document' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
         ];

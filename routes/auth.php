@@ -10,7 +10,9 @@ use App\Http\Controllers\Auth\OtpAuthController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Auth\RegistrationVerificationController;
 use App\Http\Controllers\Auth\RestaurantRegisterController;
+use App\Http\Controllers\Auth\SmsOtpController;
 use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
@@ -32,6 +34,21 @@ Route::middleware('guest')->group(function () {
 
     Route::post('register/delivery-partner', [DeliveryPartnerRegisterController::class, 'store'])
         ->name('register.delivery-partner.store');
+
+    Route::get('register/verify/{token}', [RegistrationVerificationController::class, 'show'])
+        ->name('register.verify.show');
+
+    Route::post('register/verify/{token}/email', [RegistrationVerificationController::class, 'verifyEmail'])
+        ->middleware('throttle:10,1')
+        ->name('register.verify.email');
+
+    Route::post('register/verify/{token}/phone', [RegistrationVerificationController::class, 'verifyPhone'])
+        ->middleware('throttle:10,1')
+        ->name('register.verify.phone');
+
+    Route::post('register/verify/{token}/resend', [RegistrationVerificationController::class, 'resend'])
+        ->middleware('throttle:5,1')
+        ->name('register.verify.resend');
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
@@ -69,6 +86,14 @@ Route::middleware('guest')->group(function () {
     Route::post('login/otp/verify', [OtpAuthController::class, 'verifyOtp'])
         ->middleware('throttle:10,1')
         ->name('otp.verify');
+
+    Route::post('auth/sms-otp/request', [SmsOtpController::class, 'send'])
+        ->middleware('throttle:5,1')
+        ->name('sms-otp.send');
+
+    Route::post('auth/sms-otp/verify', [SmsOtpController::class, 'verify'])
+        ->middleware('throttle:10,1')
+        ->name('sms-otp.verify');
 });
 
 Route::middleware('auth')->group(function () {
@@ -88,7 +113,9 @@ Route::middleware('auth')->group(function () {
 
     Route::post('confirm-password', [ConfirmablePasswordController::class, 'store']);
 
-    Route::put('password', [PasswordController::class, 'update'])->name('password.update');
+    Route::put('password', [PasswordController::class, 'update'])
+        ->middleware('throttle:5,1')
+        ->name('password.update');
 
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');

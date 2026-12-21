@@ -1,14 +1,16 @@
 @php
     $user = auth()->user();
+    $phoneVerified = $user?->phone_verified_at !== null;
+
     $restaurantsPageUrl = Route::has('customer.restaurants.index') ? route('customer.restaurants.index') : route('restaurants.index');
-    $cartPageUrl = Route::has('customer.cart.index') ? route('customer.cart.index') : url('/customer/cart');
-    $ordersPageUrl = Route::has('customer.orders.index') ? route('customer.orders.index') : url('/customer/orders');
-    $addressesPageUrl = Route::has('customer.addresses.index') ? route('customer.addresses.index') : url('/customer/addresses');
-    $favouritesPageUrl = Route::has('customer.favourites.index') ? route('customer.favourites.index') : url('/customer/favourites');
+    $cartPageUrl = Route::has('customer.cart.index') ? route('customer.cart.index') : route('cart.show');
+    $ordersPageUrl = Route::has('customer.orders.index') ? route('customer.orders.index') : route('orders.index');
+    $addressesPageUrl = Route::has('customer.addresses.index') ? route('customer.addresses.index') : route('addresses.index');
+    $favouritesPageUrl = Route::has('customer.favourites.index') ? route('customer.favourites.index') : route('favourites.index');
     $profilePageUrl = Route::has('customer.profile.show') ? route('customer.profile.show') : route('profile.edit');
 @endphp
 
-<x-customer-layout title="Customer Dashboard — HuHu Food Delivery" active-nav="dashboard">
+<x-customer-layout title="Customer Dashboard — HuHu" active-nav="dashboard">
     <div x-data="huhuCustomerDashboard()" class="space-y-8">
         {{-- =========================================================
              WELCOME HERO BANNER
@@ -19,15 +21,15 @@
 
             <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                 <div class="max-w-xl">
-                    <span class="inline-flex items-center gap-2 rounded-full bg-[#171717] text-white px-3.5 py-1 text-xs font-bold shadow-sm mb-3">
+                    <span class="inline-flex items-center gap-2 rounded-full bg-[#171717] text-[#FFD900] px-3.5 py-1 text-xs font-bold shadow-sm mb-3">
                         <span class="w-2 h-2 rounded-full bg-[#FF665F]"></span>
-                        <span>HuHu Customer Hub</span>
+                        <span>Customer Portal</span>
                     </span>
                     <h1 class="font-display font-bold text-3xl sm:text-4xl text-[#171717] tracking-tight leading-tight">
-                        Welcome back, {{ $user?->name ?? 'Food Lover' }}!
+                        Welcome back, {{ $user?->name ?? 'Guest' }}!
                     </h1>
                     <p class="mt-2 text-sm sm:text-base text-[#171717]/80 font-medium leading-relaxed">
-                        Track active orders in real time, reorder from your favourite local kitchens, and manage your saved delivery addresses.
+                        Explore approved local kitchens, manage your saved addresses, and track live deliveries in real time.
                     </p>
                 </div>
 
@@ -36,12 +38,12 @@
                         href="{{ $restaurantsPageUrl }}"
                         class="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] font-bold text-sm px-6 py-3.5 shadow-huhu-btn transition-all"
                     >
-                        <span>Explore Restaurants</span>
+                        <span>Browse Restaurants</span>
                         <span aria-hidden="true">&rarr;</span>
                     </a>
                     <a
                         href="#support"
-                        @click="activeTab = 'support'"
+                        @click="activeTab = 'support'; loadTickets()"
                         class="inline-flex items-center justify-center gap-2 rounded-2xl bg-white hover:bg-[#FFFDF8] text-[#171717] font-bold text-sm px-5 py-3.5 border border-white/80 shadow-sm transition-all"
                     >
                         <span>Support Tickets</span>
@@ -51,7 +53,34 @@
         </section>
 
         {{-- =========================================================
-             LIVE KPI SUMMARY CARDS
+             ACCOUNT & PHONE VERIFICATION STATUS (FROM MAIN)
+        ========================================================== --}}
+        <section aria-label="Delivery Contact Phone Status" class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+                <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Delivery Contact Phone</div>
+                @if ($phoneVerified)
+                    <div class="flex flex-wrap items-center gap-2 text-sm font-bold text-[#171717]">
+                        <span class="inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-bold">Verified</span>
+                        <span>{{ $user->phone }}</span>
+                    </div>
+                @else
+                    <div class="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#171717]">
+                        <span class="inline-flex items-center rounded-full bg-[#FFFBE6] border border-[#FFD900] px-2.5 py-0.5 text-xs font-bold">Action Needed</span>
+                        <span>Verify a phone number before placing an order.</span>
+                    </div>
+                @endif
+            </div>
+
+            <a
+                href="{{ route('profile.edit') }}"
+                class="shrink-0 inline-flex items-center justify-center rounded-xl bg-[#FFFDF8] border border-[#E6E2D8] hover:border-[#FFD900] px-4 py-2 text-xs font-bold text-[#171717] transition-colors"
+            >
+                Manage Account &amp; Phone
+            </a>
+        </section>
+
+        {{-- =========================================================
+             LIVE KPI SUMMARY & QUICK ACTIONS
         ========================================================== --}}
         <section aria-label="Account Overview" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <a href="{{ $ordersPageUrl }}" class="group rounded-[24px] bg-white border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-sm hover:shadow-huhu-soft transition-all">
@@ -67,7 +96,7 @@
                     <span x-show="loadingOverview" class="inline-block w-10 h-7 rounded-lg bg-[#FFFBE6] animate-pulse"></span>
                     <span x-show="!loadingOverview" x-cloak x-text="orders.length"></span>
                 </div>
-                <div class="text-xs font-semibold text-[#777777] mt-0.5">Total Orders</div>
+                <div class="text-xs font-semibold text-[#777777] mt-0.5">My Orders</div>
             </a>
 
             <a href="{{ $cartPageUrl }}" class="group rounded-[24px] bg-white border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-sm hover:shadow-huhu-soft transition-all">
@@ -98,7 +127,7 @@
                     <span x-show="loadingOverview" class="inline-block w-10 h-7 rounded-lg bg-[#FFFBE6] animate-pulse"></span>
                     <span x-show="!loadingOverview" x-cloak x-text="favourites.length"></span>
                 </div>
-                <div class="text-xs font-semibold text-[#777777] mt-0.5">Favourite Kitchens</div>
+                <div class="text-xs font-semibold text-[#777777] mt-0.5">Favourites</div>
             </a>
 
             <a href="{{ $addressesPageUrl }}" class="group rounded-[24px] bg-white border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-sm hover:shadow-huhu-soft transition-all">
@@ -249,8 +278,12 @@
                 <div class="bg-[#171717] text-white rounded-[26px] p-6 space-y-3">
                     <h3 class="font-display font-bold text-lg text-[#FFD900]">Quick Account Shortcuts</h3>
                     <div class="grid grid-cols-1 gap-2 text-sm font-semibold">
+                        <a href="{{ $restaurantsPageUrl }}" class="flex items-center justify-between rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2.5 transition-colors">
+                            <span>Browse Restaurants</span>
+                            <span aria-hidden="true">&rarr;</span>
+                        </a>
                         <a href="{{ $profilePageUrl }}" class="flex items-center justify-between rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2.5 transition-colors">
-                            <span>Profile & Security</span>
+                            <span>Profile &amp; Phone Verification</span>
                             <span aria-hidden="true">&rarr;</span>
                         </a>
                         <a href="{{ $favouritesPageUrl }}" class="flex items-center justify-between rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2.5 transition-colors">
@@ -463,7 +496,7 @@
     <script>
         window.huhuCustomerDashboard = function () {
             const headers = { Accept: 'application/json' };
-            const orderDetailTemplate = @js(Route::has('customer.orders.show') ? route('customer.orders.show', ['order' => '__ID__']) : url('/customer/orders/__ID__'));
+            const orderDetailTemplate = @js(Route::has('customer.orders.show') ? route('customer.orders.show', ['order' => '__ID__']) : route('orders.show', ['order' => '__ID__']));
 
             return {
                 activeTab: window.location.hash === '#notifications'

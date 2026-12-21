@@ -20,7 +20,7 @@ class SystemSetting extends Model
             'group' => 'identity',
             'type' => 'string',
             'is_public' => true,
-            'default' => 'Apex Synergy',
+            'default' => 'HuHu',
             'rules' => ['required', 'string', 'max:100'],
         ],
         'site_tagline' => [
