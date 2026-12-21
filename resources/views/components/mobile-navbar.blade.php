@@ -99,7 +99,7 @@
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 11h16M5 11a7 7 0 0114 0M6 15h12a2 2 0 01-2 2H8a2 2 0 01-2-2z"/>
                     </svg>
-                    <span class="text-[10px] font-bold leading-none">Food</span>
+                    <span class="text-[10px] font-bold leading-none">Restaurants</span>
                 </a>
 
                 <a
