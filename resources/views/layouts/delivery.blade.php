@@ -17,46 +17,54 @@
     <body class="font-sans text-[#171717] bg-[#FFFDF8] antialiased selection:bg-[#FFD900] selection:text-[#171717]">
         @php
             $dashboardUrl = Route::has('delivery.dashboard') ? route('delivery.dashboard') : url('/delivery/dashboard');
+            $trackingUrl = Route::has('rider.tracking') ? route('rider.tracking') : url('/rider/tracking');
             $requestsUrl = Route::has('delivery.requests.index') ? route('delivery.requests.index') : url('/delivery/requests');
             $deliveriesUrl = Route::has('delivery.deliveries.index') ? route('delivery.deliveries.index') : url('/delivery/deliveries');
-            $earningsUrl = Route::has('delivery.earnings.index') ? route('delivery.earnings.index') : url('/delivery/earnings');
-            $profileUrl = Route::has('delivery.profile.show')
-                ? route('delivery.profile.show')
-                : (Route::has('profile.edit') ? route('profile.edit') : url('/profile'));
+            $earningsUrl = Route::has('delivery.earnings') ? route('delivery.earnings') : url('/delivery/earnings');
+            $reviewsUrl = Route::has('rider.reviews.index') ? route('rider.reviews.index') : url('/rider/reviews');
+            $profileUrl = Route::has('rider.profile.show') ? route('rider.profile.show') : url('/rider/profile');
+            $notificationsUrl = Route::has('rider.notifications.index') ? route('rider.notifications.index') : url('/rider/notifications');
+            $supportUrl = Route::has('rider.support.index') ? route('rider.support.index') : url('/rider/support');
 
             $isDashboard = $activeNav === 'dashboard' || request()->routeIs('delivery.dashboard');
-            $isRequests = $activeNav === 'requests' || request()->routeIs('delivery.requests.*');
-            $isDeliveries = $activeNav === 'deliveries' || request()->routeIs('delivery.deliveries.*');
-            $isEarnings = $activeNav === 'earnings' || request()->routeIs('delivery.earnings.*');
-            $isProfile = $activeNav === 'profile' || request()->routeIs('delivery.profile.*', 'profile.*');
+            $isTracking = $activeNav === 'tracking' || request()->routeIs('rider.tracking');
+            $isRequests = $activeNav === 'requests' || request()->routeIs('delivery.requests.*', 'rider.requests.*');
+            $isDeliveries = $activeNav === 'deliveries' || request()->routeIs('delivery.deliveries.*', 'rider.deliveries.*');
+            $isEarnings = $activeNav === 'earnings' || request()->routeIs('delivery.earnings');
+            $isReviews = $activeNav === 'reviews' || request()->routeIs('rider.reviews.*');
+            $isProfile = $activeNav === 'profile' || request()->routeIs('rider.profile.*', 'profile.*');
+            $isNotifications = $activeNav === 'notifications' || request()->routeIs('rider.notifications.*');
+            $isSupport = $activeNav === 'support' || request()->routeIs('rider.support.*');
 
-            $verificationStatus = auth()->user()?->deliveryPartnerProfile?->verification_status;
-            $statusBadgeClass = match ($verificationStatus) {
-                'verified', 'approved' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                'rejected' => 'bg-red-50 text-red-700 border-red-200',
-                default => 'bg-[#FFFBE6] text-[#171717] border-[#FFD900]',
-            };
+            $partnerProfile = auth()->user()?->deliveryPartnerProfile;
+            $verificationStatus = $partnerProfile?->verification_status;
+            $availabilityStatus = $partnerProfile?->availability_status;
         @endphp
 
-        <div x-data="{ sidebarOpen: false }" class="min-h-screen flex bg-[#FFFDF8]">
+        <div
+            x-data="{ sidebarOpen: false }"
+            x-effect="document.body.classList.toggle('overflow-hidden', sidebarOpen)"
+            @keydown.escape.window="sidebarOpen = false"
+            class="min-h-screen flex bg-[#FFFDF8]"
+        >
             {{-- Mobile Backdrop --}}
             <div
                 x-show="sidebarOpen"
                 x-transition.opacity
                 x-cloak
                 @click="sidebarOpen = false"
-                class="fixed inset-0 z-40 bg-[#171717]/50 backdrop-blur-xs lg:hidden"
+                class="fixed inset-0 z-40 bg-[#171717]/55 backdrop-blur-xs lg:hidden"
                 aria-hidden="true"
             ></div>
 
             {{-- Desktop & Drawer Rider Sidebar --}}
             <aside
                 :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
-                class="fixed inset-y-0 left-0 z-50 w-64 bg-[#171717] text-white flex flex-col transition-transform duration-200 ease-out lg:static lg:shrink-0"
+                class="fixed inset-y-0 left-0 z-50 w-64 bg-[#171717] text-white flex flex-col transition-transform duration-200 ease-out lg:sticky lg:top-0 lg:h-screen lg:shrink-0"
             >
                 {{-- Brand Header --}}
-                <div class="h-16 px-5 flex items-center justify-between border-b border-white/10">
-                    <a href="{{ $dashboardUrl }}" class="inline-flex items-center gap-2.5">
+                <div class="h-16 px-5 flex items-center justify-between border-b border-white/10 shrink-0">
+                    <a href="{{ $dashboardUrl }}" @click="sidebarOpen = false" class="inline-flex items-center gap-2.5">
                         <span class="w-9 h-9 rounded-xl bg-[#FFD900] inline-flex items-center justify-center font-display font-bold text-base text-[#171717]">H</span>
                         <div class="leading-tight">
                             <span class="font-display font-bold text-lg tracking-tight text-white">
@@ -79,68 +87,129 @@
                 </div>
 
                 {{-- Rider Navigation --}}
-                <nav aria-label="Delivery Partner Navigation" class="flex-1 px-3 py-5 space-y-1.5 overflow-y-auto">
-                    <a
-                        href="{{ $dashboardUrl }}"
-                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isDashboard ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
-                    >
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
-                        </svg>
-                        <span>Dashboard</span>
-                    </a>
+                <nav aria-label="Delivery Partner Navigation" class="flex-1 px-3 py-5 space-y-5 overflow-y-auto">
+                    <div class="space-y-1">
+                        <div class="px-3 text-[10px] font-bold uppercase tracking-widest text-white/40 mb-2">Active Operations</div>
 
-                    <a
-                        href="{{ $requestsUrl }}"
-                        class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isRequests ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
-                    >
-                        <span class="inline-flex items-center gap-3">
+                        <a
+                            href="{{ $dashboardUrl }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isDashboard ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                        >
                             <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
                             </svg>
-                            <span>New Requests</span>
-                        </span>
-                        <span class="relative flex h-2 w-2" aria-hidden="true">
-                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF665F] opacity-75"></span>
-                            <span class="relative inline-flex rounded-full h-2 w-2 bg-[#FF665F]"></span>
-                        </span>
-                    </a>
+                            <span>Dashboard</span>
+                        </a>
 
-                    <a
-                        href="{{ $deliveriesUrl }}"
-                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isDeliveries ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
-                    >
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/>
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/>
-                        </svg>
-                        <span>My Deliveries</span>
-                    </a>
+                        <a
+                            href="{{ $trackingUrl }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isTracking ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                        >
+                            <span class="inline-flex items-center gap-3">
+                                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
+                                </svg>
+                                <span>Location Tracking</span>
+                            </span>
+                            <span class="w-2 h-2 rounded-full {{ $availabilityStatus === 'available' ? 'bg-emerald-400' : 'bg-white/30' }}" aria-hidden="true"></span>
+                        </a>
 
-                    <a
-                        href="{{ $earningsUrl }}"
-                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isEarnings ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
-                    >
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                        </svg>
-                        <span>Earnings</span>
-                    </a>
+                        <a
+                            href="{{ $requestsUrl }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isRequests ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                        >
+                            <span class="inline-flex items-center gap-3">
+                                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                                </svg>
+                                <span>Available Requests</span>
+                            </span>
+                            <span class="relative flex h-2 w-2" aria-hidden="true">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF665F] opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-2 w-2 bg-[#FF665F]"></span>
+                            </span>
+                        </a>
 
-                    <a
-                        href="{{ $profileUrl }}"
-                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isProfile ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
-                    >
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-                        </svg>
-                        <span>Rider Profile</span>
-                    </a>
+                        <a
+                            href="{{ $deliveriesUrl }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isDeliveries ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                        >
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1"/>
+                            </svg>
+                            <span>My Deliveries</span>
+                        </a>
+                    </div>
+
+                    <div class="space-y-1">
+                        <div class="px-3 text-[10px] font-bold uppercase tracking-widest text-white/40 mb-2">Account &amp; Performance</div>
+
+                        <a
+                            href="{{ $earningsUrl }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isEarnings ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                        >
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            <span>Earnings</span>
+                        </a>
+
+                        <a
+                            href="{{ $reviewsUrl }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isReviews ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                        >
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/>
+                            </svg>
+                            <span>Reviews</span>
+                        </a>
+
+                        <a
+                            href="{{ $profileUrl }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isProfile ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                        >
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                            </svg>
+                            <span>Profile</span>
+                        </a>
+
+                        <a
+                            href="{{ $notificationsUrl }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isNotifications ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                        >
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/>
+                            </svg>
+                            <span>Notifications</span>
+                        </a>
+
+                        <a
+                            href="{{ $supportUrl }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isSupport ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                        >
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z"/>
+                            </svg>
+                            <span>Support</span>
+                        </a>
+                    </div>
                 </nav>
 
                 {{-- Signed-in Rider Footer --}}
                 @auth
-                    <div class="p-4 border-t border-white/10 flex items-center justify-between gap-2">
+                    <div class="p-4 border-t border-white/10 flex items-center justify-between gap-2 shrink-0">
                         <div class="min-w-0">
                             <div class="text-xs font-bold text-white truncate">{{ auth()->user()->name }}</div>
                             <div class="text-[11px] text-white/55 truncate">{{ auth()->user()->email }}</div>
@@ -189,24 +258,28 @@
 
                     <div class="flex items-center gap-2 shrink-0">
                         @if ($verificationStatus)
-                            <span class="hidden sm:inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold capitalize {{ $statusBadgeClass }}">
-                                <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
-                                <span>{{ str_replace('_', ' ', $verificationStatus) }}</span>
-                            </span>
+                            <div class="hidden sm:inline-flex">
+                                <x-delivery-status-badge :status="$verificationStatus" />
+                            </div>
+                        @endif
+                        @if ($availabilityStatus)
+                            <div class="hidden md:inline-flex">
+                                <x-delivery-status-badge :status="$availabilityStatus" />
+                            </div>
                         @endif
                         <span class="inline-flex items-center gap-1.5 rounded-full bg-[#171717] px-3 py-1 text-xs font-extrabold text-[#FFD900]">
-                            <span class="w-2 h-2 rounded-full bg-[#FFD900]"></span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#FFD900]" aria-hidden="true"></span>
                             <span>Rider</span>
                         </span>
                     </div>
                 </header>
 
-                <main class="flex-1 p-4 sm:p-6 lg:p-8 pb-28 md:pb-8">
+                <main class="flex-1 p-4 sm:p-6 lg:p-8 pb-28 md:pb-8 max-w-7xl w-full mx-auto">
                     {{ $slot }}
                 </main>
             </div>
 
-            {{-- Mobile Rider Bottom Navigation Bar (one-thumb access on the road) --}}
+            {{-- Mobile Rider Bottom Navigation Bar --}}
             <div class="md:hidden fixed bottom-3 inset-x-3 z-40">
                 <nav
                     aria-label="Rider Mobile Bottom Navigation"
@@ -223,13 +296,24 @@
                     </a>
 
                     <a
+                        href="{{ $trackingUrl }}"
+                        class="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-all {{ $isTracking ? 'bg-[#FFD900] text-[#171717]' : 'text-white/75 hover:text-white' }}"
+                    >
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
+                        </svg>
+                        <span class="text-[10px] font-bold leading-none">GPS</span>
+                    </a>
+
+                    <a
                         href="{{ $requestsUrl }}"
                         class="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-all {{ $isRequests ? 'bg-[#FFD900] text-[#171717]' : 'text-white/75 hover:text-white' }}"
                     >
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
                         </svg>
-                        <span class="text-[10px] font-bold leading-none">Requests</span>
+                        <span class="text-[10px] font-bold leading-none">Offers</span>
                         <span class="absolute top-1 right-3 w-1.5 h-1.5 rounded-full bg-[#FF665F]" aria-hidden="true"></span>
                     </a>
 
@@ -250,17 +334,7 @@
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8V7m0 10v-1"/>
                         </svg>
-                        <span class="text-[10px] font-bold leading-none">Earnings</span>
-                    </a>
-
-                    <a
-                        href="{{ $profileUrl }}"
-                        class="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-all {{ $isProfile ? 'bg-[#FFD900] text-[#171717]' : 'text-white/75 hover:text-white' }}"
-                    >
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-                        </svg>
-                        <span class="text-[10px] font-bold leading-none">Profile</span>
+                        <span class="text-[10px] font-bold leading-none">Pay</span>
                     </a>
                 </nav>
             </div>

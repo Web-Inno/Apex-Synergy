@@ -25,6 +25,7 @@ use App\Http\Controllers\Customer\OrderPhoneVerificationController;
 use App\Http\Controllers\Customer\ReviewController;
 use App\Http\Controllers\Delivery\DeliveryAvailabilityController;
 use App\Http\Controllers\Delivery\DeliveryOrderController;
+use App\Http\Controllers\Delivery\DeliveryPageController;
 use App\Http\Controllers\Delivery\DeliveryRequestController;
 use App\Http\Controllers\DeliveryLocationController;
 use App\Http\Controllers\EarningsController;
@@ -342,6 +343,25 @@ Route::middleware(['auth', 'account.active', 'role:restaurant'])
 | 4. Delivery Partner Routes
 |--------------------------------------------------------------------------
 */
+
+// Delivery Partner additional frontend Blade pages (GET-only; existing /delivery/* routes untouched)
+Route::middleware(['auth', 'account.active', 'role:delivery_partner'])
+    ->prefix('rider')
+    ->name('rider.')
+    ->group(function () {
+        Route::get('/tracking', [DeliveryPageController::class, 'tracking'])->name('tracking');
+        Route::get('/requests/{deliveryRequest}', [DeliveryPageController::class, 'requestDetails'])
+            ->whereNumber('deliveryRequest')
+            ->name('requests.show');
+        Route::get('/deliveries/{delivery}', [DeliveryPageController::class, 'deliveryDetails'])
+            ->whereNumber('delivery')
+            ->name('deliveries.show');
+        Route::get('/profile', [DeliveryPageController::class, 'profile'])->name('profile.show');
+        Route::get('/profile/edit', [DeliveryPageController::class, 'editProfile'])->name('profile.edit');
+        Route::get('/reviews', [DeliveryPageController::class, 'reviews'])->name('reviews.index');
+        Route::get('/notifications', [DeliveryPageController::class, 'notifications'])->name('notifications.index');
+        Route::get('/support', [DeliveryPageController::class, 'support'])->name('support.index');
+    });
 
 Route::middleware(['auth', 'account.active', 'role:delivery_partner'])
     ->prefix('delivery')
