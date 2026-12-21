@@ -33,25 +33,58 @@ use App\Http\Controllers\Restaurant\RestaurantOrderController;
 use App\Http\Controllers\Restaurant\SubscriptionController;
 use App\Http\Controllers\RestaurantController;
 use App\Http\Controllers\SupportTicketController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Public pages & directory endpoints
 Route::get('/', function () {
-    return view('welcome');
+    return view('pages.public.home');
 })->name('home');
 
-Route::get('/restaurants', [RestaurantController::class, 'index'])->name('restaurants.index');
+Route::get('/restaurants', function (Request $request, RestaurantController $controller) {
+    if ($request->expectsJson()) {
+        return $controller->index($request);
+    }
+
+    return view('pages.public.restaurants.index');
+})->name('restaurants.index');
+
 Route::get('/restaurants/nearby', NearbyBranchController::class)->name('restaurants.nearby');
-Route::get('/restaurants/{slug}', [RestaurantController::class, 'show'])->name('restaurants.show');
+
+Route::get('/restaurants/{slug}', function (Request $request, RestaurantController $controller, string $slug) {
+    if ($request->expectsJson()) {
+        return $controller->show($slug);
+    }
+
+    return view('pages.public.restaurants.show', [
+        'slug' => $slug,
+    ]);
+})->name('restaurants.show');
+
 Route::get('/restaurants/{restaurant}/reviews', [ReviewController::class, 'indexByRestaurant'])->name('restaurants.reviews.index');
 Route::get('/branches/{slug}/menu', BranchMenuController::class)->name('branches.menu');
 
-Route::get('/settings/public', [SystemSettingController::class, 'publicIndex'])->name('settings.public');
-Route::get('/pages', [PublicPageController::class, 'index'])->name('pages.index');
-Route::get('/pages/{slug}', [PublicPageController::class, 'show'])->name('pages.show');
+Route::get('/about-us', function (Request $request) {
+    if ($request->expectsJson()) {
+        return response()->json([
+            'page' => 'about',
+            'message' => 'About us page route ready.',
+        ]);
+    }
 
-Route::get('/about-us', [PublicPageController::class, 'about'])->name('about');
-Route::get('/contact-us', [PublicPageController::class, 'contact'])->name('contact');
+    return view('pages.public.about');
+})->name('about');
+
+Route::get('/contact-us', function (Request $request) {
+    if ($request->expectsJson()) {
+        return response()->json([
+            'page' => 'contact',
+            'message' => 'Contact us page route ready.',
+        ]);
+    }
+
+    return view('pages.public.contact');
+})->name('contact');
 
 // Customer dashboard
 Route::get('/dashboard', function () {

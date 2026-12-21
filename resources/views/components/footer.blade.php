@@ -1,14 +1,24 @@
+@php
+    $dashboardUrl = url('/dashboard');
+    if (auth()->check() && method_exists(auth()->user(), 'dashboardRoute')) {
+        $dashboardRouteName = auth()->user()->dashboardRoute();
+        if (Route::has($dashboardRouteName)) {
+            $dashboardUrl = route($dashboardRouteName);
+        }
+    }
+@endphp
+
 <footer class="bg-[#171717] text-white pt-12 pb-28 md:pb-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-10 border-b border-white/10">
                 {{-- Brand Column --}}
                 <div class="sm:col-span-2 lg:col-span-1">
-                    <div class="inline-flex items-center gap-2.5">
+                    <a href="{{ route('home') }}" class="inline-flex items-center gap-2.5 focus:outline-none">
                         <span class="w-10 h-10 rounded-xl bg-[#FFD900] inline-flex items-center justify-center font-display font-bold text-lg text-[#171717]">H</span>
                         <span class="font-display font-bold text-2xl tracking-tight text-white">
                             Hu<span class="text-[#FFD900]">Hu</span>
                         </span>
-                    </div>
+                    </a>
                     <p class="mt-3 text-sm text-white/65 leading-relaxed max-w-xs">
                         Fast Delivery, Happy Moments! Your favorite local meals delivered right to your door.
                     </p>
@@ -18,10 +28,10 @@
                 <div>
                     <h3 class="text-xs font-bold uppercase tracking-wider text-[#FFD900] mb-3.5">Explore</h3>
                     <ul class="space-y-2.5 text-sm text-white/75">
-                        <li><a href="#home" class="hover:text-white transition-colors">Home</a></li>
-                        <li><a href="#how-it-works" class="hover:text-white transition-colors">How HuHu Works</a></li>
-                        <li><a href="#categories" class="hover:text-white transition-colors">Food Categories</a></li>
-                        <li><a href="#restaurants" class="hover:text-white transition-colors">Featured Restaurants</a></li>
+                        <li><a href="{{ route('home') }}" class="hover:text-white transition-colors">Home</a></li>
+                        <li><a href="{{ route('home') }}#how-it-works" class="hover:text-white transition-colors">How HuHu Works</a></li>
+                        <li><a href="{{ route('home') }}#categories" class="hover:text-white transition-colors">Food Categories</a></li>
+                        <li><a href="{{ route('restaurants.index') }}" class="hover:text-white transition-colors">Featured Restaurants</a></li>
                     </ul>
                 </div>
 
@@ -29,10 +39,10 @@
                 <div>
                     <h3 class="text-xs font-bold uppercase tracking-wider text-[#FFD900] mb-3.5">Company</h3>
                     <ul class="space-y-2.5 text-sm text-white/75">
-                        <li><a href="#about" class="hover:text-white transition-colors">About Us</a></li>
-                        <li><a href="#partners" class="hover:text-white transition-colors">Restaurant Partners</a></li>
-                        <li><a href="#partners" class="hover:text-white transition-colors">Delivery Partners</a></li>
-                        <li><a href="#contact" class="hover:text-white transition-colors">Contact</a></li>
+                        <li><a href="{{ route('about') }}" class="hover:text-white transition-colors">About Us</a></li>
+                        <li><a href="{{ route('home') }}#partners" class="hover:text-white transition-colors">Restaurant Partners</a></li>
+                        <li><a href="{{ route('home') }}#partners" class="hover:text-white transition-colors">Delivery Partners</a></li>
+                        <li><a href="{{ route('contact') }}#contact" class="hover:text-white transition-colors">Contact</a></li>
                     </ul>
                 </div>
 
@@ -41,7 +51,7 @@
                     <h3 class="text-xs font-bold uppercase tracking-wider text-[#FFD900] mb-3.5">Account</h3>
                     <ul class="space-y-2.5 text-sm text-white/75">
                         @auth
-                            <li><a href="{{ url('/dashboard') }}" class="hover:text-white transition-colors">Dashboard</a></li>
+                            <li><a href="{{ $dashboardUrl }}" class="hover:text-white transition-colors">Dashboard</a></li>
                         @else
                             @if (Route::has('login'))
                                 <li><a href="{{ route('login') }}" class="hover:text-white transition-colors">Login</a></li>
