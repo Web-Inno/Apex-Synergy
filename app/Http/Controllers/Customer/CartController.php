@@ -11,6 +11,7 @@ use App\Models\MenuItemVariant;
 use App\Models\RestaurantBranch;
 use App\Services\CartPricingService;
 use App\Services\MenuPublicationService;
+use App\Services\RestaurantMarketplaceEligibilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -41,13 +42,9 @@ class CartController extends Controller
             ->with('restaurantProfile')
             ->findOrFail($validated['restaurant_branch_id']);
 
-        if (
-            $branch->approval_status !== 'approved'
-            || $branch->operating_status !== 'online'
-            || $branch->restaurantProfile?->approval_status !== 'approved'
-        ) {
+        if (! app(RestaurantMarketplaceEligibilityService::class)->canAcceptOrders($branch->restaurantProfile, $branch)) {
             return response()->json([
-                'message' => 'This restaurant branch is not currently accepting orders.',
+                'message' => 'This restaurant is currently unavailable. Please choose another restaurant.',
             ], 422);
         }
 

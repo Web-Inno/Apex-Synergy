@@ -1,10 +1,16 @@
 <?php
 
+use App\Models\RestaurantBranch;
 use App\Models\RestaurantProfile;
+use App\Models\RestaurantSubscription;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Database\Seeders\RestaurantProfileSeeder;
+use Database\Seeders\SubscriptionPlanSeeder;
 
 test('public restaurant listing returns only approved profiles paginated at 10 per page without sensitive fields', function () {
+    $this->seed(SubscriptionPlanSeeder::class);
+    $plan = SubscriptionPlan::where('slug', 'growth')->firstOrFail();
     $approvedSlugs = [];
 
     for ($i = 1; $i <= 12; $i++) {
@@ -12,7 +18,7 @@ test('public restaurant listing returns only approved profiles paginated at 10 p
         $slug = sprintf('approved-restaurant-%02d', $i);
         $approvedSlugs[] = $slug;
 
-        RestaurantProfile::create([
+        $profile = RestaurantProfile::create([
             'user_id' => $owner->id,
             'name' => sprintf('Approved Restaurant %02d', $i),
             'slug' => $slug,
@@ -28,6 +34,30 @@ test('public restaurant listing returns only approved profiles paginated at 10 p
             'commission_rate' => 15.00,
             'approval_status' => 'approved',
             'approved_at' => now(),
+        ]);
+
+        RestaurantSubscription::create([
+            'restaurant_profile_id' => $profile->id,
+            'subscription_plan_id' => $plan->id,
+            'status' => 'active',
+            'max_branches_snapshot' => $plan->max_branches,
+            'max_menu_items_snapshot' => $plan->max_menu_items,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addMonth(),
+        ]);
+
+        RestaurantBranch::create([
+            'restaurant_profile_id' => $profile->id,
+            'name' => 'Main',
+            'slug' => $slug.'-main',
+            'phone' => sprintf('09123456%03d', $i),
+            'address' => 'Yangon',
+            'latitude' => 16.805,
+            'longitude' => 96.150,
+            'delivery_radius_km' => 5.0,
+            'approval_status' => 'approved',
+            'operating_status' => 'online',
+            'location_verification_status' => 'verified',
         ]);
     }
 

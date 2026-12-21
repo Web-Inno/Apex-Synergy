@@ -4,6 +4,7 @@ import Alpine from 'alpinejs';
 import { huhuAuthFlow } from './auth-flow';
 import { huHuAuth } from './huhu-auth';
 import { apexRealtime } from './realtime';
+import { huhuRestaurantVouchers } from './restaurant-vouchers';
 import {
     createOrderTrackingMapController,
     huhuAdminDeliveryMap,
@@ -15,6 +16,7 @@ window.Alpine = Alpine;
 window.huhuAuthFlow = huhuAuthFlow;
 window.HuHuAuth = huHuAuth;
 window.apexRealtime = apexRealtime;
+window.huhuRestaurantVouchers = huhuRestaurantVouchers;
 window.huhuMapPicker = huhuMapPicker;
 window.createOrderTrackingMapController = createOrderTrackingMapController;
 window.huhuRiderTracker = huhuRiderTracker;

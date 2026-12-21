@@ -9,3 +9,6 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('delivery:prune-locations')->daily();
+Schedule::command('growth:sync-schedules')->hourly();
+Schedule::command('subscriptions:sync-expiry')->hourly();
+Schedule::command('orders:expire-abandoned')->everyMinute();

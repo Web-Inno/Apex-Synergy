@@ -8,14 +8,20 @@ use App\Models\Cart;
 use App\Models\CustomerAddress;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\OrderTaxDetail;
+use App\Models\RestaurantBranch;
 use App\Models\VerifiedOrderPhone;
 use App\Notifications\OrderStatusNotification;
+use App\Services\Campaigns\VoucherCheckoutService;
 use App\Services\CartPricingService;
 use App\Services\ContactNormalizer;
 use App\Services\DeliveryPricingService;
+use App\Services\Finance\CheckoutCalculationService;
+use App\Services\Location\CoverageService;
 use App\Services\LocationService;
 use App\Services\MenuPublicationService;
 use App\Services\OrderStatusService;
+use App\Services\RestaurantMarketplaceEligibilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +44,44 @@ class OrderController extends Controller
             ->get();
 
         return response()->json(['data' => $orders]);
+    }
+
+    public function previewVoucher(
+        Request $request,
+        VoucherCheckoutService $voucherCheckout
+    ): JsonResponse {
+        $validated = $request->validate([
+            'voucher_code' => ['required', 'string', 'max:50'],
+            'restaurant_branch_id' => ['required', 'integer', 'exists:restaurant_branches,id'],
+            'subtotal' => ['required', 'numeric', 'min:0'],
+            'delivery_fee' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $branch = RestaurantBranch::query()
+            ->with('restaurantProfile')
+            ->findOrFail($validated['restaurant_branch_id']);
+
+        try {
+            $calc = $voucherCheckout->validateAndCalculate(
+                $validated['voucher_code'],
+                $request->user(),
+                $branch,
+                (float) $validated['subtotal'],
+                (float) ($validated['delivery_fee'] ?? 0)
+            );
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'data' => [
+                'voucher_code' => $calc['voucher']->code,
+                'discount_amount' => $calc['discount_amount'],
+                'food_discount_amount' => $calc['food_discount_amount'],
+                'delivery_discount_amount' => $calc['delivery_discount_amount'],
+                'free_delivery' => (bool) $calc['voucher']->free_delivery,
+            ],
+        ]);
     }
 
     public function show(Request $request, Order $order): JsonResponse
@@ -71,6 +115,7 @@ class OrderController extends Controller
             'delivery_latitude' => ['nullable', 'required_with:delivery_longitude', 'numeric', 'between:-90,90'],
             'delivery_longitude' => ['nullable', 'required_with:delivery_latitude', 'numeric', 'between:-180,180'],
             'payment_method' => ['required', 'string', Rule::in(['cash_on_delivery', 'kbzpay', 'wavepay', 'ayapay', 'bank_transfer'])],
+            'voucher_code' => ['nullable', 'string', 'max:50'],
             'customer_note' => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -102,11 +147,10 @@ class OrderController extends Controller
             $branch = $cart->branch;
 
             if (
-                $branch->approval_status !== 'approved'
-                || $branch->operating_status !== 'online'
-                || $branch->restaurantProfile?->approval_status !== 'approved'
+                $branch->restaurantProfile === null
+                || ! app(RestaurantMarketplaceEligibilityService::class)->canAcceptOrders($branch->restaurantProfile, $branch)
             ) {
-                return ['error' => 'This branch is not currently accepting orders.', 'status' => 422];
+                return ['error' => 'This restaurant is currently unavailable. Please choose another restaurant.', 'status' => 422];
             }
 
             if (! $publicationService->canPublishMenu($branch->restaurantProfile)) {
@@ -192,6 +236,20 @@ class OrderController extends Controller
                 ];
             }
 
+            $coverageInfo = null;
+            if ($deliveryLat !== null && $deliveryLng !== null) {
+                try {
+                    $coverageInfo = app(CoverageService::class)->validateCoverage(
+                        $branch,
+                        (float) $deliveryLat,
+                        (float) $deliveryLng,
+                        true
+                    );
+                } catch (InvalidArgumentException $e) {
+                    return ['error' => $e->getMessage(), 'status' => 422];
+                }
+            }
+
             try {
                 $pricingResult = $deliveryPricing->calculateCustomerDeliveryFee($branch, $deliveryLat, $deliveryLng);
             } catch (InvalidArgumentException $e) {
@@ -200,9 +258,38 @@ class OrderController extends Controller
 
             $deliveryFee = $pricingResult['fee'];
 
-            $commissionRate = (float) $branch->restaurantProfile->commission_rate;
-            $commissionAmount = round($subtotal * ($commissionRate / 100), 2);
-            $totalAmount = round($subtotal + $deliveryFee, 2);
+            $voucherCalc = null;
+            if (! empty($validated['voucher_code'])) {
+                try {
+                    $voucherCalc = app(VoucherCheckoutService::class)->validateAndCalculate(
+                        (string) $validated['voucher_code'],
+                        $user,
+                        $branch,
+                        (float) $subtotal,
+                        (float) $deliveryFee
+                    );
+                } catch (InvalidArgumentException $e) {
+                    return ['error' => $e->getMessage(), 'status' => 422];
+                }
+            }
+
+            $restaurantFundedFood = $voucherCalc !== null
+                ? min($voucherCalc['food_discount_amount'], $voucherCalc['restaurant_funded_amount'])
+                : 0.0;
+
+            $checkoutCalc = app(CheckoutCalculationService::class)->calculate(
+                $branch->restaurantProfile,
+                (float) $subtotal,
+                (float) $deliveryFee,
+                (float) ($voucherCalc['food_discount_amount'] ?? 0.0),
+                (float) ($voucherCalc['delivery_discount_amount'] ?? 0.0),
+                (float) $restaurantFundedFood,
+                (float) ($voucherCalc['commission_base_subtotal'] ?? $subtotal)
+            );
+
+            $commissionRate = $checkoutCalc['commission_rate'];
+            $commissionAmount = $checkoutCalc['commission_amount'];
+            $totalAmount = $checkoutCalc['total_amount'];
 
             $orderNumber = 'ORD-'.now()->format('Ymd').'-'.Str::upper(Str::random(6));
 
@@ -211,14 +298,28 @@ class OrderController extends Controller
                 'customer_id' => $user->id,
                 'restaurant_branch_id' => $branch->id,
                 'customer_address_id' => $address?->id,
+                'subscription_plan_id' => $checkoutCalc['subscription_plan_id'],
+                'voucher_id' => $voucherCalc !== null ? $voucherCalc['voucher']->id : null,
+                'promotional_campaign_id' => $voucherCalc['promotional_campaign_id'] ?? null,
+                'collaboration_id' => $checkoutCalc['collaboration_id'] ?? null,
                 'subtotal' => $subtotal,
-                'delivery_fee' => $deliveryFee,
-                'service_fee' => 0,
-                'discount_amount' => 0,
-                'tax_amount' => 0,
+                'delivery_fee' => $checkoutCalc['delivery_fee'],
+                'service_fee' => $checkoutCalc['service_fee'],
+                'discount_amount' => $checkoutCalc['discount_amount'],
+                'discount_funding_snapshot' => $voucherCalc !== null ? [
+                    'voucher_code' => $voucherCalc['voucher']->code,
+                    'restaurant_funded' => $voucherCalc['restaurant_funded_amount'],
+                    'platform_funded' => $voucherCalc['platform_funded_amount'],
+                    'sponsor_funded' => $voucherCalc['sponsor_funded_amount'],
+                    'commission_base_mode' => $voucherCalc['voucher']->commission_base_mode,
+                ] : null,
+                'tax_amount' => $checkoutCalc['tax_amount'],
                 'total_amount' => $totalAmount,
                 'commission_rate' => $commissionRate,
                 'commission_amount' => $commissionAmount,
+                'restaurant_earning' => $checkoutCalc['restaurant_earning'],
+                'rider_earning' => 0,
+                'delivery_margin' => $checkoutCalc['delivery_margin'],
                 'order_status' => 'pending',
                 'payment_status' => 'unpaid',
                 'payment_method' => $validated['payment_method'],
@@ -227,6 +328,13 @@ class OrderController extends Controller
                 'delivery_address' => $address?->address_line ?? $validated['delivery_address'],
                 'delivery_latitude' => $deliveryLat,
                 'delivery_longitude' => $deliveryLng,
+                'pickup_latitude' => $branch->latitude,
+                'pickup_longitude' => $branch->longitude,
+                'delivery_distance_km' => $coverageInfo['distance_km'] ?? $pricingResult['distance_km'] ?? null,
+                'distance_method' => $deliveryLat !== null ? 'haversine' : null,
+                'estimated_delivery_minutes' => $coverageInfo['estimated_minutes'] ?? null,
+                'applied_pricing_rule_id' => $pricingResult['delivery_fee_rule_id'] ?? null,
+                'coverage_radius_snapshot' => $coverageInfo['effective_radius_km'] ?? $branch->delivery_radius_km,
                 'customer_note' => $validated['customer_note'] ?? null,
                 'placed_at' => now(),
             ]);
@@ -258,6 +366,25 @@ class OrderController extends Controller
                 'amount' => $totalAmount,
                 'status' => 'pending',
             ]);
+
+            if ($voucherCalc !== null) {
+                app(VoucherCheckoutService::class)->reserveForOrder($order, $user, $voucherCalc);
+            }
+
+            foreach ($checkoutCalc['tax_details'] as $taxRow) {
+                OrderTaxDetail::create([
+                    'order_id' => $order->id,
+                    'tax_rule_id' => $taxRow['tax_rule_id'],
+                    'transaction_type' => $taxRow['transaction_type'],
+                    'tax_name_snapshot' => $taxRow['tax_name'] ?? 'Tax',
+                    'tax_type_snapshot' => $taxRow['tax_type'] ?? 'commercial_tax',
+                    'rate_percent_snapshot' => $taxRow['rate_percent'],
+                    'is_inclusive_snapshot' => $taxRow['is_inclusive'],
+                    'collection_responsibility_snapshot' => $taxRow['collection_responsibility'],
+                    'taxable_base' => $taxRow['taxable_base'],
+                    'tax_amount' => $taxRow['tax_amount'],
+                ]);
+            }
 
             $cart->items()->delete();
             $cart->delete();

@@ -5,6 +5,37 @@ const DEFAULT_ZOOM = 13;
 const TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
+function classifyAccuracy(accuracyMeters) {
+    if (accuracyMeters === null || accuracyMeters === undefined || !Number.isFinite(Number(accuracyMeters))) {
+        return null;
+    }
+    const acc = Number(accuracyMeters);
+    if (acc <= 30) {
+        return 'good';
+    }
+    if (acc <= 100) {
+        return 'moderate';
+    }
+    return 'low';
+}
+
+// Reusable location adapter so Capacitor Geolocation can be plugged in later without rewriting UI controllers.
+if (typeof window !== 'undefined' && !window.HuHuLocationAdapter) {
+    window.HuHuLocationAdapter = {
+        getCurrentPosition(options = { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }) {
+            if (!window.isSecureContext && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+                return Promise.reject({ code: 'INSECURE_CONTEXT', message: 'Location detection requires HTTPS or localhost.' });
+            }
+            if (typeof navigator === 'undefined' || !navigator.geolocation) {
+                return Promise.reject({ code: 'UNAVAILABLE', message: 'Browser geolocation is unavailable.' });
+            }
+            return new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, options);
+            });
+        },
+    };
+}
+
 function createTileLayer() {
     return L.tileLayer(TILE_URL, {
         maxZoom: 19,
@@ -48,6 +79,17 @@ export function huhuMapPicker(config = {}) {
         latModel: config.initialLat ?? '',
         lngModel: config.initialLng ?? '',
         onChange: typeof config.onChange === 'function' ? config.onChange : null,
+        onAddressResolved: typeof config.onAddressResolved === 'function' ? config.onAddressResolved : null,
+        accuracyCircle: null,
+        accuracyMeters: null,
+        accuracyQuality: null,
+        locationSource: 'manual_pin',
+        confirmed: false,
+        searchQuery: '',
+        searchResults: [],
+        searching: false,
+        _searchTimer: null,
+        _reverseTimer: null,
 
         initMap(containerEl) {
             if (!containerEl || this.map) {
@@ -71,12 +113,38 @@ export function huhuMapPicker(config = {}) {
             }
 
             this.map.on('click', (e) => {
+                this.locationSource = 'manual_pin';
+                this.accuracyMeters = null;
+                this.accuracyQuality = null;
+                this.clearAccuracyCircle();
                 this.setCoordinates(e.latlng.lat, e.latlng.lng, false);
+                this.debouncedReverseGeocode(e.latlng.lat, e.latlng.lng);
             });
 
             window.setTimeout(() => {
                 this.map?.invalidateSize();
             }, 200);
+        },
+
+        clearAccuracyCircle() {
+            if (this.accuracyCircle && this.map) {
+                this.map.removeLayer(this.accuracyCircle);
+                this.accuracyCircle = null;
+            }
+        },
+
+        drawAccuracyCircle(lat, lng, accuracyMeters) {
+            if (!this.map || !Number.isFinite(Number(accuracyMeters)) || Number(accuracyMeters) <= 0) {
+                return;
+            }
+            this.clearAccuracyCircle();
+            this.accuracyCircle = L.circle([lat, lng], {
+                radius: Number(accuracyMeters),
+                color: '#171717',
+                fillColor: '#FFD900',
+                fillOpacity: 0.18,
+                weight: 1.5,
+            }).addTo(this.map);
         },
 
         placeMarker(lat, lng, pan = true) {
@@ -91,7 +159,12 @@ export function huhuMapPicker(config = {}) {
 
                 this.marker.on('dragend', () => {
                     const pos = this.marker.getLatLng();
+                    this.locationSource = 'manual_pin';
+                    this.accuracyMeters = null;
+                    this.accuracyQuality = null;
+                    this.clearAccuracyCircle();
                     this.setCoordinates(pos.lat, pos.lng, false);
+                    this.debouncedReverseGeocode(pos.lat, pos.lng);
                 });
             } else {
                 this.marker.setLatLng([lat, lng]);
@@ -107,10 +180,82 @@ export function huhuMapPicker(config = {}) {
             const fixedLng = Number(lng).toFixed(6);
             this.latModel = fixedLat;
             this.lngModel = fixedLng;
+            this.confirmed = false;
             this.placeMarker(Number(fixedLat), Number(fixedLng), pan);
             if (this.onChange) {
-                this.onChange(fixedLat, fixedLng);
+                this.onChange(fixedLat, fixedLng, {
+                    accuracy: this.accuracyMeters,
+                    accuracyQuality: this.accuracyQuality,
+                    source: this.locationSource,
+                });
             }
+        },
+
+        confirmLocation() {
+            this.confirmed = true;
+        },
+
+        debouncedSearchAddress() {
+            if (this._searchTimer) {
+                window.clearTimeout(this._searchTimer);
+            }
+            const q = String(this.searchQuery || '').trim();
+            if (q.length < 2) {
+                this.searchResults = [];
+                return;
+            }
+            this._searchTimer = window.setTimeout(async () => {
+                this.searching = true;
+                try {
+                    const res = await fetch(`/location/geocode/search?q=${encodeURIComponent(q)}`, {
+                        headers: { Accept: 'application/json' },
+                    });
+                    if (res.ok) {
+                        const json = await res.json();
+                        this.searchResults = json.data || [];
+                    }
+                } catch (e) {
+                    this.searchResults = [];
+                } finally {
+                    this.searching = false;
+                }
+            }, 400);
+        },
+
+        selectSearchResult(item) {
+            if (!item) {
+                return;
+            }
+            this.locationSource = 'geocoded';
+            this.accuracyMeters = null;
+            this.accuracyQuality = null;
+            this.clearAccuracyCircle();
+            this.setCoordinates(item.latitude, item.longitude, true);
+            this.searchResults = [];
+            if (this.onAddressResolved) {
+                this.onAddressResolved(item);
+            }
+        },
+
+        debouncedReverseGeocode(lat, lng) {
+            if (this._reverseTimer) {
+                window.clearTimeout(this._reverseTimer);
+            }
+            this._reverseTimer = window.setTimeout(async () => {
+                try {
+                    const res = await fetch(`/location/geocode/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`, {
+                        headers: { Accept: 'application/json' },
+                    });
+                    if (res.ok) {
+                        const json = await res.json();
+                        if (json.data && this.onAddressResolved) {
+                            this.onAddressResolved(json.data);
+                        }
+                    }
+                } catch (e) {
+                    // Graceful fallback: manual entry remains usable
+                }
+            }, 400);
         },
 
         syncFromInputs(latVal, lngVal) {
@@ -134,24 +279,34 @@ export function huhuMapPicker(config = {}) {
             }
 
             this.detecting = true;
-            navigator.geolocation.getCurrentPosition(
-                (pos) => {
+            window.HuHuLocationAdapter.getCurrentPosition({ enableHighAccuracy: true, timeout: 15000, maximumAge: 0 })
+                .then((pos) => {
                     this.detecting = false;
+                    const acc = Number.isFinite(Number(pos.coords.accuracy)) ? Number(Number(pos.coords.accuracy).toFixed(2)) : null;
+                    this.accuracyMeters = acc;
+                    this.accuracyQuality = classifyAccuracy(acc);
+                    this.locationSource = 'gps';
                     this.setCoordinates(pos.coords.latitude, pos.coords.longitude, true);
-                    this.geoSuccess = 'Current position detected. Drag the pin if you want to fine-tune it.';
-                },
-                (err) => {
+                    this.drawAccuracyCircle(pos.coords.latitude, pos.coords.longitude, acc);
+                    this.debouncedReverseGeocode(pos.coords.latitude, pos.coords.longitude);
+                    if (this.accuracyQuality === 'low') {
+                        this.geoSuccess = `Location detected with low accuracy (~${Math.round(acc)}m). Please drag the pin to your exact gate and confirm.`;
+                    } else {
+                        this.geoSuccess = 'Current position detected. Drag the pin if you want to fine-tune it.';
+                    }
+                })
+                .catch((err) => {
                     this.detecting = false;
-                    if (err?.code === 1) {
-                        this.geoError = 'Location permission was denied. You can click the map or enter your address manually.';
+                    if (err?.code === 'INSECURE_CONTEXT') {
+                        this.geoError = 'Browser geolocation requires HTTPS or localhost. Please select your pin on the map or enter your address manually.';
+                    } else if (err?.code === 1) {
+                        this.geoError = 'Location permission was denied. Please click the map or enter your address manually.';
                     } else if (err?.code === 3) {
-                        this.geoError = 'Location detection timed out. Please click the map or enter your address manually.';
+                        this.geoError = 'Location detection timed out. Please retry or click the map manually.';
                     } else {
                         this.geoError = 'Unable to detect your location. Please click the map or enter your address manually.';
                     }
-                },
-                { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-            );
+                });
         },
 
         destroy() {

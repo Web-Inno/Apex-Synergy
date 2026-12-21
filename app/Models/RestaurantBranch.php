@@ -20,6 +20,7 @@ class RestaurantBranch extends Model
         'address',
         'city',
         'township',
+        'landmark',
         'latitude',
         'longitude',
         'delivery_radius_km',
@@ -29,6 +30,10 @@ class RestaurantBranch extends Model
         'is_main',
         'approval_status',
         'operating_status',
+        'location_verification_status',
+        'location_verified_at',
+        'location_verified_by',
+        'coverage_suspended',
         'approved_by',
         'approved_at',
     ];
@@ -42,6 +47,8 @@ class RestaurantBranch extends Model
             'minimum_order_amount' => 'decimal:2',
             'average_preparation_time' => 'integer',
             'is_main' => 'boolean',
+            'coverage_suspended' => 'boolean',
+            'location_verified_at' => 'datetime',
             'approved_at' => 'datetime',
         ];
     }

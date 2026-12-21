@@ -7,6 +7,7 @@ use App\Models\CuisineCategory;
 use App\Models\CustomerAddress;
 use App\Models\Order;
 use App\Models\RestaurantProfile;
+use App\Services\RestaurantMarketplaceEligibilityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -30,11 +31,10 @@ class CustomerPageController extends Controller
         ]);
     }
 
-    public function restaurantsShow(string $slug): View
+    public function restaurantsShow(string $slug, RestaurantMarketplaceEligibilityService $eligibility): View
     {
-        $restaurant = RestaurantProfile::query()
+        $restaurant = $eligibility->scopeMarketplaceEligible(RestaurantProfile::query())
             ->where('slug', $slug)
-            ->where('approval_status', 'approved')
             ->firstOrFail(['id', 'name', 'slug']);
 
         return view('pages.customers.restaurants.show', [

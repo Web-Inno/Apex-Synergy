@@ -6,6 +6,7 @@ use App\Events\PaymentStatusUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
 use App\Services\DeliveryEarningService;
+use App\Services\Finance\PaymentLedgerService;
 use App\Services\OrderStatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -62,6 +63,7 @@ class DeliveryOrderController extends Controller
         $validated = $request->validate([
             'status' => ['required', 'string', Rule::in(['accepted', 'picked_up', 'on_the_way', 'delivered', 'failed'])],
             'remarks' => ['nullable', 'string', 'max:500'],
+            'cash_collected' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         $newStatus = $validated['status'];
@@ -107,7 +109,27 @@ class DeliveryOrderController extends Controller
                     $statusService->transition($order, $newStatus, $request->user(), $validated['remarks'] ?? null);
                 }
 
+                if ($newStatus === 'failed' && $order->payment_method === 'cash_on_delivery') {
+                    $now = now();
+                    $pendingCod = $order->payments()
+                        ->where('payment_method', 'cash_on_delivery')
+                        ->where('status', 'pending')
+                        ->get();
+
+                    foreach ($pendingCod as $codPayment) {
+                        $codPayment->forceFill(['status' => 'failed'])->save();
+                        PaymentStatusUpdated::dispatch($codPayment, 'pending', 'failed', $now->toIso8601String());
+                    }
+
+                    $order->forceFill(['payment_status' => 'failed'])->save();
+                }
+
                 if ($newStatus === 'delivered') {
+                    if ($order->payment_method === 'cash_on_delivery' && array_key_exists('cash_collected', $validated) && $validated['cash_collected'] !== null) {
+                        if (round((float) $validated['cash_collected'], 2) + 0.001 < round((float) $order->total_amount, 2)) {
+                            throw new InvalidArgumentException('Collected COD cash cannot be less than the order total payable.');
+                        }
+                    }
                     if ($lockedDelivery->earning_settled_at === null) {
                         $settled = $earningService->calculateForCompletedDelivery($lockedDelivery);
                         $lockedDelivery->forceFill([
@@ -143,6 +165,14 @@ class DeliveryOrderController extends Controller
                         }
 
                         $order->forceFill(['payment_status' => 'paid'])->save();
+
+                        app(PaymentLedgerService::class)->recordCodCollection(
+                            $order,
+                            $lockedDelivery,
+                            $pendingCodPayments->first() ?? $order->payments()->where('payment_method', 'cash_on_delivery')->latest('id')->first(),
+                            $request->user()->id
+                        );
+
                         $statusService->transition($order->refresh(), 'completed', $request->user(), 'COD collected and order completed.');
                     } elseif ($order->payment_status === 'paid') {
                         $statusService->transition($order, 'completed', $request->user(), 'Paid order delivered and completed.');

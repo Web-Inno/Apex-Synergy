@@ -219,6 +219,7 @@ test('cod delivery completion broadcasts payment status updated and order comple
 test('manual admin assignment cancels competing pending offers and broadcasts events', function () {
     Event::fake([DeliveryOfferUpdated::class, DeliveryPartnerAssigned::class]);
     $ctx = seedRealtimeContext();
+    $ctx['order']->forceFill(['order_status' => 'accepted'])->save();
 
     $pendingOffer = DeliveryRequest::create([
         'order_id' => $ctx['order']->id,
