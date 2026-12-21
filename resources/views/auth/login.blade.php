@@ -140,12 +140,12 @@
         {{-- Google Login Button (UI Only - No Backend Modification) --}}
         <x-google-login-button label="Continue with Google" />
 
-        {{-- Sign Up Navigation Link --}}
+        {{-- Sign Up Navigation Link (Starts New User Registration Flow) --}}
         @if (Route::has('register'))
             <p class="mt-6 text-center text-xs sm:text-sm text-[#777777]">
                 Don't have an account?
                 <a
-                    href="{{ route('register') }}"
+                    href="{{ url('/#choose-role') }}"
                     class="font-bold text-[#171717] hover:text-[#FF665F] underline underline-offset-4 decoration-[#FFD900] decoration-2 transition-colors ml-0.5"
                 >
                     Sign Up

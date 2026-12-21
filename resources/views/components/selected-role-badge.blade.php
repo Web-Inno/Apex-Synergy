@@ -7,19 +7,12 @@
             delivery_biker: 'Delivery Biker',
         },
         init() {
-            const params = new URLSearchParams(window.location.search);
-            const fromQuery = params.get('role');
-            if (fromQuery && this.labels[fromQuery]) {
-                this.role = fromQuery;
-                try { sessionStorage.setItem('huhu_selected_role', fromQuery); } catch (e) {}
-            } else {
-                try {
-                    const stored = sessionStorage.getItem('huhu_selected_role');
-                    if (stored && this.labels[stored]) {
-                        this.role = stored;
-                    }
-                } catch (e) {}
-            }
+            try {
+                const stored = sessionStorage.getItem('huhu_selected_role');
+                if (stored && this.labels[stored]) {
+                    this.role = stored;
+                }
+            } catch (e) {}
         }
     }"
     x-show="role !== null"
