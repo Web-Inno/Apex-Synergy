@@ -1,4 +1,4 @@
-﻿@php
+@php
     $quickKeywords = [
         ['label' => 'All', 'value' => ''],
         ['label' => 'Noodle', 'value' => 'noodle'],
@@ -10,7 +10,7 @@
     ];
 @endphp
 
-<x-public-layout title="Browse Restaurants — HuHu Food Delivery" active="restaurants">
+<x-public-layout title="Browse Restaurants — HuHu Food Delivery" active-nav="restaurants">
     <div
         x-data="huhuRestaurantDirectory({
             endpoint: @js(route('restaurants.index')),

@@ -1,3 +1,13 @@
+@php
+    $dashboardUrl = url('/dashboard');
+    if (auth()->check() && method_exists(auth()->user(), 'dashboardRoute')) {
+        $dashboardRouteName = auth()->user()->dashboardRoute();
+        if (Route::has($dashboardRouteName)) {
+            $dashboardUrl = route($dashboardRouteName);
+        }
+    }
+@endphp
+
 <div
         class="md:hidden fixed bottom-3 inset-x-3 z-50"
         @click.outside="mobileMenuOpen = false"
@@ -16,16 +26,18 @@
                 class="absolute right-0 bottom-full mb-3 w-64 bg-white/95 backdrop-blur-xl border border-[#FFD900]/60 shadow-huhu-card rounded-3xl p-3 flex flex-col gap-1"
             >
                 <div class="px-3 py-2 flex items-center justify-between border-b border-[#ECE8DE] mb-1">
-                    <x-huhu-logo size="sm" :show-tag="false" surface="white" />
+                    <a href="{{ route('home') }}" @click="mobileMenuOpen = false">
+                        <x-huhu-logo size="sm" :show-tag="false" surface="white" />
+                    </a>
                 </div>
 
-                <a href="#how-it-works" @click="mobileMenuOpen = false" class="px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
+                <a href="{{ route('home') }}#how-it-works" @click="mobileMenuOpen = false" class="px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
                     How HuHu Works
                 </a>
-                <a href="#categories" @click="mobileMenuOpen = false" class="px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
+                <a href="{{ route('home') }}#categories" @click="mobileMenuOpen = false" class="px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
                     Food Categories
                 </a>
-                <a href="#partners" @click="mobileMenuOpen = false" class="px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
+                <a href="{{ route('home') }}#partners" @click="mobileMenuOpen = false" class="px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
                     Become a Partner
                 </a>
 
@@ -34,7 +46,7 @@
                 <div class="flex items-center gap-2 pt-0.5">
                     @auth
                         <a
-                            href="{{ url('/dashboard') }}"
+                            href="{{ $dashboardUrl }}"
                             @click="mobileMenuOpen = false"
                             class="w-full inline-flex items-center justify-center rounded-full bg-[#171717] text-[#FFD900] font-bold text-xs py-2.5 px-4 shadow-sm"
                         >
@@ -67,7 +79,7 @@
                 class="bg-white/85 backdrop-blur-xl border border-[#FFD900]/65 shadow-[0_12px_32px_-6px_rgba(23,23,23,0.22)] rounded-full px-2 py-1.5 flex items-center justify-between gap-1"
             >
                 <a
-                    href="#home"
+                    href="{{ route('home') }}"
                     @click="activeNav = 'home'; mobileMenuOpen = false"
                     :class="activeNav === 'home' ? 'bg-[#FFD900] text-[#171717] shadow-sm' : 'text-[#171717]/75 hover:bg-[#FFFBE6]'"
                     class="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-all"
@@ -79,7 +91,7 @@
                 </a>
 
                 <a
-                    href="#restaurants"
+                    href="{{ route('restaurants.index') }}"
                     @click="activeNav = 'restaurants'; mobileMenuOpen = false"
                     :class="activeNav === 'restaurants' ? 'bg-[#FFD900] text-[#171717] shadow-sm' : 'text-[#171717]/75 hover:bg-[#FFFBE6]'"
                     class="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-all"
@@ -91,7 +103,7 @@
                 </a>
 
                 <a
-                    href="#about"
+                    href="{{ route('about') }}"
                     @click="activeNav = 'about'; mobileMenuOpen = false"
                     :class="activeNav === 'about' ? 'bg-[#FFD900] text-[#171717] shadow-sm' : 'text-[#171717]/75 hover:bg-[#FFFBE6]'"
                     class="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-all"
@@ -103,7 +115,7 @@
                 </a>
 
                 <a
-                    href="#contact"
+                    href="{{ route('contact') }}#contact"
                     @click="activeNav = 'contact'; mobileMenuOpen = false"
                     :class="activeNav === 'contact' ? 'bg-[#FFD900] text-[#171717] shadow-sm' : 'text-[#171717]/75 hover:bg-[#FFFBE6]'"
                     class="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-all"

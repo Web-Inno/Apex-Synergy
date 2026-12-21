@@ -44,7 +44,7 @@
                 <h3 class="text-xs font-bold uppercase tracking-wider text-[#FFD900] mb-3.5">Company</h3>
                 <ul class="space-y-2.5 text-sm text-white/75">
                     <li><a href="{{ route('about') }}" class="hover:text-white transition-colors">About Us</a></li>
-                    <li><a href="{{ route('contact') }}" class="hover:text-white transition-colors">Contact Us</a></li>
+                    <li><a href="{{ route('contact') }}#contact" class="hover:text-white transition-colors">Contact Us</a></li>
                     <li><a href="{{ route('home') }}#partners" class="hover:text-white transition-colors">Restaurant Partners</a></li>
                     <li><a href="{{ route('home') }}#partners" class="hover:text-white transition-colors">Delivery Partners</a></li>
                 </ul>

@@ -1,5 +1,7 @@
-﻿<x-public-layout title="About Us — HuHu Food Delivery" active="about">
+<x-public-layout title="About Us — HuHu Food Delivery" active-nav="about">
     <div
+        id="about"
+        class="scroll-mt-24"
         x-data="huhuPublicStats({
             endpoint: @js(route('restaurants.index')),
         })"
@@ -37,7 +39,7 @@
                                 <span class="text-[#FFD900]" aria-hidden="true">&rarr;</span>
                             </a>
                             <a
-                                href="{{ route('contact') }}"
+                                href="{{ route('contact') }}#contact"
                                 class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-white hover:bg-[#FFFDF8] text-[#171717] font-bold text-sm sm:text-base px-7 py-3.5 shadow-sm transition-all"
                             >
                                 <span>Contact Our Team</span>
@@ -215,7 +217,7 @@
                             <span>Browse Restaurants</span>
                         </a>
                         <a
-                            href="{{ route('contact') }}"
+                            href="{{ route('contact') }}#contact"
                             class="inline-flex items-center justify-center gap-2 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm px-6 py-3.5 transition-all"
                         >
                             <span>Get in Touch</span>

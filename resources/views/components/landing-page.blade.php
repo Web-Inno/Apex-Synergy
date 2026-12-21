@@ -8,11 +8,18 @@
     }
 @endphp
 
-<div class="min-h-screen w-full bg-[#FFFDF8] text-[#171717] flex flex-col overflow-x-clip">
+<div
+    x-data="{
+        mobileMenuOpen: false,
+        moreMenuOpen: false,
+        activeNav: 'home',
+    }"
+    class="min-h-screen w-full bg-[#FFFDF8] text-[#171717] flex flex-col overflow-x-clip"
+>
     {{-- =========================================================
-         1. STICKY HEADER / NAVIGATION (Shared Public Navbar)
+         1. FLOATING PILL NAVIGATION (Shared Public Navbar)
     ========================================================== --}}
-    <x-public-navbar active="home" :in-auth-flow="true" />
+    <x-navbar />
 
     <main class="flex-1">
         {{-- =========================================================
@@ -961,7 +968,7 @@
                             <span>support@huhu-delivery.example</span>
                         </div>
                         <a
-                            href="{{ route('contact') }}"
+                            href="{{ route('contact') }}#contact"
                             class="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] text-white font-bold px-5 py-3 shadow-huhu-btn transition-all"
                         >
                             <span>Contact Support</span>
@@ -974,7 +981,8 @@
     </main>
 
     {{-- =========================================================
-         9. FOOTER (Shared Public Footer)
+         9. FOOTER & MOBILE NAVIGATION (Shared Public Components)
     ========================================================== --}}
-    <x-public-footer :in-auth-flow="true" />
+    <x-footer />
+    <x-mobile-navbar />
 </div>

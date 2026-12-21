@@ -15,11 +15,23 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans text-[#171717] bg-[#FFFDF8] antialiased selection:bg-[#FFD900] selection:text-[#171717]">
+        @php
+            $resolvedActiveNav = $activeNav ?? 'home';
+            if ($resolvedActiveNav === 'home') {
+                if (request()->routeIs('restaurants.*')) {
+                    $resolvedActiveNav = 'restaurants';
+                } elseif (request()->routeIs('about')) {
+                    $resolvedActiveNav = 'about';
+                } elseif (request()->routeIs('contact')) {
+                    $resolvedActiveNav = 'contact';
+                }
+            }
+        @endphp
         <div
             x-data="{
                 mobileMenuOpen: false,
                 moreMenuOpen: false,
-                activeNav: @js($activeNav ?? 'home'),
+                activeNav: @js($resolvedActiveNav),
                 openRoleSelection() {
                     window.location.href = @js(Route::has('home') ? route('home') . '#choose-role' : '/#choose-role');
                 },

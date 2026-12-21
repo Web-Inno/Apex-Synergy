@@ -1,4 +1,4 @@
-﻿@php
+@php
     $faqs = [
         [
             'q' => 'Can I browse restaurants on HuHu without creating an account?',
@@ -19,11 +19,11 @@
     ];
 @endphp
 
-<x-public-layout title="Contact Us — HuHu Food Delivery" active="contact">
+<x-public-layout title="Contact Us — HuHu Food Delivery" active-nav="contact">
     {{-- =========================================================
-         CONTACT HERO SECTION
+         CONTACT HERO SECTION (#contact)
     ========================================================== --}}
-    <section class="relative overflow-hidden bg-[#FFD900]">
+    <section id="contact" class="relative overflow-hidden bg-[#FFD900] scroll-mt-24">
         <div class="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full bg-[#FFC400]/75"></div>
         <div class="pointer-events-none absolute -bottom-24 left-8 w-64 h-64 rounded-full bg-[#FFC400]/70"></div>
         <span class="pointer-events-none absolute top-14 left-12 w-3.5 h-3.5 rounded-full bg-[#FF665F] huhu-float-slow"></span>

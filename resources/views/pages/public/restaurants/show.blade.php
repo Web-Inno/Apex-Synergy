@@ -1,4 +1,4 @@
-﻿<x-public-layout title="Restaurant Details — HuHu Food Delivery" active="restaurants">
+<x-public-layout title="Restaurant Details — HuHu Food Delivery" active-nav="restaurants">
     <div
         x-data="huhuRestaurantDetail({
             endpoint: @js(route('restaurants.index')),

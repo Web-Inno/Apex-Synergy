@@ -16,7 +16,7 @@
         ['key' => 'home', 'label' => 'Home', 'href' => route('home')],
         ['key' => 'restaurants', 'label' => 'Restaurants', 'href' => route('restaurants.index')],
         ['key' => 'about', 'label' => 'About Us', 'href' => route('about')],
-        ['key' => 'contact', 'label' => 'Contact', 'href' => route('contact')],
+        ['key' => 'contact', 'label' => 'Contact', 'href' => route('contact') . '#contact'],
     ];
 @endphp
 
