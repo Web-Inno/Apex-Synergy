@@ -2,9 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Models\Role;
 use App\Models\User;
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
@@ -13,11 +15,41 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $this->call(RolePermissionSeeder::class);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        $adminRoleId = Role::where('slug', 'admin')->value('id');
+        $customerRoleId = Role::where('slug', 'customer')->value('id');
+
+        $admin = User::updateOrCreate(
+            ['email' => 'admin@apexsynergy.test'],
+            [
+                'role_id' => $adminRoleId,
+                'name' => 'Platform Admin',
+                'password' => Hash::make('password'),
+                'status' => 'active',
+            ]
+        );
+
+        if (! $admin->email_verified_at) {
+            $admin->forceFill(['email_verified_at' => now()])->save();
+        }
+
+        $testUser = User::updateOrCreate(
+            ['email' => 'test@example.com'],
+            [
+                'role_id' => $customerRoleId,
+                'name' => 'Test User',
+                'password' => Hash::make('password'),
+                'status' => 'active',
+            ]
+        );
+
+        if (! $testUser->email_verified_at) {
+            $testUser->forceFill(['email_verified_at' => now()])->save();
+        }
+
+        $testUser->customerProfile()->firstOrCreate([]);
+
+        $this->call(RestaurantProfileSeeder::class);
     }
 }
