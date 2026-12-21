@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\ApprovalController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\OrderDispatchController;
+use App\Http\Controllers\Admin\PublicPageAdminController;
 use App\Http\Controllers\Admin\RefundController;
 use App\Http\Controllers\Admin\RoleManagementController;
 use App\Http\Controllers\Admin\ServiceZoneController;
@@ -23,6 +24,7 @@ use App\Http\Controllers\EarningsController;
 use App\Http\Controllers\NearbyBranchController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicPageController;
 use App\Http\Controllers\Restaurant\AddonGroupController;
 use App\Http\Controllers\Restaurant\MenuCategoryController;
 use App\Http\Controllers\Restaurant\MenuItemController;
@@ -62,23 +64,21 @@ Route::get('/restaurants/{slug}', function (Request $request, RestaurantControll
 Route::get('/restaurants/{restaurant}/reviews', [ReviewController::class, 'indexByRestaurant'])->name('restaurants.reviews.index');
 Route::get('/branches/{slug}/menu', BranchMenuController::class)->name('branches.menu');
 
-Route::get('/about-us', function (Request $request) {
+Route::get('/settings/public', [SystemSettingController::class, 'publicIndex'])->name('settings.public');
+Route::get('/pages', [PublicPageController::class, 'index'])->name('pages.index');
+Route::get('/pages/{slug}', [PublicPageController::class, 'show'])->name('pages.show');
+
+Route::get('/about-us', function (Request $request, PublicPageController $controller) {
     if ($request->expectsJson()) {
-        return response()->json([
-            'page' => 'about',
-            'message' => 'About us page route ready.',
-        ]);
+        return app()->call([$controller, 'about']);
     }
 
     return view('pages.public.about');
 })->name('about');
 
-Route::get('/contact-us', function (Request $request) {
+Route::get('/contact-us', function (Request $request, PublicPageController $controller) {
     if ($request->expectsJson()) {
-        return response()->json([
-            'page' => 'contact',
-            'message' => 'Contact us page route ready.',
-        ]);
+        return app()->call([$controller, 'contact']);
     }
 
     return view('pages.public.contact');
@@ -144,8 +144,20 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::post('/settlements', [SettlementController::class, 'store'])->name('settlements.store');
         Route::patch('/settlements/{settlement}/process', [SettlementController::class, 'process'])->name('settlements.process');
 
-        Route::get('/settings', [SystemSettingController::class, 'index'])->name('settings.index');
-        Route::put('/settings', [SystemSettingController::class, 'upsert'])->name('settings.upsert');
+        Route::middleware('permission:settings.manage')->group(function () {
+            Route::get('/settings', [SystemSettingController::class, 'index'])->name('settings.index');
+            Route::put('/settings', [SystemSettingController::class, 'upsert'])->name('settings.upsert');
+            Route::post('/settings/logo', [SystemSettingController::class, 'uploadLogo'])->name('settings.logo.upload');
+
+            Route::get('/public-pages', [PublicPageAdminController::class, 'index'])->name('public-pages.index');
+            Route::post('/public-pages', [PublicPageAdminController::class, 'store'])->name('public-pages.store');
+            Route::patch('/public-pages/{publicPage}', [PublicPageAdminController::class, 'update'])->name('public-pages.update');
+            Route::delete('/public-pages/{publicPage}', [PublicPageAdminController::class, 'destroy'])->name('public-pages.destroy');
+
+            Route::post('/public-pages/{publicPage}/faqs', [PublicPageAdminController::class, 'storeFaq'])->name('public-pages.faqs.store');
+            Route::patch('/faqs/{faq}', [PublicPageAdminController::class, 'updateFaq'])->name('faqs.update');
+            Route::delete('/faqs/{faq}', [PublicPageAdminController::class, 'destroyFaq'])->name('faqs.destroy');
+        });
     });
 
 // Restaurant routes

@@ -31,3 +31,7 @@ Broadcast::channel('restaurants.{restaurantProfile}', function (User $user, Rest
 Broadcast::channel('delivery-partners.{deliveryPartnerProfile}', function (User $user, DeliveryPartnerProfile $deliveryPartnerProfile): bool {
     return $user->hasRole('admin') || $deliveryPartnerProfile->user_id === $user->id;
 });
+
+Broadcast::channel('dispatch.admin', function (User $user): bool {
+    return $user->hasRole('admin') && $user->hasPermission('deliveries.assign');
+});

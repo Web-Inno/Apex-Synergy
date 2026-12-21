@@ -17,16 +17,16 @@ Alpine.js, or fetch/Axios calls directly using the exact contracts below.
      npm install
 
 2. Database setup (creates all tables + seeds roles, permissions, plans,
-   demo users, and 12 fictional approved restaurants):
+   demo users, 12 fictional approved restaurants, and optional full workflow demo data):
      php artisan migrate:fresh --seed
+   (In local/testing, DemoDataSeeder also seeds branches, menus, subscriptions,
+    a customer address, delivery partner, and sample order; can also be run via
+    `php artisan db:seed --class=DemoDataSeeder`.)
 
-3. Run app + queue worker + Vite together:
+3. Run app + queue worker + Reverb WebSockets + Vite together:
      composer run dev
-   (Or run separately: `php artisan serve` and `npm run dev`)
-
-4. Run the real-time WebSocket server (Laravel Reverb):
-     php artisan reverb:start
-     php artisan queue:listen --tries=1
+   (Or run separately: `php artisan serve`, `php artisan queue:listen --tries=1`,
+    `php artisan reverb:start`, and `npm run dev`)
 
 5. Run automated backend tests (isolated in-memory SQLite — safe to run anytime):
      php artisan test
@@ -178,7 +178,7 @@ Flash Messages & Errors:
 ================================================================================
 
 1. Home / Landing Page
-   File  : home.blade.php (currently renders welcome.blade.php)
+   File  : home.blade.php
    Route : GET /  (name: home)
 
 2. Public Restaurants Directory (Paginated, 10 per page)
@@ -207,9 +207,12 @@ Flash Messages & Errors:
    Route : GET /restaurants/{restaurant}/reviews  (name: restaurants.reviews.index)
    Data  : { data: [...], meta: { average_restaurant_rating, total, current_page } }
 
-7. Static Placeholder Routes
-   About Us   : GET /about-us   (about)   -> about.blade.php
-   Contact Us : GET /contact-us (contact) -> contact.blade.php
+7. Public Settings, CMS Pages & Contact/About Routes
+   Site Settings : GET /settings/public (settings.public) -> public site identity & contact JSON
+   Public Pages  : GET /pages           (pages.index)     -> published pages list
+                   GET /pages/{slug}    (pages.show)      -> published page + published FAQs
+   About Us      : GET /about-us        (about)           -> pages/public/about.blade.php (JSON if Accept: application/json)
+   Contact Us    : GET /contact-us      (contact)         -> pages/public/contact.blade.php (JSON if Accept: application/json)
 
 
 ================================================================================
@@ -339,7 +342,12 @@ Service Zones       : GET/POST /admin/service-zones
                       POST /admin/service-zones/{serviceZone}/fee-rules
 Settlements         : GET/POST /admin/settlements
                       PATCH /admin/settlements/{settlement}/process
-System Settings     : GET /admin/settings | PUT /admin/settings
+System Settings     : (Requires permission: settings.manage)
+                      GET /admin/settings | PUT /admin/settings
+                      POST /admin/settings/logo (multipart logo upload)
+                      GET/POST /admin/public-pages | PATCH/DELETE /admin/public-pages/{publicPage}
+                      POST /admin/public-pages/{publicPage}/faqs
+                      PATCH/DELETE /admin/faqs/{faq}
 
 
 ================================================================================
@@ -371,16 +379,32 @@ Profile:
 12. REAL-TIME BROADCASTING (LARAVEL REVERB + ECHO)
 ================================================================================
 
-Install on frontend:
-  npm install laravel-echo pusher-js
+Already configured in frontend assets:
+  - resources/js/echo.js     (Echo + Pusher JS using VITE_REVERB_* env keys)
+  - resources/js/realtime.js (exposed globally as window.apexRealtime with
+                              automatic tracking polling fallback)
+  Add VITE_REVERB_APP_KEY, VITE_REVERB_HOST, VITE_REVERB_PORT, and
+  VITE_REVERB_SCHEME to your local .env (see .env.example) and run `npm run build`
+  or `composer run dev`.
 
-Private Channels (auth handled automatically via routes/channels.php):
+Frontend Helpers (window.apexRealtime):
+  - subscribeOrder(orderId, handlers, { pollUrl, pollIntervalSeconds })
+  - subscribeRestaurant(restaurantProfileId, handlers)
+  - subscribeDeliveryPartner(deliveryPartnerProfileId, handlers)
+  - subscribeDispatchAdmin(handlers)
+
+Private Channels & Events (auth handled via routes/channels.php):
   - private-orders.{order}
-      Events: .order.placed, .delivery.partner.assigned, .delivery.location.updated
+      Events: .order.placed, .order.status.updated, .payment.status.updated,
+              .delivery.offer.updated, .delivery.partner.assigned,
+              .delivery.location.updated
   - private-restaurants.{restaurantProfile}
-      Events: .order.placed, .delivery.partner.assigned
+      Events: .order.placed, .order.status.updated, .delivery.partner.assigned
   - private-delivery-partners.{deliveryPartnerProfile}
-      Events: .delivery.offer.created, .delivery.partner.assigned
+      Events: .delivery.offer.created, .delivery.offer.updated,
+              .delivery.partner.assigned
+  - private-dispatch.admin (requires admin + deliveries.assign permission)
+      Events: .delivery.offer.updated
 
 (All events are dispatched AFTER database commit with minimal payloads — zero
 NRC numbers, documents, or unauthorized customer PII.)
