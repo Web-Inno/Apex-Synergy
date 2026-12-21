@@ -1,0 +1,61 @@
+USER ROLES AND WORKFLOWS
+
+The application’s main roles are Customer, Restaurant, Delivery Partner, and Admin, plus unauthenticated public visitors.
+
+1. PUBLIC VISITOR
+
+Workflow:
+Browse public content -> discover a restaurant -> register or log in to order.
+
+Visitors can access the home page, restaurant directory and detail/menu endpoints, nearby search, reviews, and public-page endpoints. Public settings and published pages are also available through their routes.
+
+Boundary:
+Visitors can browse, but cart and checkout actions require an authenticated customer account.
+
+2. CUSTOMER
+
+Workflow:
+Register/log in -> save an address or use current coordinates -> find nearby restaurants -> build a cart -> place an order -> track delivery -> review.
+
+Customers can manage addresses, browse nearby branches, view menus and reviews, save favourites, and manage a cart. At checkout, they submit an address or delivery coordinates and select a payment method. They can view or cancel eligible orders, track an assigned delivery, and leave a review.
+
+Customer order tracking is available through /orders/{order}/tracking. Private channel access is checked against order ownership.
+
+Relevant backend files:
+app/Http/Controllers/Customer/OrderController.php
+app/Http/Controllers/DeliveryLocationController.php
+
+3. RESTAURANT OWNER
+
+Workflow:
+Register -> await approval -> subscribe -> set up branches and menu -> receive orders -> prepare and hand off.
+
+Restaurant owners manage menu categories, items, add-ons, branch hours/status, and branch-specific availability or prices. Branch creation depends on an active subscription. Owners receive new orders, then accept/reject them and update preparation and pickup statuses. They can also view earnings.
+
+The restaurant must be approved and have an approved, online branch for customers to order from it.
+
+4. DELIVERY PARTNER
+
+Workflow:
+Register and submit verification details -> await approval -> go online and share location -> receive an offer -> accept -> pick up -> deliver.
+
+Approved partners set their availability and submit location updates. Dispatch selects eligible partners using approval, availability, recent location, and the configured radius. Partners can accept/reject offers, update delivery status, share GPS coordinates during delivery, and view earnings.
+
+5. ADMIN
+
+Workflow:
+Configure the platform -> approve participants -> manage operations and resolve issues.
+
+Admins manage restaurant, branch, delivery-partner, and subscription approvals; roles/permissions; service zones and fees; delivery dispatch; payments/refunds; vouchers; settlements; audit logs; system settings/public pages; and support workflows.
+
+END-TO-END ORDER FLOW
+
+Customer places order -> restaurant receives it -> restaurant prepares it -> delivery is dispatched -> partner accepts -> customer/restaurant track delivery -> partner completes delivery -> payment/order is finalized.
+
+IMPORTANT IMPLEMENTATION NOTES
+
+- The project has private channels for orders, restaurants, delivery partners, and admin dispatch in routes/channels.php, plus events for order placement, delivery offers, partner assignment, and location updates.
+- The automatic/nearby dispatch flow is exposed through an admin route; the route structure does not itself show dispatch being triggered automatically when a restaurant marks an order ready.
+- Real-time status updates are not complete: there is no corresponding broadcast event for each order lifecycle transition.
+- Reverb is installed, but config/broadcasting.php defaults to the log driver, and the frontend does not currently subscribe to channels. The backend has real-time building blocks, but users may still need polling or frontend integration to see live updates.
+- Most role routes return JSON; treat this as the backend workflow/API map, not proof that every role’s frontend screen is complete.

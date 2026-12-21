@@ -32,12 +32,18 @@
     $badgeBg = $surface === 'white'
         ? 'bg-[#FFD900] ring-2 ring-[#171717]/10'
         : 'bg-[#171717] ring-2 ring-white/50';
+    $siteName = $siteSettings['site_name'] ?? 'Apex Synergy';
+    $siteLogoUrl = $siteSettings['site_logo_url'] ?? null;
+    $siteTagline = $siteSettings['site_tagline'] ?? 'Food Delivery';
 @endphp
 
 <div {{ $attributes->merge(['class' => 'inline-flex items-center select-none ' . $s['gap']]) }}>
-    {{-- Custom HuHu Scooter Delivery Emblem --}}
-    <span class="relative inline-flex items-center justify-center {{ $s['badge'] }} {{ $badgeBg }} shadow-md shrink-0">
-        <svg class="{{ $s['icon'] }}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    {{-- Custom Site Logo or Fallback Delivery Emblem --}}
+    <span class="relative inline-flex items-center justify-center {{ $s['badge'] }} {{ $badgeBg }} shadow-md shrink-0 overflow-hidden">
+        @if ($siteLogoUrl)
+            <img src="{{ $siteLogoUrl }}" alt="{{ $siteName }} logo" class="w-full h-full object-cover" />
+        @else
+            <svg class="{{ $s['icon'] }}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             {{-- Speed lines --}}
             <path d="M5 24H12" stroke="#FF665F" stroke-width="2.6" stroke-linecap="round"/>
             <path d="M7 31H13" stroke="{{ $surface === 'white' ? '#171717' : '#FFD900' }}" stroke-width="2.4" stroke-linecap="round"/>
@@ -59,16 +65,17 @@
             <circle cx="48" cy="47" r="1.8" fill="#FF665F"/>
         </svg>
         <span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#FF665F] border-2 border-white"></span>
+        @endif
     </span>
 
-    {{-- HuHu Wordmark --}}
+    {{-- Site Wordmark --}}
     <div class="flex flex-col leading-none">
         <span class="font-display font-bold tracking-tight text-[#171717] {{ $s['word'] }}">
-            Hu<span class="relative inline-block">Hu<span class="absolute -bottom-0.5 left-0 right-0 h-1 rounded-full bg-[#FF665F]"></span></span>
+            {{ $siteName }}
         </span>
         @if ($showTag)
             <span class="{{ $s['tag'] }} font-semibold uppercase tracking-[0.18em] text-[#171717]/70 mt-1">
-                Food Delivery
+                {{ $siteTagline }}
             </span>
         @endif
     </div>

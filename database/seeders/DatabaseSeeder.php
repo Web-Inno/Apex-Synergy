@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(RolePermissionSeeder::class);
         $this->call(SubscriptionPlanSeeder::class);
+        $this->call(SiteSettingsAndPagesSeeder::class);
 
         $isDemoEnv = app()->environment(['local', 'testing']);
 
@@ -58,5 +59,6 @@ class DatabaseSeeder extends Seeder
         $testUser->customerProfile()->firstOrCreate([]);
 
         $this->call(RestaurantProfileSeeder::class);
+        $this->call(DemoDataSeeder::class);
     }
 }

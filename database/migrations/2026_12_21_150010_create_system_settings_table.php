@@ -13,7 +13,8 @@ return new class extends Migration
             $table->string('key', 150)->unique();
             $table->text('value')->nullable();
             $table->string('group', 100)->default('general');
-            $table->string('type', 30)->default('string'); // string | integer | decimal | boolean | json
+            $table->string('type', 30)->default('string'); // string | email | integer | decimal | boolean | json
+            $table->boolean('is_public')->default(false);
             $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
         });
