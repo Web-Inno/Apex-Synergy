@@ -6,10 +6,13 @@ use App\Events\OrderPlaced;
 use App\Http\Controllers\Controller;
 use App\Models\Cart;
 use App\Models\CustomerAddress;
+use App\Models\MenuItem;
 use App\Models\Order;
 use App\Notifications\OrderStatusNotification;
 use App\Services\CartPricingService;
+use App\Services\DeliveryPricingService;
 use App\Services\LocationService;
+use App\Services\MenuPublicationService;
 use App\Services\OrderStatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -53,7 +56,9 @@ class OrderController extends Controller
     public function store(
         Request $request,
         CartPricingService $pricing,
-        LocationService $locationService
+        LocationService $locationService,
+        MenuPublicationService $publicationService,
+        DeliveryPricingService $deliveryPricing
     ): JsonResponse {
         $validated = $request->validate([
             'customer_address_id' => ['nullable', 'integer', 'exists:customer_addresses,id'],
@@ -75,7 +80,7 @@ class OrderController extends Controller
                 ->findOrFail($validated['customer_address_id']);
         }
 
-        $result = DB::transaction(function () use ($user, $address, $validated, $pricing, $locationService) {
+        $result = DB::transaction(function () use ($user, $address, $validated, $pricing, $publicationService, $deliveryPricing) {
             $cart = Cart::query()
                 ->where('user_id', $user->id)
                 ->lockForUpdate()
@@ -101,6 +106,10 @@ class OrderController extends Controller
                 return ['error' => 'This branch is not currently accepting orders.', 'status' => 422];
             }
 
+            if (! $publicationService->canPublishMenu($branch->restaurantProfile)) {
+                return ['error' => 'This restaurant does not currently meet menu publication requirements.', 'status' => 422];
+            }
+
             $overridesByItemId = $branch->menuOverrides->keyBy('menu_item_id');
 
             foreach ($cart->items as $cartItem) {
@@ -108,6 +117,10 @@ class OrderController extends Controller
 
                 if (! $item || $item->restaurant_profile_id !== $branch->restaurant_profile_id) {
                     return ['error' => 'One or more cart items do not belong to this branch.', 'status' => 422];
+                }
+
+                if ($item->moderation_status !== MenuItem::MODERATION_APPROVED) {
+                    return ['error' => "Menu item [{$item->name}] is not currently approved for ordering.", 'status' => 422];
                 }
 
                 $override = $overridesByItemId->get($item->id);
@@ -143,25 +156,13 @@ class OrderController extends Controller
                 ? (float) $address->longitude
                 : (isset($validated['delivery_longitude']) ? (float) $validated['delivery_longitude'] : null);
 
-            $deliveryFee = 2000.00;
-            if ($deliveryLat !== null && $deliveryLng !== null) {
-                $distanceKm = $locationService->distanceKm(
-                    (float) $branch->latitude,
-                    (float) $branch->longitude,
-                    $deliveryLat,
-                    $deliveryLng
-                );
-
-                if ($distanceKm > (float) $branch->delivery_radius_km) {
-                    return ['error' => 'Delivery address is outside this branch delivery radius.', 'status' => 422];
-                }
-
-                $deliveryFee = match (true) {
-                    $distanceKm <= 3.0 => 2000.00,
-                    $distanceKm <= 5.0 => 3000.00,
-                    default => 5000.00,
-                };
+            try {
+                $pricingResult = $deliveryPricing->calculateCustomerDeliveryFee($branch, $deliveryLat, $deliveryLng);
+            } catch (InvalidArgumentException $e) {
+                return ['error' => $e->getMessage(), 'status' => 422];
             }
+
+            $deliveryFee = $pricingResult['fee'];
 
             $commissionRate = (float) $branch->restaurantProfile->commission_rate;
             $commissionAmount = round($subtotal * ($commissionRate / 100), 2);

@@ -77,7 +77,7 @@ class OrderDispatchController extends Controller
                 'delivery_partner_id' => $partner->id,
                 'assigned_by' => $request->user()->id,
                 'status' => 'assigned',
-                'delivery_earning' => $lockedOrder->delivery_fee,
+                'delivery_earning' => 0,
                 'cash_collected' => $cashToCollect,
                 'assigned_at' => $now,
             ]);

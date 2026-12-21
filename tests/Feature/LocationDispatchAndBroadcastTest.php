@@ -8,12 +8,18 @@ use App\Models\Delivery;
 use App\Models\DeliveryPartnerProfile;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\MerchantPolicyAcceptance;
 use App\Models\Order;
+use App\Models\PublicPage;
 use App\Models\RestaurantBranch;
 use App\Models\RestaurantProfile;
+use App\Models\RestaurantSubscription;
 use App\Models\Role;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\SiteSettingsAndPagesSeeder;
+use Database\Seeders\SubscriptionPlanSeeder;
 use Illuminate\Support\Facades\Event;
 
 test('eligible nearby fresh partners receive offers without customer pii, and accept locks out competitors', function () {
@@ -213,6 +219,28 @@ test('completed delivery hides live partner location and rejects new breadcrumbs
         'name' => 'Rice Box',
         'base_price' => 4000,
         'is_available' => true,
+    ]);
+    $item->forceFill(['moderation_status' => MenuItem::MODERATION_APPROVED, 'reviewed_at' => now()])->save();
+
+    $this->seed(SubscriptionPlanSeeder::class);
+    $this->seed(SiteSettingsAndPagesSeeder::class);
+    $plan = SubscriptionPlan::where('slug', 'growth')->firstOrFail();
+    RestaurantSubscription::create([
+        'restaurant_profile_id' => $restaurant->id,
+        'subscription_plan_id' => $plan->id,
+        'max_branches_snapshot' => $plan->max_branches,
+        'max_menu_items_snapshot' => $plan->max_menu_items,
+        'status' => 'active',
+        'starts_at' => now()->subDay(),
+        'ends_at' => now()->addMonth(),
+    ]);
+    $policy = PublicPage::where('slug', 'merchant-content-policy')->firstOrFail();
+    MerchantPolicyAcceptance::create([
+        'restaurant_profile_id' => $restaurant->id,
+        'user_id' => $owner->id,
+        'public_page_id' => $policy->id,
+        'policy_version' => $policy->version,
+        'accepted_at' => now(),
     ]);
 
     // Checkout broadcasts OrderPlaced

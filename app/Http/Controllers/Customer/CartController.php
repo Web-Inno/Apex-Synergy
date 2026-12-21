@@ -10,6 +10,7 @@ use App\Models\MenuItem;
 use App\Models\MenuItemVariant;
 use App\Models\RestaurantBranch;
 use App\Services\CartPricingService;
+use App\Services\MenuPublicationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +26,7 @@ class CartController extends Controller
         return response()->json($pricing->formatCart($cart));
     }
 
-    public function storeItem(Request $request, CartPricingService $pricing): JsonResponse
+    public function storeItem(Request $request, CartPricingService $pricing, MenuPublicationService $publicationService): JsonResponse
     {
         $validated = $request->validate([
             'restaurant_branch_id' => ['required', 'integer', 'exists:restaurant_branches,id'],
@@ -55,6 +56,12 @@ class CartController extends Controller
         if ($item->restaurant_profile_id !== $branch->restaurant_profile_id) {
             return response()->json([
                 'message' => 'The selected menu item does not belong to this restaurant branch.',
+            ], 422);
+        }
+
+        if (! $publicationService->isItemPubliclyOrderable($item, $branch->restaurantProfile)) {
+            return response()->json([
+                'message' => 'This menu item is not currently published for ordering.',
             ], 422);
         }
 

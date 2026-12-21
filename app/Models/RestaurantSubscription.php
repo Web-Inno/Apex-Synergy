@@ -14,6 +14,7 @@ class RestaurantSubscription extends Model
         'restaurant_profile_id',
         'subscription_plan_id',
         'max_branches_snapshot',
+        'max_menu_items_snapshot',
         'status',
         'starts_at',
         'ends_at',
@@ -23,6 +24,7 @@ class RestaurantSubscription extends Model
     {
         return [
             'max_branches_snapshot' => 'integer',
+            'max_menu_items_snapshot' => 'integer',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
         ];
@@ -40,7 +42,20 @@ class RestaurantSubscription extends Model
 
     public function isActive(): bool
     {
-        return $this->status === 'active'
-            && ($this->ends_at === null || $this->ends_at->isFuture());
+        if ($this->status !== 'active') {
+            return false;
+        }
+
+        $now = now();
+
+        if ($this->starts_at === null || $this->starts_at->gt($now)) {
+            return false;
+        }
+
+        if ($this->ends_at === null) {
+            return (bool) $this->plan?->is_lifetime;
+        }
+
+        return $this->ends_at->gt($now);
     }
 }

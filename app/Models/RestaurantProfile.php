@@ -75,6 +75,11 @@ class RestaurantProfile extends Model
         return $this->hasMany(MenuItem::class);
     }
 
+    public function policyAcceptances(): HasMany
+    {
+        return $this->hasMany(MerchantPolicyAcceptance::class);
+    }
+
     public function subscriptions(): HasMany
     {
         return $this->hasMany(RestaurantSubscription::class);
@@ -82,10 +87,18 @@ class RestaurantProfile extends Model
 
     public function activeSubscription(): HasOne
     {
+        $now = now();
+
         return $this->hasOne(RestaurantSubscription::class)
             ->where('status', 'active')
-            ->where(function ($query) {
-                $query->whereNull('ends_at')->orWhere('ends_at', '>', now());
+            ->whereNotNull('starts_at')
+            ->where('starts_at', '<=', $now)
+            ->where(function ($query) use ($now) {
+                $query->where('ends_at', '>', $now)
+                    ->orWhere(function ($lifetimeQuery) {
+                        $lifetimeQuery->whereNull('ends_at')
+                            ->whereHas('plan', fn ($planQuery) => $planQuery->where('is_lifetime', true));
+                    });
             })
             ->latestOfMany('starts_at');
     }
