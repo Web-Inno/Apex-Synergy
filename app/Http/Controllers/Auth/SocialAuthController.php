@@ -64,7 +64,7 @@ class SocialAuthController extends Controller
         }
 
         $email = $normalizer->normalizeEmail($rawEmail);
-        $existingUser = User::where('email', $email)->first();
+        $existingUser = $this->findUser($provider, (string) $socialUser->getId(), $email);
 
         if ($existingUser) {
             if (in_array($existingUser->status, ['suspended', 'deactivated'], true)) {
@@ -88,7 +88,7 @@ class SocialAuthController extends Controller
                 'name' => $existingUser->name ?: ($socialUser->getName() ?: $socialUser->getNickname() ?: 'User'),
                 'provider' => $provider,
                 'provider_id' => $socialUser->getId(),
-                'avatar' => $socialUser->getAvatar(),
+                'avatar' => $existingUser->avatar ?: $socialUser->getAvatar(),
                 'email_verified_at' => $existingUser->email_verified_at ?? now(),
             ])->save();
 

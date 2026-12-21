@@ -116,15 +116,7 @@ test('user cannot login with an invalid or expired otp code', function () {
 });
 
 test('google callback creates and logs in customer user', function () {
-    $socialiteUser = Mockery::mock(SocialiteUser::class);
-    $socialiteUser->shouldReceive('getEmail')->andReturn('googleuser@example.com');
-    $socialiteUser->shouldReceive('getName')->andReturn('Google User');
-    $socialiteUser->shouldReceive('getNickname')->andReturn(null);
-    $socialiteUser->shouldReceive('getId')->andReturn('google-12345');
-    $socialiteUser->shouldReceive('getAvatar')->andReturn('https://example.com/avatar.png');
-
-    Socialite::shouldReceive('driver')->with('google')->andReturnSelf();
-    Socialite::shouldReceive('user')->andReturn($socialiteUser);
+    fakeGoogleUser();
 
     $response = $this->get(route('social.callback', 'google'));
 
@@ -197,6 +189,8 @@ test('google callback refuses a suspended account', function () {
 });
 
 test('google redirect derives the callback uri from the request host', function () {
+    config()->set('services.google.redirect', null);
+
     $provider = Mockery::mock(AbstractProvider::class);
     $provider->shouldReceive('redirectUrl')
         ->once()
