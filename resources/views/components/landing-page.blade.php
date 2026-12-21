@@ -1,3 +1,4 @@
+<x-public-layout>
 <div
     x-data="{
         mobileMenuOpen: false,
@@ -94,10 +95,7 @@
     }"
     class="min-h-screen w-full bg-[#FFFDF8] text-[#171717] flex flex-col overflow-x-clip"
 >
-    {{-- =========================================================
-         1. FLOATING PILL NAVIGATION (DESKTOP TOP BAR — HIDDEN ON MOBILE)
-    ========================================================== --}}
-    <x-navbar />
+    
 
     <main class="flex-1">
         {{-- =========================================================
@@ -842,14 +840,7 @@
         </section>
     </main>
 
-    {{-- =========================================================
-         9. FOOTER
-    ========================================================== --}}
-    <x-footer />
 
-    {{-- =========================================================
-         10. MOBILE BOTTOM FLOATING NAVIGATION BAR (MOBILE ONLY)
-    ========================================================== --}}
-    <x-mobile-bottom-nav />
     
 </div>
+</x-public-layout>
