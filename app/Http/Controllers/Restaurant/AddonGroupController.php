@@ -69,6 +69,15 @@ class AddonGroupController extends Controller
 
         $addonGroup->menuItems()->syncWithoutDetaching([$menuItem->id]);
 
+        if ($menuItem->moderation_status === MenuItem::MODERATION_APPROVED) {
+            $menuItem->forceFill([
+                'moderation_status' => MenuItem::MODERATION_PENDING,
+                'moderation_reason' => null,
+                'reviewed_by' => null,
+                'reviewed_at' => null,
+            ])->save();
+        }
+
         return response()->json(['message' => 'Add-on group attached to menu item.']);
     }
 }

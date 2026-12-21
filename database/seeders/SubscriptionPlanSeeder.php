@@ -19,7 +19,9 @@ class SubscriptionPlanSeeder extends Seeder
                 'description' => 'Ideal for single-location restaurants getting started.',
                 'price' => 30000.00,
                 'billing_cycle' => 'monthly',
+                'is_lifetime' => false,
                 'max_branches' => 1,
+                'max_menu_items' => 20,
                 'is_active' => true,
             ],
             [
@@ -28,7 +30,9 @@ class SubscriptionPlanSeeder extends Seeder
                 'description' => 'For expanding brands operating up to 3 branches.',
                 'price' => 75000.00,
                 'billing_cycle' => 'monthly',
+                'is_lifetime' => false,
                 'max_branches' => 3,
+                'max_menu_items' => 60,
                 'is_active' => true,
             ],
             [
@@ -37,7 +41,9 @@ class SubscriptionPlanSeeder extends Seeder
                 'description' => 'For established chains managing up to 10 branches.',
                 'price' => 180000.00,
                 'billing_cycle' => 'monthly',
+                'is_lifetime' => false,
                 'max_branches' => 10,
+                'max_menu_items' => 200,
                 'is_active' => true,
             ],
         ];

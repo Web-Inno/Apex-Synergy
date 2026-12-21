@@ -13,6 +13,7 @@ class PublicPage extends Model
 
     protected $fillable = [
         'slug',
+        'version',
         'title',
         'content',
         'meta_description',

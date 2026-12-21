@@ -32,6 +32,7 @@ class PublicPageController extends Controller
             'data' => [
                 'id' => $page->id,
                 'slug' => $page->slug,
+                'version' => $page->version,
                 'title' => $page->title,
                 'content' => $page->content,
                 'meta_description' => $page->meta_description,
@@ -102,6 +103,66 @@ class PublicPageController extends Controller
                 'contact_phone' => $settings['contact_phone'],
                 'contact_address' => $settings['contact_address'],
                 'social_links' => $settings['social_links'],
+            ],
+        ]);
+    }
+
+    public function privacy(SiteSettingsService $settingsService): JsonResponse
+    {
+        return $this->policyResponse(
+            'privacy',
+            'privacy-policy',
+            'Privacy Policy',
+            'Privacy policy details will be published here soon.',
+            $settingsService
+        );
+    }
+
+    public function terms(SiteSettingsService $settingsService): JsonResponse
+    {
+        return $this->policyResponse(
+            'terms',
+            'terms-and-conditions',
+            'Terms and Conditions',
+            'Terms and conditions will be published here soon.',
+            $settingsService
+        );
+    }
+
+    private function policyResponse(
+        string $pageKey,
+        string $slug,
+        string $defaultTitle,
+        string $defaultContent,
+        SiteSettingsService $settingsService
+    ): JsonResponse {
+        $settings = $settingsService->publicSettings();
+        $page = PublicPage::query()
+            ->where('slug', $slug)
+            ->where('is_published', true)
+            ->with('publishedFaqs:id,public_page_id,question,answer,sort_order')
+            ->first();
+
+        return response()->json([
+            'page' => $pageKey,
+            'data' => $page ? [
+                'slug' => $page->slug,
+                'version' => $page->version,
+                'title' => $page->title,
+                'content' => $page->content,
+                'meta_description' => $page->meta_description,
+                'faqs' => $page->publishedFaqs,
+            ] : [
+                'slug' => $slug,
+                'version' => $settings['policy_version'] ?? '1.0.0',
+                'title' => $defaultTitle.' — '.$settings['site_name'],
+                'content' => $defaultContent,
+                'meta_description' => null,
+                'faqs' => [],
+            ],
+            'site' => [
+                'site_name' => $settings['site_name'],
+                'policy_version' => $settings['policy_version'] ?? '1.0.0',
             ],
         ]);
     }

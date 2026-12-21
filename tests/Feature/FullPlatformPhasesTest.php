@@ -4,15 +4,18 @@ use App\Models\CuisineCategory;
 use App\Models\DeliveryPartnerProfile;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\MerchantPolicyAcceptance;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Permission;
+use App\Models\PublicPage;
 use App\Models\RestaurantBranch;
 use App\Models\RestaurantProfile;
 use App\Models\Role;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\SiteSettingsAndPagesSeeder;
 use Database\Seeders\SubscriptionPlanSeeder;
 
 test('wave 1: addresses, branch hours/status/overrides, subscriptions, biker availability, search, and notifications work', function () {
@@ -123,6 +126,17 @@ test('wave 1: addresses, branch hours/status/overrides, subscriptions, biker ava
         'menu_category_id' => $cat->id,
         'name' => 'Mohinga',
         'base_price' => 3000,
+    ]);
+    $item->forceFill(['moderation_status' => MenuItem::MODERATION_APPROVED, 'reviewed_at' => now()])->save();
+
+    $this->seed(SiteSettingsAndPagesSeeder::class);
+    $policy = PublicPage::where('slug', 'merchant-content-policy')->firstOrFail();
+    MerchantPolicyAcceptance::create([
+        'restaurant_profile_id' => $restaurant->id,
+        'user_id' => $owner->id,
+        'public_page_id' => $policy->id,
+        'policy_version' => $policy->version,
+        'accepted_at' => now(),
     ]);
 
     $this->actingAs($owner)

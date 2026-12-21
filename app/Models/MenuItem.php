@@ -11,6 +11,14 @@ class MenuItem extends Model
 {
     use HasFactory;
 
+    public const MODERATION_PENDING = 'pending';
+
+    public const MODERATION_APPROVED = 'approved';
+
+    public const MODERATION_REJECTED = 'rejected';
+
+    public const MODERATION_SUSPENDED = 'suspended';
+
     protected $fillable = [
         'restaurant_profile_id',
         'menu_category_id',
@@ -30,7 +38,13 @@ class MenuItem extends Model
             'preparation_time' => 'integer',
             'is_available' => 'boolean',
             'is_featured' => 'boolean',
+            'reviewed_at' => 'datetime',
         ];
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 
     public function restaurantProfile(): BelongsTo

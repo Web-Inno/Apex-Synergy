@@ -5,11 +5,17 @@ use App\Models\Cart;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\MenuItemVariant;
+use App\Models\MerchantPolicyAcceptance;
+use App\Models\PublicPage;
 use App\Models\RestaurantBranch;
 use App\Models\RestaurantProfile;
+use App\Models\RestaurantSubscription;
 use App\Models\Role;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\SiteSettingsAndPagesSeeder;
+use Database\Seeders\SubscriptionPlanSeeder;
 
 function setupCartFixture(): array
 {
@@ -24,6 +30,27 @@ function setupCartFixture(): array
         'slug' => 'golden-bowl',
         'phone' => '09500111222',
         'approval_status' => 'approved',
+    ]);
+
+    test()->seed(SubscriptionPlanSeeder::class);
+    test()->seed(SiteSettingsAndPagesSeeder::class);
+    $plan = SubscriptionPlan::where('slug', 'growth')->firstOrFail();
+    RestaurantSubscription::create([
+        'restaurant_profile_id' => $restaurant->id,
+        'subscription_plan_id' => $plan->id,
+        'max_branches_snapshot' => $plan->max_branches,
+        'max_menu_items_snapshot' => $plan->max_menu_items,
+        'status' => 'active',
+        'starts_at' => now()->subDay(),
+        'ends_at' => now()->addMonth(),
+    ]);
+    $policy = PublicPage::where('slug', 'merchant-content-policy')->firstOrFail();
+    MerchantPolicyAcceptance::create([
+        'restaurant_profile_id' => $restaurant->id,
+        'user_id' => $owner->id,
+        'public_page_id' => $policy->id,
+        'policy_version' => $policy->version,
+        'accepted_at' => now(),
     ]);
 
     $branchA = RestaurantBranch::create([
@@ -62,6 +89,7 @@ function setupCartFixture(): array
         'base_price' => 4000,
         'is_available' => true,
     ]);
+    $item->forceFill(['moderation_status' => MenuItem::MODERATION_APPROVED, 'reviewed_at' => now()])->save();
 
     $largeVariant = MenuItemVariant::create([
         'menu_item_id' => $item->id,

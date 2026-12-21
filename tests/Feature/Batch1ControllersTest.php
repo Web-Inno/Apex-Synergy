@@ -4,6 +4,8 @@ use App\Models\BranchMenuItem;
 use App\Models\DeliveryPartnerProfile;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\MerchantPolicyAcceptance;
+use App\Models\PublicPage;
 use App\Models\RestaurantBranch;
 use App\Models\RestaurantProfile;
 use App\Models\RestaurantSubscription;
@@ -11,6 +13,34 @@ use App\Models\Role;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\SiteSettingsAndPagesSeeder;
+use Database\Seeders\SubscriptionPlanSeeder;
+
+function enableMenuPublication(RestaurantProfile $restaurant): void
+{
+    test()->seed(SubscriptionPlanSeeder::class);
+    test()->seed(SiteSettingsAndPagesSeeder::class);
+
+    $plan = SubscriptionPlan::where('slug', 'growth')->firstOrFail();
+    RestaurantSubscription::create([
+        'restaurant_profile_id' => $restaurant->id,
+        'subscription_plan_id' => $plan->id,
+        'max_branches_snapshot' => $plan->max_branches,
+        'max_menu_items_snapshot' => $plan->max_menu_items,
+        'status' => 'active',
+        'starts_at' => now()->subDay(),
+        'ends_at' => now()->addMonth(),
+    ]);
+
+    $policy = PublicPage::where('slug', 'merchant-content-policy')->firstOrFail();
+    MerchantPolicyAcceptance::create([
+        'restaurant_profile_id' => $restaurant->id,
+        'user_id' => $restaurant->user_id,
+        'public_page_id' => $policy->id,
+        'policy_version' => $policy->version,
+        'accepted_at' => now(),
+    ]);
+}
 
 test('public restaurant detail and branch menu apply overrides and hide sensitive fields', function () {
     $owner = User::factory()->create();
@@ -23,6 +53,7 @@ test('public restaurant detail and branch menu apply overrides and hide sensitiv
         'business_document' => 'documents/secret.pdf',
         'approval_status' => 'approved',
     ]);
+    enableMenuPublication($restaurant);
 
     $branch = RestaurantBranch::create([
         'restaurant_profile_id' => $restaurant->id,
@@ -48,6 +79,7 @@ test('public restaurant detail and branch menu apply overrides and hide sensitiv
         'base_price' => 4500.00,
         'is_available' => true,
     ]);
+    $item->forceFill(['moderation_status' => MenuItem::MODERATION_APPROVED, 'reviewed_at' => now()])->save();
 
     BranchMenuItem::create([
         'restaurant_branch_id' => $branch->id,
@@ -91,13 +123,14 @@ test('restaurant menu crud is scoped to owner and prevents cross-tenant modifica
     $role = Role::where('slug', 'restaurant')->firstOrFail();
 
     $ownerA = User::factory()->create(['role_id' => $role->id]);
-    RestaurantProfile::create([
+    $profileA = RestaurantProfile::create([
         'user_id' => $ownerA->id,
         'name' => 'Kitchen A',
         'slug' => 'kitchen-a',
         'phone' => '09111000111',
         'approval_status' => 'approved',
     ]);
+    enableMenuPublication($profileA);
 
     $ownerB = User::factory()->create(['role_id' => $role->id]);
     $profileB = RestaurantProfile::create([
