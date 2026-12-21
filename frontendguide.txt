@@ -1,0 +1,386 @@
+================================================================================
+APEX SYNERGY (ONLINE FOOD ORDERING & DELIVERY) - FRONTEND DEVELOPER GUIDE
+================================================================================
+
+All placeholder view folders are already created under resources/views/pages/.
+Do NOT change route names, HTTP methods, or request field names.
+Most endpoints currently return JSON so frontend devs can connect Blade views,
+Alpine.js, or fetch/Axios calls directly using the exact contracts below.
+
+
+================================================================================
+1. QUICK START & LOCAL DEVELOPMENT COMMANDS
+================================================================================
+
+1. Install dependencies:
+     composer install
+     npm install
+
+2. Database setup (creates all tables + seeds roles, permissions, plans,
+   demo users, and 12 fictional approved restaurants):
+     php artisan migrate:fresh --seed
+
+3. Run app + queue worker + Vite together:
+     composer run dev
+   (Or run separately: `php artisan serve` and `npm run dev`)
+
+4. Run the real-time WebSocket server (Laravel Reverb):
+     php artisan reverb:start
+     php artisan queue:listen --tries=1
+
+5. Run automated backend tests (isolated in-memory SQLite — safe to run anytime):
+     php artisan test
+
+
+================================================================================
+2. DEMO ACCOUNTS (Local / Testing Environments Only)
+================================================================================
+
+  Role       Email                     Password   Redirects After Login
+  ---------  ------------------------  ---------  ----------------------------
+  Admin      admin@apexsynergy.test    password   -> /admin/dashboard
+  Customer   test@example.com          password   -> /dashboard
+
+  - Public self-registration is ENABLED for:
+      Customer         : POST /register
+      Restaurant       : POST /register/restaurant
+      Delivery Partner : POST /register/delivery-partner
+  - Google OAuth login requires running on http://localhost:8000 (not 127.0.0.1).
+  - Email OTP codes are written to storage/logs/laravel.log while MAIL_MAILER=log.
+  - Admin accounts CANNOT be created via public registration.
+  - Password policy (all create/reset/update flows): minimum 8 characters,
+    mixed case (upper + lower), at least 1 number, and at least 1 symbol.
+  - Login lockout: 5 consecutive failed password attempts lock the account
+    for 15 minutes in the database.
+
+
+================================================================================
+3. BLADE CONVENTIONS, LAYOUTS, FORMS & ERRORS
+================================================================================
+
+Existing Layouts & Components:
+  - resources/views/layouts/app.blade.php        (authenticated dashboards)
+  - resources/views/layouts/guest.blade.php      (login / register / OTP)
+  - resources/views/layouts/navigation.blade.php (top navigation bar)
+  - resources/views/components/                  (buttons, inputs, labels, modals)
+
+New Placeholder Page Structure:
+  - resources/views/pages/public/                (home, about, contact, restaurants)
+  - resources/views/pages/customers/             (dashboard, profile, addresses,
+                                                  restaurants, cart, orders,
+                                                  reviews, favourites)
+  - resources/views/pages/restaurants/           (dashboard, profile, branches,
+                                                  subscriptions, menu, orders,
+                                                  reviews, earnings)
+  - resources/views/pages/delivery/              (dashboard, profile, requests,
+                                                  deliveries, earnings)
+  - resources/views/pages/admin/                 (dashboard, users, roles,
+                                                  restaurants, branches,
+                                                  delivery-partners,
+                                                  subscriptions, orders,
+                                                  payments, vouchers, reports,
+                                                  settings)
+
+Forms & HTTP Methods:
+  - Always include @csrf inside every <form> (or X-CSRF-TOKEN header for fetch).
+  - For PUT / PATCH / DELETE routes, add @method('PUT'), @method('PATCH'), or
+    @method('DELETE') inside the POST form.
+  - For file uploads (NRC images, business documents, license), add
+    enctype="multipart/form-data" on <form>.
+
+Flash Messages & Errors:
+  - Flash status: @if (session('status')) ... @endif
+  - Validation errors: @if ($errors->any()) ... @endif or @error('field')
+  - JSON validation errors return HTTP 422 with { message, errors }.
+  - Cross-branch cart conflict returns HTTP 409 with { requires_confirmation: true }.
+
+
+================================================================================
+4. ALLOWED ENUM VALUES (Use exact values in <select> dropdowns & badges)
+================================================================================
+
+  user.status               : active | pending | suspended | deactivated
+  role.slug                 : admin | restaurant | customer | delivery_partner
+  approval_status           : pending | approved | rejected | suspended
+  verification_status       : pending | approved | rejected | suspended
+  operating_status          : online | offline | busy
+  availability_status       : offline | available | busy
+  vehicle_type              : bicycle | motorcycle | car | van
+  billing_cycle             : monthly | yearly
+  subscription.status       : pending | active | expired | cancelled
+  order_status              : pending | accepted | preparing | ready_for_pickup |
+                              picked_up | on_the_way | delivered | completed |
+                              rejected | cancelled | failed
+  delivery.status           : assigned | accepted | picked_up | on_the_way |
+                              delivered | failed
+  delivery_request.status   : pending | accepted | rejected | expired | cancelled
+  payment_method            : cash_on_delivery | kbzpay | wavepay | ayapay |
+                              bank_transfer
+  payment.status            : pending | paid | failed | partially_refunded | refunded
+  refund.status             : pending | approved | processed | rejected
+  discount_type             : fixed | percentage
+  funded_by                 : platform | restaurant
+  settlement_type           : restaurant_payout | biker_payout | cash_remittance
+  settlement.status         : pending | processed | cancelled
+  ticket.priority           : low | normal | high | urgent
+  ticket.status             : open | in_progress | resolved | closed
+
+
+================================================================================
+5. AUTHENTICATION, OTP, GOOGLE LOGIN & PARTNER REGISTRATION
+================================================================================
+
+[Customer Register]
+  File   : resources/views/auth/register.blade.php (already exists)
+  Route  : GET /register (register) | POST /register
+  Fields : name, email, password, password_confirmation
+
+[Standard Login]
+  File   : resources/views/auth/login.blade.php (already exists)
+  Route  : GET /login (login) | POST /login
+  Fields : email, password, remember (optional)
+
+[Google Social Login]
+  Redirect : GET /auth/google/redirect (social.redirect)
+  Callback : GET /auth/google/callback (social.callback)
+  Note     : Always test on http://localhost:8000 (matches GOOGLE_REDIRECT_URI).
+
+[Email OTP Login]
+  Request  : GET /login/otp (otp.request) | POST /login/otp (otp.send, 5/min)
+             Field: email
+  Verify   : GET /login/otp/verify (otp.verify.form) | POST /login/otp/verify
+             (otp.verify, 10/min)
+             Fields: email, code (6 digits)
+
+[Restaurant Registration]
+  Metadata : GET /register/restaurant (register.restaurant) -> JSON field list
+  Submit   : POST /register/restaurant (register.restaurant.store)
+  Fields   : name, email, phone, password, password_confirmation,
+             restaurant_name, restaurant_phone, restaurant_email (optional),
+             description (optional), nrc_number (required, unique),
+             nrc_front_image (file, optional), nrc_back_image (file, optional),
+             business_document (file, optional)
+  NRC Tip  : Frontend can use Myanmar NRC dropdowns (state / township / type /
+             6 digits) and submit canonical string e.g. "12/KaMaYa(N)123456".
+
+[Delivery Partner (Biker) Registration]
+  Metadata : GET /register/delivery-partner (register.delivery-partner)
+  Submit   : POST /register/delivery-partner (register.delivery-partner.store)
+  Fields   : name, email, phone, password, password_confirmation,
+             vehicle_type, vehicle_number (optional), nrc_number (unique),
+             nrc_front_image (file), nrc_back_image (file),
+             identity_document (file), license_document (file)
+
+
+================================================================================
+6. PUBLIC PAGES (No Login Required)
+   Folder: resources/views/pages/public/
+================================================================================
+
+1. Home / Landing Page
+   File  : home.blade.php (currently renders welcome.blade.php)
+   Route : GET /  (name: home)
+
+2. Public Restaurants Directory (Paginated, 10 per page)
+   File  : restaurants/index.blade.php
+   Route : GET /restaurants  (name: restaurants.index)
+   Query : ?page=N&q=search&cuisine=cuisine-slug
+   Data  : { data: [id, name, slug, description, logo, cover_image, phone, email],
+             meta: { current_page, per_page, total, last_page, from, to },
+             links: { first, last, prev, next } }
+
+3. Nearby Online Branches (Geo Range Search)
+   Route : GET /restaurants/nearby  (name: restaurants.nearby)
+   Query : ?lat=16.80&lng=96.15&radius_km=5  (lat & lng required)
+   Data  : Approved & online branches within min(search_radius_km, branch.delivery_radius_km),
+           sorted by distance_km ascending.
+
+4. Restaurant Detail & Approved Online Branches
+   File  : restaurants/show.blade.php
+   Route : GET /restaurants/{slug}  (name: restaurants.show)
+
+5. Branch Menu (with branch price & availability overrides applied)
+   Route : GET /branches/{slug}/menu  (name: branches.menu)
+   Data  : { branch, restaurant, categories: [ items: [ effective_price, is_available, variants ] ] }
+
+6. Restaurant Public Reviews
+   Route : GET /restaurants/{restaurant}/reviews  (name: restaurants.reviews.index)
+   Data  : { data: [...], meta: { average_restaurant_rating, total, current_page } }
+
+7. Static Placeholder Routes
+   About Us   : GET /about-us   (about)   -> about.blade.php
+   Contact Us : GET /contact-us (contact) -> contact.blade.php
+
+
+================================================================================
+7. CUSTOMER PORTAL (Middleware: auth, account.active, role:customer)
+   Folder: resources/views/pages/customers/
+================================================================================
+
+1. Customer Dashboard
+   File  : dashboard.blade.php
+   Route : GET /dashboard  (name: dashboard) [also verified]
+
+2. Saved Addresses (with Leaflet.js / OpenStreetMap pin picker)
+   Folder : addresses/
+   List   : GET    /addresses                     (addresses.index)
+   Create : POST   /addresses                     (addresses.store)
+            Fields: label, recipient_name, contact_phone, address_line, city,
+                    township (opt), latitude & longitude (paired, opt),
+                    delivery_instructions (opt), is_default (opt)
+   Update : PATCH  /addresses/{address}           (addresses.update)
+   Default: PATCH  /addresses/{address}/default   (addresses.default)
+   Delete : DELETE /addresses/{address}           (addresses.destroy)
+
+3. Shopping Cart (1 cart per customer, 1 branch per cart)
+   Folder : cart/
+   View   : GET    /cart                          (cart.show)
+   Add    : POST   /cart/items                    (cart.items.store)
+            Fields: restaurant_branch_id, menu_item_id, menu_item_variant_id (opt),
+                    quantity (1-99), special_instructions (opt), replace_cart (bool)
+            Note  : HTTP 409 conflict if adding from a different branch; prompt user
+                    and resend with replace_cart=true to replace.
+   Update : PATCH  /cart/items/{cartItem}         (cart.items.update)
+   Remove : DELETE /cart/items/{cartItem}         (cart.items.destroy)
+   Clear  : DELETE /cart                          (cart.clear)
+
+4. Orders & Checkout
+   Folder : orders/
+   List   : GET  /orders                          (orders.index)
+   Place  : POST /orders                          (orders.store)
+            Fields: customer_address_id OR (recipient_name, recipient_phone,
+                    delivery_address, delivery_latitude, delivery_longitude),
+                    payment_method, customer_note (opt)
+            Rules : Revalidates item/variant/override availability & branch
+                    delivery_radius_km. Snapshots address & prices on the order.
+   Show   : GET  /orders/{order}                  (orders.show) [includes delivery.tracking_token]
+   Cancel : POST /orders/{order}/cancel           (orders.cancel) | Field: reason (opt)
+
+5. Order Review (1 review per completed order)
+   Folder : reviews/
+   Create : POST /orders/{order}/review           (orders.review.store)
+            Fields: restaurant_rating (1-5), delivery_rating (1-5, opt), comment (opt)
+
+6. Favourites
+   Folder : favourites/
+   List   : GET  /favourites                      (favourites.index)
+   Toggle : POST /favourites/{restaurant}/toggle  (favourites.toggle)
+
+
+================================================================================
+8. RESTAURANT PORTAL (Middleware: auth, account.active, role:restaurant)
+   Folder: resources/views/pages/restaurants/
+================================================================================
+
+1. Dashboard        : GET /restaurant/dashboard              (restaurant.dashboard)
+2. Menu Categories  : GET/POST /restaurant/menu-categories   (restaurant.menu-categories.*)
+                      PATCH/DELETE /restaurant/menu-categories/{menuCategory}
+3. Menu Items       : GET/POST /restaurant/menu-items        (restaurant.menu-items.*)
+                      PATCH/DELETE /restaurant/menu-items/{menuItem}
+                      Supports inline variants[][name, price, is_available].
+4. Add-on Groups    : GET/POST /restaurant/addon-groups      (restaurant.addon-groups.*)
+                      POST /restaurant/menu-items/{menuItem}/addon-groups/{addonGroup}
+5. Branches         : GET/POST /restaurant/branches          (restaurant.branches.*)
+                      PATCH /restaurant/branches/{branch}/status (online|offline|busy)
+                      PUT /restaurant/branches/{branch}/hours    (hours[][day_of_week, opening_time, closing_time, is_closed, ends_next_day])
+                      PUT /restaurant/branches/{branch}/menu-items/{menuItem} (is_available, price_override)
+6. Subscriptions    : GET /restaurant/subscription-plans     (restaurant.subscription-plans.index)
+                      GET/POST /restaurant/subscriptions     (restaurant.subscriptions.*)
+7. Orders           : GET /restaurant/orders                 (restaurant.orders.index)
+                      PATCH /restaurant/orders/{order}/status
+                      Allowed: accepted | rejected | preparing | ready_for_pickup | cancelled
+8. Earnings Summary : GET /restaurant/earnings               (restaurant.earnings)
+
+
+================================================================================
+9. DELIVERY PARTNER PORTAL (Middleware: auth, account.active, role:delivery_partner)
+   Folder: resources/views/pages/delivery/
+================================================================================
+
+1. Dashboard        : GET /delivery/dashboard                (delivery.dashboard)
+2. Availability     : PATCH /delivery/availability           (offline|available|busy)
+3. GPS Updates      : POST /delivery/location                (throttle: 30/min)
+                      Fields: latitude, longitude, accuracy_meters (opt, <=200),
+                              recorded_at (opt, fresh), tracking_code (opt)
+                      Use navigator.geolocation.watchPosition() every 5-10 seconds.
+4. Dispatch Offers  : GET /delivery/requests                 (delivery.requests.index)
+                      (Hides customer address & phone until accepted!)
+                      PATCH /delivery/requests/{deliveryRequest}/respond
+                      Field: action = accepted | rejected
+5. Assigned Orders  : GET /delivery/deliveries               (delivery.deliveries.index)
+                      PATCH /delivery/deliveries/{delivery}/status
+                      Allowed: accepted | picked_up | on_the_way | delivered | failed
+                      (COD orders auto-mark paid & completed on delivered.)
+6. Earnings Summary : GET /delivery/earnings                 (delivery.earnings)
+
+
+================================================================================
+10. ADMIN PANEL (Middleware: auth, account.active, role:admin)
+    Folder: resources/views/pages/admin/
+================================================================================
+
+Dashboard           : GET /admin/dashboard
+Approvals           : PATCH /admin/restaurants/{restaurant}/approval
+                      PATCH /admin/branches/{branch}/approval
+                      PATCH /admin/delivery-partners/{deliveryPartner}/verification
+                      PATCH /admin/subscriptions/{subscription}/status
+Order Dispatch      : POST /admin/orders/{order}/assign-delivery
+                      POST /admin/orders/{order}/dispatch  (auto-offers nearby fresh bikers)
+                      POST /admin/orders/{order}/offer-delivery
+Payments & Refunds  : PATCH /admin/payments/{payment}/status
+                      GET /admin/refunds
+                      POST /admin/payments/{payment}/refunds
+                      PATCH /admin/refunds/{refund}/process
+Vouchers            : GET/POST /admin/vouchers | PATCH/DELETE /admin/vouchers/{voucher}
+RBAC Management     : GET /admin/roles
+                      PUT /admin/roles/{role}/permissions (permission_ids[])
+Audit Logs          : GET /admin/audit-logs?module=...
+Service Zones       : GET/POST /admin/service-zones
+                      POST /admin/service-zones/{serviceZone}/fee-rules
+Settlements         : GET/POST /admin/settlements
+                      PATCH /admin/settlements/{settlement}/process
+System Settings     : GET /admin/settings | PUT /admin/settings
+
+
+================================================================================
+11. SHARED AUTHENTICATED ROUTES (Middleware: auth, account.active)
+================================================================================
+
+Live Order Tracking (WebSocket + Fallback Polling):
+  - Preferred URL : GET /orders/{order}/tracking        (orders.tracking)
+  - Token URL     : GET /tracking/{trackingCode}        (tracking.show)
+  - Note          : Only returns live coords when is_live === true. Once
+                    delivered/failed, current_latitude/longitude are null.
+  - Fallback Poll : Every 5 seconds (see response.polling.interval_seconds).
+
+In-App Notifications:
+  - GET   /notifications                     (notifications.index)
+  - PATCH /notifications/{id}/read           (notifications.read)
+  - POST  /notifications/read-all            (notifications.read-all)
+
+Support Tickets:
+  - GET/POST /support-tickets                (support-tickets.index / .store)
+  - POST     /support-tickets/{ticket}/reply (support-tickets.reply)
+  - PATCH    /support-tickets/{ticket}/status (admin only)
+
+Profile:
+  - GET/PATCH/DELETE /profile                (profile.edit / .update / .destroy)
+
+
+================================================================================
+12. REAL-TIME BROADCASTING (LARAVEL REVERB + ECHO)
+================================================================================
+
+Install on frontend:
+  npm install laravel-echo pusher-js
+
+Private Channels (auth handled automatically via routes/channels.php):
+  - private-orders.{order}
+      Events: .order.placed, .delivery.partner.assigned, .delivery.location.updated
+  - private-restaurants.{restaurantProfile}
+      Events: .order.placed, .delivery.partner.assigned
+  - private-delivery-partners.{deliveryPartnerProfile}
+      Events: .delivery.offer.created, .delivery.partner.assigned
+
+(All events are dispatched AFTER database commit with minimal payloads — zero
+NRC numbers, documents, or unauthorized customer PII.)
