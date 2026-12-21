@@ -68,12 +68,26 @@
     }
 }
 
-@keyframes huhuHungryPeek {
-    0%, 100% {
-        transform: translateY(0px) rotate(0deg);
+@keyframes huhuKidPeek {
+    0% {
+        opacity: 0;
+        transform: translateY(30px) scale(0.9) rotate(0deg);
     }
-    50% {
-        transform: translateY(-4px) rotate(-1.2deg);
+    22% {
+        opacity: 1;
+    }
+    48% {
+        transform: translateY(-14px) scale(1.05) rotate(-2.4deg);
+    }
+    64% {
+        transform: translateY(3px) scale(0.98) rotate(0.8deg);
+    }
+    80% {
+        transform: translateY(-7px) scale(1.01) rotate(-1.6deg);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(-2px) scale(1) rotate(-1.2deg);
     }
 }
 
@@ -142,8 +156,16 @@
     animation: huhuSpeedPulse 2.4s ease-in-out infinite;
 }
 
-.huhu-hungry-peek {
-    animation: huhuHungryPeek 3s ease-in-out infinite;
+.huhu-kid-reveal {
+    opacity: 0;
+    transform: translateY(30px) scale(0.9);
+    transform-origin: center bottom;
+    transition: opacity 0.25s ease-out, transform 0.25s ease-out;
+    will-change: transform, opacity;
+}
+
+.group:hover .huhu-kid-reveal {
+    animation: huhuKidPeek 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .huhu-food-card-3d {
@@ -161,11 +183,16 @@
     .huhu-float-delayed,
     .huhu-card-enter,
     .huhu-speed-line,
-    .huhu-hungry-peek,
+    .huhu-kid-reveal,
     .huhu-route-dash,
     .huhu-steam,
     .huhu-steam-delayed {
         animation: none !important;
         transition: none !important;
+    }
+
+    .group:hover .huhu-kid-reveal {
+        opacity: 1;
+        transform: none;
     }
 }
