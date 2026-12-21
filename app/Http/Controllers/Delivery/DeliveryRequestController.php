@@ -218,7 +218,7 @@ class DeliveryRequestController extends Controller
                 'tracking_token' => 'TRK-'.Str::upper(Str::random(24)),
                 'delivery_partner_id' => $profile->id,
                 'status' => 'accepted',
-                'delivery_earning' => $lockedOrder->delivery_fee,
+                'delivery_earning' => 0,
                 'cash_collected' => $lockedOrder->payment_method === 'cash_on_delivery' ? $lockedOrder->total_amount : 0,
                 'assigned_at' => now(),
                 'accepted_at' => now(),

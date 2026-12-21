@@ -17,6 +17,9 @@ class Delivery extends Model
         'assigned_by',
         'status',
         'delivery_earning',
+        'distance_km',
+        'distance_source',
+        'earning_settled_at',
         'cash_collected',
         'assigned_at',
         'accepted_at',
@@ -29,6 +32,8 @@ class Delivery extends Model
     {
         return [
             'delivery_earning' => 'decimal:2',
+            'distance_km' => 'decimal:2',
+            'earning_settled_at' => 'datetime',
             'cash_collected' => 'decimal:2',
             'assigned_at' => 'datetime',
             'accepted_at' => 'datetime',

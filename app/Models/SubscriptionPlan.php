@@ -16,7 +16,9 @@ class SubscriptionPlan extends Model
         'description',
         'price',
         'billing_cycle',
+        'is_lifetime',
         'max_branches',
+        'max_menu_items',
         'is_active',
     ];
 
@@ -24,7 +26,9 @@ class SubscriptionPlan extends Model
     {
         return [
             'price' => 'decimal:2',
+            'is_lifetime' => 'boolean',
             'max_branches' => 'integer',
+            'max_menu_items' => 'integer',
             'is_active' => 'boolean',
         ];
     }

@@ -10,10 +10,12 @@ use App\Models\DeliveryPartnerProfile;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\MenuItemVariant;
+use App\Models\MerchantPolicyAcceptance;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\Payment;
+use App\Models\PublicPage;
 use App\Models\RestaurantBranch;
 use App\Models\RestaurantProfile;
 use App\Models\RestaurantSubscription;
@@ -46,6 +48,12 @@ class DemoDataSeeder extends Seeder
         if (! RestaurantProfile::where('slug', 'golden-bowl-noodle-house')->exists()) {
             $this->call(RestaurantProfileSeeder::class);
         }
+
+        if (! PublicPage::where('slug', 'merchant-content-policy')->exists()) {
+            $this->call(SiteSettingsAndPagesSeeder::class);
+        }
+
+        $contentPolicy = PublicPage::where('slug', 'merchant-content-policy')->first();
 
         $customerRole = Role::where('slug', 'customer')->firstOrFail();
         $bikerRole = Role::where('slug', 'delivery_partner')->firstOrFail();
@@ -209,11 +217,26 @@ class DemoDataSeeder extends Seeder
                 ],
                 [
                     'max_branches_snapshot' => $growthPlan->max_branches,
+                    'max_menu_items_snapshot' => $growthPlan->max_menu_items,
                     'status' => 'active',
                     'starts_at' => now()->subDays(5),
                     'ends_at' => now()->addMonth(),
                 ]
             );
+
+            if ($contentPolicy) {
+                MerchantPolicyAcceptance::firstOrCreate(
+                    [
+                        'restaurant_profile_id' => $restaurant->id,
+                        'public_page_id' => $contentPolicy->id,
+                        'policy_version' => $contentPolicy->version,
+                    ],
+                    [
+                        'user_id' => $restaurant->user_id,
+                        'accepted_at' => now(),
+                    ]
+                );
+            }
 
             $branch = RestaurantBranch::updateOrCreate(
                 ['slug' => $def['branch']['slug']],
@@ -267,6 +290,11 @@ class DemoDataSeeder extends Seeder
                             'is_featured' => $itemDef['is_featured'],
                         ]
                     );
+
+                    $item->forceFill([
+                        'moderation_status' => MenuItem::MODERATION_APPROVED,
+                        'reviewed_at' => now(),
+                    ])->save();
 
                     foreach ($itemDef['variants'] as $variantDef) {
                         $variant = MenuItemVariant::updateOrCreate(

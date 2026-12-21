@@ -43,6 +43,7 @@ class EarningsController extends Controller
             'data' => [
                 'completed_deliveries' => (clone $query)->count(),
                 'total_earnings' => round((float) (clone $query)->sum('delivery_earning'), 2),
+                'total_distance_km' => round((float) (clone $query)->sum('distance_km'), 2),
                 'cash_collected' => round((float) (clone $query)->sum('cash_collected'), 2),
             ],
         ]);

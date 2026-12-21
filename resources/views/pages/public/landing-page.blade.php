@@ -8,20 +8,8 @@
     }
 @endphp
 
-<div
-    x-data="{
-        mobileMenuOpen: false,
-        moreMenuOpen: false,
-        activeNav: 'home',
-    }"
-    class="min-h-screen w-full bg-[#FFFDF8] text-[#171717] flex flex-col overflow-x-clip"
->
-    {{-- =========================================================
-         1. FLOATING PILL NAVIGATION (Shared Public Navbar)
-    ========================================================== --}}
-    <x-navbar />
-
-    <main class="flex-1">
+<x-public-layout active-nav="home">
+    <div>
         {{-- =========================================================
              2. HERO SECTION (#home) — EXPRESS DELIVERY ROUTE STAGE
         ========================================================== --}}
@@ -190,7 +178,7 @@
                         </div>
                     </div>
                 </div>
-            </div>
+            </div> 
         </section>
 
         {{-- =========================================================
@@ -761,101 +749,180 @@
         </div>
 
         {{-- =========================================================
-             6. WHY CHOOSE HUHU? & ABOUT US (#about)
+             6. WHY CHOOSE HUHU? & ABOUT US (#about) — TACTILE BENTO PROMISE BOARD
         ========================================================== --}}
-        <section id="about" class="py-14 sm:py-20 bg-white border-y border-[#ECE8DE]/80">
+        <section id="about" class="py-12 sm:py-16">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-                    {{-- Left About Summary --}}
-                    <div class="lg:col-span-5">
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3.5 py-1 text-xs font-bold text-[#171717] mb-3">
-                            <span class="w-2 h-2 rounded-full bg-[#FF665F]"></span>
-                            About Us
-                        </span>
-                        <h2 class="font-display font-bold text-3xl sm:text-4xl text-[#171717] tracking-tight leading-tight">
-                            Why Choose HuHu?
-                        </h2>
-                        <p class="mt-3 text-sm sm:text-base text-[#777777] leading-relaxed">
-                            HuHu was built to connect hungry customers, passionate local restaurants, and dedicated delivery riders into one friendly, transparent food ordering platform.
-                        </p>
+                <div class="relative overflow-hidden rounded-[32px] sm:rounded-[38px] bg-white border border-[#ECE8DE] shadow-huhu-soft px-5 py-8 sm:px-8 sm:py-12 lg:px-12 lg:py-14">
+                    {{-- Subtle Ambient Brand Glows & Dot Texture --}}
+                    <div class="pointer-events-none absolute inset-0 huhu-hero-dots opacity-20"></div>
+                    <div class="pointer-events-none absolute -top-28 -left-24 w-72 h-72 rounded-full bg-[#FFD900]/25 blur-3xl"></div>
+                    <div class="pointer-events-none absolute -bottom-28 -right-24 w-80 h-80 rounded-full bg-[#FF665F]/12 blur-3xl"></div>
 
-                        <div class="mt-6 flex items-center gap-4 rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4">
-                            <div class="w-16 h-16 rounded-2xl bg-[#FFD900]/30 p-2 shrink-0 flex items-center justify-center">
-                                <img
-                                    src="{{ asset('images/huhu-role-customer.png') }}"
-                                    alt="Happy HuHu customer using smartphone"
-                                    class="w-full h-full object-contain"
-                                    loading="lazy"
-                                />
+                    <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                        {{-- Left Editorial Story + 3D Charcoal Customer Spotlight --}}
+                        <div class="lg:col-span-5">
+                            <span class="inline-flex items-center gap-1.5 -rotate-2 rounded-xl bg-[#FFD900] border border-[#171717]/15 px-3 py-1 text-[11px] font-extrabold text-[#171717] shadow-[0_3px_0_#171717] mb-4">
+                                <span class="w-1.5 h-1.5 rounded-full bg-[#FF665F]"></span>
+                                <span>About Us</span>
+                            </span>
+
+                            <h2 class="font-display font-bold text-3xl sm:text-4xl lg:text-[42px] text-[#171717] tracking-tight leading-[1.1]">
+                                Why Choose
+                                <span class="inline-block rotate-1 rounded-2xl bg-[#171717] text-[#FFD900] px-3 py-0.5 ml-1 shadow-[0_4px_0_#FF665F]">
+                                    HuHu?
+                                </span>
+                            </h2>
+
+                            <p class="mt-4 text-sm sm:text-[15px] text-[#666666] leading-relaxed">
+                                HuHu was built to connect hungry customers, passionate local restaurants, and dedicated delivery riders into one friendly, transparent food ordering platform.
+                            </p>
+
+                            {{-- Signature 3D Charcoal "Built for Everyday Happiness" Card --}}
+                            <div class="relative mt-7 rounded-[26px] bg-[#171717] text-white p-5 border-2 border-[#262626] shadow-[0_7px_0_#FFD900,0_20px_34px_-12px_rgba(23,23,23,0.28)] overflow-hidden">
+                                <div class="pointer-events-none absolute -right-10 -bottom-10 w-36 h-36 rounded-full bg-[#FFD900]/15 blur-xl"></div>
+
+                                <div class="relative z-10 flex items-center gap-4">
+                                    <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-[#FFE84D] via-[#FFD900] to-[#FFC400] p-2 border-2 border-white shadow-md -rotate-3 shrink-0 flex items-center justify-center">
+                                        <img
+                                            src="{{ asset('images/huhu-role-customer.png') }}"
+                                            alt="Happy HuHu customer using smartphone"
+                                            class="w-full h-full object-contain"
+                                            loading="lazy"
+                                        />
+                                    </div>
+                                    <div class="min-w-0">
+                                        <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#FFD900]">
+                                            <span>★</span>
+                                            <span>Our Promise</span>
+                                        </span>
+                                        <div class="font-display font-bold text-lg text-white leading-snug mt-0.5">
+                                            Built for Everyday Happiness
+                                        </div>
+                                        <p class="text-xs text-white/70 mt-1 leading-relaxed">
+                                            Clean ordering, clear delivery times, and friendly doorstep service every time.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {{-- Mini Trust Tags Strip --}}
+                                <div class="relative z-10 mt-4 pt-3.5 border-t border-white/10 flex flex-wrap gap-2">
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold text-white/90">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#FFD900]"></span>
+                                        Clean Ordering
+                                    </span>
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold text-white/90">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#FF665F]"></span>
+                                        Clear ETAs
+                                    </span>
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold text-white/90">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#FFD900]"></span>
+                                        Doorstep Care
+                                    </span>
+                                </div>
                             </div>
-                            <div>
-                                <div class="font-display font-bold text-base text-[#171717]">Built for Everyday Happiness</div>
-                                <p class="text-xs text-[#777777] mt-0.5 leading-relaxed">
-                                    Clean ordering, clear delivery times, and friendly doorstep service every time.
+
+                            <div class="mt-6">
+                                <a
+                                    href="{{ route('about') }}"
+                                    class="inline-flex items-center gap-2 text-sm font-bold text-[#171717] hover:text-[#FF665F] underline underline-offset-4 decoration-[#FFD900] decoration-2 transition-colors"
+                                >
+                                    <span>Learn More About HuHu</span>
+                                    <span aria-hidden="true">&rarr;</span>
+                                </a>
+                            </div>
+                        </div>
+
+                        {{-- Right Staggered 4-Pillar 3D Tactile Bento Grid --}}
+                        <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5 items-start sm:pb-6">
+                            {{-- Pillar 01: Sunny 3D Yellow Feature Card --}}
+                            <div class="group relative overflow-hidden rounded-[26px] bg-gradient-to-b from-[#FFEA5C] via-[#FFD900] to-[#F5BC00] border-2 border-white p-6 shadow-[0_6px_0_#D99F00,0_18px_28px_-10px_rgba(23,23,23,0.16)] hover:-translate-y-1.5 transition-all duration-300">
+                                <span class="pointer-events-none absolute -top-2 right-4 font-display font-bold text-6xl text-[#171717]/[0.08] select-none" aria-hidden="true">01</span>
+
+                                <div class="relative z-10 flex items-center justify-between mb-4">
+                                    <span class="w-12 h-12 rounded-2xl bg-[#171717] text-[#FFD900] inline-flex items-center justify-center shadow-md group-hover:scale-105 group-hover:-rotate-6 transition-transform duration-300">
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                                        </svg>
+                                    </span>
+                                    <span class="inline-flex items-center rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-extrabold text-[#171717] shadow-xs">
+                                        Express Dispatch
+                                    </span>
+                                </div>
+
+                                <h3 class="relative z-10 font-display font-bold text-xl text-[#171717]">Lightning-Fast Delivery</h3>
+                                <p class="relative z-10 mt-1.5 text-sm text-[#171717]/80 leading-relaxed font-medium">
+                                    Smart rider dispatch gets meals from kitchen to your doorstep hot and fresh.
                                 </p>
                             </div>
-                        </div>
 
-                        <div class="mt-6">
-                            <a
-                                href="{{ route('about') }}"
-                                class="inline-flex items-center gap-2 text-sm font-bold text-[#171717] hover:text-[#FF665F] underline underline-offset-4 decoration-[#FFD900] decoration-2 transition-colors"
-                            >
-                                <span>Learn More About HuHu</span>
-                                <span aria-hidden="true">&rarr;</span>
-                            </a>
-                        </div>
-                    </div>
+                            {{-- Pillar 02: Ceramic 3D White Card with Live Coral Beacon (Staggered) --}}
+                            <div class="group relative overflow-hidden sm:mt-6 rounded-[26px] bg-[#FFFDF8] border-2 border-[#ECE8DE] p-6 shadow-[0_6px_0_#E6DFCE,0_16px_26px_-10px_rgba(23,23,23,0.10)] hover:border-[#FFD900] hover:-translate-y-1.5 transition-all duration-300">
+                                <span class="pointer-events-none absolute -top-2 right-4 font-display font-bold text-6xl text-[#171717]/[0.05] select-none" aria-hidden="true">02</span>
 
-                    {{-- Right 4 Value Pillars --}}
-                    <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
-                        <div class="rounded-[24px] bg-[#FFFDF8] border border-[#ECE8DE] p-6">
-                            <span class="w-11 h-11 rounded-xl bg-[#FFD900] text-[#171717] inline-flex items-center justify-center mb-4">
-                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                                </svg>
-                            </span>
-                            <h3 class="font-display font-bold text-lg text-[#171717]">Lightning-Fast Delivery</h3>
-                            <p class="mt-1.5 text-sm text-[#777777] leading-relaxed">
-                                Smart rider dispatch gets meals from kitchen to your doorstep hot and fresh.
-                            </p>
-                        </div>
+                                <div class="relative z-10 flex items-center justify-between mb-4">
+                                    <span class="w-12 h-12 rounded-2xl bg-[#FFFBE6] border-2 border-[#FFD900] text-[#171717] inline-flex items-center justify-center shadow-xs group-hover:scale-105 group-hover:rotate-6 transition-transform duration-300">
+                                        <svg class="w-5 h-5 text-[#FF665F]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        </svg>
+                                    </span>
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFF2F1] border border-[#FF665F]/30 px-2.5 py-1 text-[10px] font-extrabold text-[#171717]">
+                                        <span class="relative flex h-2 w-2">
+                                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF665F] opacity-75"></span>
+                                            <span class="relative inline-flex rounded-full h-2 w-2 bg-[#FF665F]"></span>
+                                        </span>
+                                        <span>Live Tracking</span>
+                                    </span>
+                                </div>
 
-                        <div class="rounded-[24px] bg-[#FFFDF8] border border-[#ECE8DE] p-6">
-                            <span class="w-11 h-11 rounded-xl bg-[#FFD900] text-[#171717] inline-flex items-center justify-center mb-4">
-                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                </svg>
-                            </span>
-                            <h3 class="font-display font-bold text-lg text-[#171717]">Real-Time Updates</h3>
-                            <p class="mt-1.5 text-sm text-[#777777] leading-relaxed">
-                                Follow every milestone clearly from order confirmation to your rider's arrival.
-                            </p>
-                        </div>
+                                <h3 class="relative z-10 font-display font-bold text-xl text-[#171717]">Real-Time Updates</h3>
+                                <p class="relative z-10 mt-1.5 text-sm text-[#777777] leading-relaxed">
+                                    Follow every milestone clearly from order confirmation to your rider's arrival.
+                                </p>
+                            </div>
 
-                        <div class="rounded-[24px] bg-[#FFFDF8] border border-[#ECE8DE] p-6">
-                            <span class="w-11 h-11 rounded-xl bg-[#FFD900] text-[#171717] inline-flex items-center justify-center mb-4">
-                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
-                                </svg>
-                            </span>
-                            <h3 class="font-display font-bold text-lg text-[#171717]">Trusted Local Partners</h3>
-                            <p class="mt-1.5 text-sm text-[#777777] leading-relaxed">
-                                Quality-focused kitchens and verified riders committed to care and hygiene.
-                            </p>
-                        </div>
+                            {{-- Pillar 03: Ceramic White Card with Warm Yellow 3D Rim --}}
+                            <div class="group relative overflow-hidden rounded-[26px] bg-[#FFFDF8] border-2 border-[#FFD900]/80 p-6 shadow-[0_6px_0_#E8C63D,0_16px_26px_-10px_rgba(23,23,23,0.10)] hover:-translate-y-1.5 transition-all duration-300">
+                                <span class="pointer-events-none absolute -top-2 right-4 font-display font-bold text-6xl text-[#FFD900]/25 select-none" aria-hidden="true">03</span>
 
-                        <div class="rounded-[24px] bg-[#FFFDF8] border border-[#ECE8DE] p-6">
-                            <span class="w-11 h-11 rounded-xl bg-[#FFD900] text-[#171717] inline-flex items-center justify-center mb-4">
-                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                                </svg>
-                            </span>
-                            <h3 class="font-display font-bold text-lg text-[#171717]">Friendly Support</h3>
-                            <p class="mt-1.5 text-sm text-[#777777] leading-relaxed">
-                                Helpful assistance whenever you need a hand with an order, menu, or delivery.
-                            </p>
+                                <div class="relative z-10 flex items-center justify-between mb-4">
+                                    <span class="w-12 h-12 rounded-2xl bg-[#FFD900] text-[#171717] inline-flex items-center justify-center shadow-xs group-hover:scale-105 group-hover:-rotate-6 transition-transform duration-300">
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                                        </svg>
+                                    </span>
+                                    <span class="inline-flex items-center rounded-full bg-[#FFFBE6] border border-[#FFD900] px-2.5 py-1 text-[10px] font-extrabold text-[#171717]">
+                                        Verified Kitchens
+                                    </span>
+                                </div>
+
+                                <h3 class="relative z-10 font-display font-bold text-xl text-[#171717]">Trusted Local Partners</h3>
+                                <p class="relative z-10 mt-1.5 text-sm text-[#777777] leading-relaxed">
+                                    Quality-focused kitchens and verified riders committed to care and hygiene.
+                                </p>
+                            </div>
+
+                            {{-- Pillar 04: 3D Charcoal Card with Coral Extrusion Lip (Staggered) --}}
+                            <div class="group relative overflow-hidden sm:mt-6 rounded-[26px] bg-[#171717] text-white border-2 border-[#2A2A2A] p-6 shadow-[0_6px_0_#FF665F,0_18px_30px_-10px_rgba(23,23,23,0.28)] hover:-translate-y-1.5 transition-all duration-300">
+                                <span class="pointer-events-none absolute -top-2 right-4 font-display font-bold text-6xl text-white/[0.06] select-none" aria-hidden="true">04</span>
+
+                                <div class="relative z-10 flex items-center justify-between mb-4">
+                                    <span class="w-12 h-12 rounded-2xl bg-[#FFD900] text-[#171717] inline-flex items-center justify-center shadow-md group-hover:scale-105 group-hover:rotate-6 transition-transform duration-300">
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                        </svg>
+                                    </span>
+                                    <span class="inline-flex items-center rounded-full bg-white/10 border border-white/15 px-2.5 py-1 text-[10px] font-extrabold text-[#FFD900]">
+                                        24/7 Care
+                                    </span>
+                                </div>
+
+                                <h3 class="relative z-10 font-display font-bold text-xl text-white">Friendly Support</h3>
+                                <p class="relative z-10 mt-1.5 text-sm text-white/75 leading-relaxed">
+                                    Helpful assistance whenever you need a hand with an order, menu, or delivery.
+                                </p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -996,11 +1063,5 @@
                 </div>
             </div>
         </section>
-    </main>
-
-    {{-- =========================================================
-         9. FOOTER & MOBILE NAVIGATION (Shared Public Components)
-    ========================================================== --}}
-    <x-footer />
-    <x-mobile-navbar />
-</div>
+    </div>
+</x-public-layout>

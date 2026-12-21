@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\RestaurantProfile;
 use App\Models\RestaurantSubscription;
 use App\Models\SubscriptionPlan;
+use App\Services\MenuPublicationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class SubscriptionController extends Controller
 {
@@ -21,19 +23,23 @@ class SubscriptionController extends Controller
         return response()->json(['data' => $plans]);
     }
 
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, MenuPublicationService $publicationService): JsonResponse
     {
         $profile = $this->resolveProfile($request);
+        Gate::authorize('viewAny', RestaurantSubscription::class);
+
+        $active = $publicationService->validSubscription($profile);
 
         return response()->json([
             'data' => $profile->subscriptions()->with('plan')->latest()->get(),
-            'active_subscription' => $profile->activeSubscription()->with('plan')->first(),
+            'active_subscription' => $active?->loadMissing('plan'),
         ]);
     }
 
     public function subscribe(Request $request): JsonResponse
     {
         $profile = $this->resolveProfile($request);
+        Gate::authorize('create', RestaurantSubscription::class);
 
         $validated = $request->validate([
             'subscription_plan_id' => ['required', 'integer', 'exists:subscription_plans,id'],
@@ -47,6 +53,7 @@ class SubscriptionController extends Controller
             'restaurant_profile_id' => $profile->id,
             'subscription_plan_id' => $plan->id,
             'max_branches_snapshot' => $plan->max_branches,
+            'max_menu_items_snapshot' => $plan->max_menu_items,
             'status' => 'pending',
         ]);
 

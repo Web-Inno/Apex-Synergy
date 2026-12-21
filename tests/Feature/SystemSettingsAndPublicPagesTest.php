@@ -43,7 +43,7 @@ test('settings allowlist rejects arbitrary keys and invalid typed values', funct
     // Valid update persists and immediately invalidates public cache
     $this->getJson(route('settings.public'))
         ->assertOk()
-        ->assertJsonPath('data.site_name', 'Apex Synergy');
+        ->assertJsonPath('data.site_name', 'HuHu');
 
     $this->actingAs($admin)
         ->putJson(route('admin.settings.upsert'), [
@@ -145,7 +145,7 @@ test('public pages and faqs support slug lookup, publish gating, and fallback pl
     $this->getJson(route('about'))
         ->assertOk()
         ->assertJsonPath('page', 'about')
-        ->assertJsonPath('site.site_name', 'Apex Synergy');
+        ->assertJsonPath('site.site_name', 'HuHu');
 
     $this->getJson(route('contact'))
         ->assertOk()
@@ -178,4 +178,63 @@ test('public pages and faqs support slug lookup, publish gating, and fallback pl
         ->assertOk()
         ->assertJsonPath('data.slug', 'about-us')
         ->assertJsonCount(1, 'data.faqs');
+});
+
+test('admin can dynamically update and publish privacy policy and terms and conditions', function () {
+    $this->seed(RolePermissionSeeder::class);
+    $this->seed(SiteSettingsAndPagesSeeder::class);
+
+    $admin = User::factory()->create(['role_id' => Role::where('slug', 'admin')->value('id')]);
+
+    $privacy = PublicPage::where('slug', 'privacy-policy')->firstOrFail();
+    $terms = PublicPage::where('slug', 'terms-and-conditions')->firstOrFail();
+
+    // Unpublished pages fall back cleanly on public routes
+    $this->getJson(route('privacy'))
+        ->assertOk()
+        ->assertJsonPath('page', 'privacy')
+        ->assertJsonPath('data.slug', 'privacy-policy');
+
+    $this->getJson(route('terms'))
+        ->assertOk()
+        ->assertJsonPath('page', 'terms')
+        ->assertJsonPath('data.slug', 'terms-and-conditions');
+
+    // Admin fetches and updates both pages via admin dashboard endpoints
+    $this->actingAs($admin)
+        ->getJson(route('admin.public-pages.show', $privacy))
+        ->assertOk()
+        ->assertJsonPath('data.slug', 'privacy-policy');
+
+    $this->actingAs($admin)
+        ->patchJson(route('admin.public-pages.update', $privacy), [
+            'version' => '2.1.0',
+            'title' => 'HuHu Privacy Policy',
+            'content' => 'Updated privacy notice from admin.',
+            'is_published' => true,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.is_demo', false);
+
+    $this->actingAs($admin)
+        ->patchJson(route('admin.public-pages.update', $terms), [
+            'version' => '1.2.0',
+            'title' => 'HuHu Terms & Conditions',
+            'content' => 'Updated terms and conditions from admin.',
+            'is_published' => true,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.is_demo', false);
+
+    $this->getJson(route('privacy'))
+        ->assertOk()
+        ->assertJsonPath('data.version', '2.1.0')
+        ->assertJsonPath('data.title', 'HuHu Privacy Policy')
+        ->assertJsonPath('data.content', 'Updated privacy notice from admin.');
+
+    $this->getJson(route('terms'))
+        ->assertOk()
+        ->assertJsonPath('data.version', '1.2.0')
+        ->assertJsonPath('data.title', 'HuHu Terms & Conditions')
+        ->assertJsonPath('data.content', 'Updated terms and conditions from admin.');
 });

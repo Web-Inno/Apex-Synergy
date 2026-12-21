@@ -37,7 +37,7 @@ return [
         'menu' => [
             'name' => 'Menu',
             'description' => 'Manage restaurant menu categories and items',
-            'actions' => ['view', 'create', 'update', 'delete'],
+            'actions' => ['view', 'create', 'update', 'delete', 'moderate'],
         ],
         'orders' => [
             'name' => 'Orders',
@@ -93,6 +93,7 @@ return [
                 'roles.manage',
                 'restaurants.approve',
                 'delivery_partners.verify',
+                'menu.moderate',
                 'orders.track',
                 'deliveries.assign',
                 'payments.view',
