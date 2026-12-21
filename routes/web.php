@@ -5,7 +5,7 @@ use App\Http\Controllers\RestaurantController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('welcome');
+    return view('pages.public.landing-page');
 })->name('home');
 
 Route::get('/restaurants', [RestaurantController::class, 'index'])->name('restaurants.index');
