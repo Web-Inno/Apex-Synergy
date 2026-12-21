@@ -38,6 +38,10 @@ return [
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+
+        // Optional override. When null, the callback URI is derived from the
+        // current request (see SocialAuthController::redirectUri) so the
+        // localhost / 127.0.0.1 / production hosts all resolve correctly.
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
 
