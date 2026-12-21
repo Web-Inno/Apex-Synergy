@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class RestaurantProfileSeeder extends Seeder
 {
@@ -133,6 +134,10 @@ class RestaurantProfileSeeder extends Seeder
             ],
         ];
 
+        $password = app()->environment(['local', 'testing'])
+            ? 'Str0ng!Pass1'
+            : Str::random(40);
+
         foreach ($restaurants as $data) {
             $owner = User::updateOrCreate(
                 ['email' => $data['owner_email']],
@@ -140,7 +145,7 @@ class RestaurantProfileSeeder extends Seeder
                     'role_id' => $restaurantRole->id,
                     'name' => $data['owner_name'],
                     'phone' => $data['phone'],
-                    'password' => Hash::make('Str0ng!Pass1'),
+                    'password' => Hash::make($password),
                     'status' => 'active',
                 ]
             );
