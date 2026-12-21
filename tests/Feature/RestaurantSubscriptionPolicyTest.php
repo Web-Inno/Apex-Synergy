@@ -113,6 +113,8 @@ test('authorized administrator can update subscription status', function () {
     $this->actingAs($ctx['admin'])
         ->patchJson(route('admin.subscriptions.status', $ctx['subscriptionA']), [
             'status' => 'active',
+            'payment_method' => 'bank_transfer',
+            'payment_reference' => 'KBZ-POL-001',
         ])
         ->assertOk()
         ->assertJsonPath('data.status', 'active');

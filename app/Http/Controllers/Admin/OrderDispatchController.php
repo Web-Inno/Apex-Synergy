@@ -13,6 +13,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Services\AuditLogService;
+use App\Services\Finance\PaymentLedgerService;
 use App\Services\OrderStatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,15 +23,20 @@ use Illuminate\Validation\Rule;
 
 class OrderDispatchController extends Controller
 {
+    private const DISPATCHABLE_ORDER_STATUSES = ['accepted', 'preparing', 'ready_for_pickup'];
+
     public function __construct(private readonly AuditLogService $audit) {}
 
     public function assignDelivery(Request $request, Order $order): JsonResponse
     {
         $validated = $request->validate([
             'delivery_partner_id' => ['required', 'integer', 'exists:delivery_partner_profiles,id'],
+            'force_unavailable' => ['sometimes', 'boolean'],
         ]);
 
-        $result = DB::transaction(function () use ($request, $order, $validated) {
+        $forceUnavailable = (bool) ($validated['force_unavailable'] ?? false);
+
+        $result = DB::transaction(function () use ($request, $order, $validated, $forceUnavailable) {
             $partner = DeliveryPartnerProfile::query()
                 ->whereKey($validated['delivery_partner_id'])
                 ->lockForUpdate()
@@ -40,11 +46,22 @@ class OrderDispatchController extends Controller
                 return ['error' => 'The selected delivery partner is not approved.', 'status' => 422];
             }
 
+            if ($partner->availability_status !== 'available' && ! $forceUnavailable) {
+                return ['error' => 'The selected delivery partner is not currently available.', 'status' => 422];
+            }
+
             $lockedOrder = Order::query()
                 ->whereKey($order->id)
                 ->lockForUpdate()
                 ->with('branch')
                 ->firstOrFail();
+
+            if (! in_array($lockedOrder->order_status, self::DISPATCHABLE_ORDER_STATUSES, true)) {
+                return [
+                    'error' => "Order cannot be assigned a delivery partner while in [{$lockedOrder->order_status}] status.",
+                    'status' => 422,
+                ];
+            }
 
             if ($lockedOrder->delivery()->exists()) {
                 return ['error' => 'A delivery partner is already assigned to this order.', 'status' => 422];
@@ -100,6 +117,7 @@ class OrderDispatchController extends Controller
                     'delivery_partner_id' => $partner->id,
                     'status' => $delivery->status,
                     'cash_collected' => $delivery->cash_collected,
+                    'override_unavailable' => $partner->availability_status !== 'available' && $forceUnavailable,
                 ]
             );
 
@@ -179,6 +197,14 @@ class OrderDispatchController extends Controller
             $order->forceFill([
                 'payment_status' => $requestedStatus,
             ])->save();
+
+            if ($requestedStatus === 'paid' && $lockedPayment->payment_method !== 'cash_on_delivery') {
+                app(PaymentLedgerService::class)->recordOnlinePaymentPaid(
+                    $lockedPayment,
+                    $order,
+                    $request->user()->id
+                );
+            }
 
             if ($previousStatus !== $requestedStatus) {
                 PaymentStatusUpdated::dispatch(

@@ -30,14 +30,19 @@ class Settlement extends Model
         'amount',
         'status',
         'reference',
+        'period_start',
+        'period_end',
         'processed_by',
         'processed_at',
+        'notes',
     ];
 
     protected function casts(): array
     {
         return [
             'amount' => 'decimal:2',
+            'period_start' => 'datetime',
+            'period_end' => 'datetime',
             'processed_at' => 'datetime',
         ];
     }

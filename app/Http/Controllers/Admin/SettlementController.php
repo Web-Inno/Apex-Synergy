@@ -8,6 +8,9 @@ use App\Models\FinancialTransaction;
 use App\Models\RestaurantProfile;
 use App\Models\Settlement;
 use App\Services\AuditLogService;
+use App\Services\Finance\FinancialLedgerService;
+use App\Services\Finance\SettlementGenerationService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -287,6 +290,8 @@ class SettlementController extends Controller
                 'processed_at' => now(),
             ])->save();
 
+            $this->recordSettlementPayoutLedger($locked, $request->user()->id);
+
             $locked->load('transactions');
 
             $this->audit->record(
@@ -316,6 +321,91 @@ class SettlementController extends Controller
             'data' => $result['data'],
             'meta' => $this->limitationMeta($result['ledger_reconciled']),
         ]);
+    }
+
+    public function generateWeeklyRestaurants(
+        Request $request,
+        SettlementGenerationService $generator
+    ): JsonResponse {
+        $validated = $request->validate([
+            'period_start' => ['nullable', 'date'],
+            'period_end' => ['nullable', 'date', 'after_or_equal:period_start'],
+        ]);
+
+        $start = isset($validated['period_start']) ? CarbonImmutable::parse($validated['period_start'])->startOfDay() : null;
+        $end = isset($validated['period_end']) ? CarbonImmutable::parse($validated['period_end'])->endOfDay() : null;
+
+        $created = $generator->generateWeeklyRestaurantSettlements($start, $end);
+
+        return response()->json([
+            'data' => $created,
+            'count' => $created->count(),
+        ], 201);
+    }
+
+    public function generateMonthlyRiders(
+        Request $request,
+        SettlementGenerationService $generator
+    ): JsonResponse {
+        $validated = $request->validate([
+            'period_start' => ['nullable', 'date'],
+            'period_end' => ['nullable', 'date', 'after_or_equal:period_start'],
+        ]);
+
+        $start = isset($validated['period_start']) ? CarbonImmutable::parse($validated['period_start'])->startOfDay() : null;
+        $end = isset($validated['period_end']) ? CarbonImmutable::parse($validated['period_end'])->endOfDay() : null;
+
+        $created = $generator->generateMonthlyRiderPayouts($start, $end);
+
+        return response()->json([
+            'data' => $created,
+            'count' => $created->count(),
+        ], 201);
+    }
+
+    private function recordSettlementPayoutLedger(Settlement $settlement, int $actorId): void
+    {
+        $amount = round((float) $settlement->amount, 2);
+        if ($amount <= 0) {
+            return;
+        }
+
+        $ledger = app(FinancialLedgerService::class);
+        $riderUserId = $settlement->deliveryPartner?->user_id;
+
+        $lines = match ($settlement->settlement_type) {
+            Settlement::TYPE_RESTAURANT_PAYOUT => [
+                ['account_code' => '2100', 'account_name' => 'Restaurant Payable', 'debit' => $amount, 'memo' => 'Restaurant payout '.$settlement->reference],
+                ['account_code' => '1000', 'account_name' => 'Platform Cash / Bank', 'credit' => $amount, 'memo' => 'Disbursed '.$settlement->reference],
+            ],
+            Settlement::TYPE_BIKER_PAYOUT => [
+                ['account_code' => '2200', 'account_name' => 'Rider Payable', 'debit' => $amount, 'memo' => 'Monthly rider payout '.$settlement->reference],
+                ['account_code' => '1000', 'account_name' => 'Platform Cash / Bank', 'credit' => $amount, 'memo' => 'Disbursed '.$settlement->reference],
+            ],
+            Settlement::TYPE_CASH_REMITTANCE => [
+                ['account_code' => '1000', 'account_name' => 'Platform Cash / Bank', 'debit' => $amount, 'memo' => 'Cash remittance '.$settlement->reference],
+                ['account_code' => '1020', 'account_name' => 'Rider COD Cash Held', 'credit' => $amount, 'memo' => 'Cleared '.$settlement->reference],
+            ],
+            default => [],
+        };
+
+        $txType = $settlement->settlement_type === Settlement::TYPE_CASH_REMITTANCE
+            ? FinancialTransaction::TYPE_COD_REMITTANCE
+            : FinancialTransaction::TYPE_SETTLEMENT_PAYOUT;
+
+        $ledger->record([
+            'user_id' => $riderUserId,
+            'rider_id' => $riderUserId,
+            'restaurant_profile_id' => $settlement->restaurant_profile_id,
+            'transaction_type' => $txType,
+            'amount' => $amount,
+            'reference' => 'PAYOUT-'.$settlement->reference,
+            'idempotency_key' => 'settlement:'.$settlement->id.':payout',
+            'source_type' => Settlement::class,
+            'source_id' => $settlement->id,
+            'description' => 'Processed settlement '.$settlement->reference,
+            'created_by' => $actorId,
+        ], $lines);
     }
 
     /**

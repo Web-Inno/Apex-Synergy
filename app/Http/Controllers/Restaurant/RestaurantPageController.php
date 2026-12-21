@@ -174,6 +174,23 @@ class RestaurantPageController extends Controller
         ]);
     }
 
+    public function vouchersIndex(Request $request): View
+    {
+        $profile = $this->resolveProfile($request);
+
+        $logoUrl = null;
+        if ($profile->logo) {
+            $logoUrl = preg_match('/^(https?:\/\/|data:|\/)/i', $profile->logo)
+                ? $profile->logo
+                : '/storage/'.ltrim($profile->logo, '/');
+        }
+
+        return view('pages.restaurants.vouchers.index', [
+            'profile' => $profile,
+            'logoUrl' => $logoUrl,
+        ]);
+    }
+
     public function earningsIndex(Request $request): View
     {
         $profile = $this->resolveProfile($request);

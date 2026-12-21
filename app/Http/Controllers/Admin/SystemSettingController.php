@@ -9,10 +9,12 @@ use App\Services\SiteSettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Throwable;
 
 class SystemSettingController extends Controller
 {
@@ -132,35 +134,59 @@ class SystemSettingController extends Controller
         $previous = SystemSetting::query()->where('key', 'site_logo_path')->value('value');
         $path = $request->file('logo')->store('site/logo', 'public');
 
-        if ($previous && $previous !== $path && Storage::disk('public')->exists($previous)) {
-            Storage::disk('public')->delete($previous);
+        try {
+            $setting = DB::transaction(function () use ($request, $path, $previous) {
+                $setting = SystemSetting::updateOrCreate(
+                    ['key' => 'site_logo_path'],
+                    [
+                        'value' => $path,
+                        'group' => 'identity',
+                        'type' => 'string',
+                        'is_public' => true,
+                        'updated_by' => $request->user()->id,
+                    ]
+                );
+
+                $this->audit->record(
+                    $request,
+                    'setting.logo.updated',
+                    'settings',
+                    $setting,
+                    $previous ? ['site_logo_path' => $previous] : null,
+                    ['site_logo_path' => $path]
+                );
+
+                return $setting;
+            });
+        } catch (Throwable $e) {
+            try {
+                if (Storage::disk('public')->exists($path)) {
+                    Storage::disk('public')->delete($path);
+                }
+            } catch (Throwable $cleanupException) {
+                Log::warning('Failed to clean up newly uploaded site logo after DB failure.', [
+                    'path' => $path,
+                    'error' => $cleanupException->getMessage(),
+                ]);
+            }
+
+            throw $e;
         }
 
-        $setting = DB::transaction(function () use ($request, $path, $previous) {
-            $setting = SystemSetting::updateOrCreate(
-                ['key' => 'site_logo_path'],
-                [
-                    'value' => $path,
-                    'group' => 'identity',
-                    'type' => 'string',
-                    'is_public' => true,
-                    'updated_by' => $request->user()->id,
-                ]
-            );
-
-            $this->audit->record(
-                $request,
-                'setting.logo.updated',
-                'settings',
-                $setting,
-                $previous ? ['site_logo_path' => $previous] : null,
-                ['site_logo_path' => $path]
-            );
-
-            return $setting;
-        });
-
         $settingsService->forgetCache();
+
+        if ($previous && $previous !== $path) {
+            try {
+                if (Storage::disk('public')->exists($previous)) {
+                    Storage::disk('public')->delete($previous);
+                }
+            } catch (Throwable $cleanupException) {
+                Log::warning('Failed to delete previous site logo after update.', [
+                    'previous_path' => $previous,
+                    'error' => $cleanupException->getMessage(),
+                ]);
+            }
+        }
 
         return response()->json([
             'data' => [

@@ -20,6 +20,7 @@
             $ordersUrl = Route::has('restaurant.pages.orders.index') ? route('restaurant.pages.orders.index') : url('/partner/orders');
             $menuUrl = Route::has('restaurant.pages.menu.index') ? route('restaurant.pages.menu.index') : url('/partner/menu');
             $branchesUrl = Route::has('restaurant.pages.branches.index') ? route('restaurant.pages.branches.index') : url('/partner/branches');
+            $vouchersUrl = Route::has('restaurant.pages.vouchers.index') ? route('restaurant.pages.vouchers.index') : url('/partner/vouchers');
             $earningsUrl = Route::has('restaurant.pages.earnings.index') ? route('restaurant.pages.earnings.index') : url('/partner/earnings');
             $reviewsUrl = Route::has('restaurant.pages.reviews.index') ? route('restaurant.pages.reviews.index') : url('/partner/reviews');
             $subscriptionsUrl = Route::has('restaurant.pages.subscriptions.index') ? route('restaurant.pages.subscriptions.index') : url('/partner/subscriptions');
@@ -33,6 +34,7 @@
             $isOrders = $activeNav === 'orders' || request()->routeIs('restaurant.pages.orders.*');
             $isMenu = $activeNav === 'menu' || request()->routeIs('restaurant.pages.menu.*');
             $isBranches = $activeNav === 'branches' || request()->routeIs('restaurant.pages.branches.*');
+            $isVouchers = $activeNav === 'vouchers' || request()->routeIs('restaurant.pages.vouchers.*');
             $isEarnings = $activeNav === 'earnings' || request()->routeIs('restaurant.pages.earnings.*');
             $isReviews = $activeNav === 'reviews' || request()->routeIs('restaurant.pages.reviews.*');
             $isSubscriptions = $activeNav === 'subscriptions' || request()->routeIs('restaurant.pages.subscriptions.*');
@@ -140,6 +142,17 @@
 
                     <div class="space-y-1">
                         <div class="px-3 text-[10px] font-bold uppercase tracking-widest text-white/40 mb-2">Business &amp; Store</div>
+
+                        <a
+                            href="{{ $vouchersUrl }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isVouchers ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                        >
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 7.5A2.25 2.25 0 016.75 5.25h10.5a2.25 2.25 0 012.25 2.25v1.125a2.25 2.25 0 000 4.5V16.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 16.5v-1.125a2.25 2.25 0 000-4.5V7.5zM9.75 8.25v1.5m0 2.25v1.5m0 2.25v1.5"/>
+                            </svg>
+                            <span>Branded Vouchers</span>
+                        </a>
 
                         <a
                             href="{{ $earningsUrl }}"

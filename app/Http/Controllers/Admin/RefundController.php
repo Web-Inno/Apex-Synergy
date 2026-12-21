@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Services\AuditLogService;
+use App\Services\Finance\RefundLedgerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -68,6 +69,13 @@ class RefundController extends Controller
                 ->whereKey($payment->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if (! in_array($lockedPayment->status, ['paid', 'partially_refunded'], true)) {
+                return [
+                    'error' => "Only paid or partially refunded payments can be refunded (current status: {$lockedPayment->status}).",
+                    'status' => 422,
+                ];
+            }
 
             $committed = (float) Refund::query()
                 ->where('payment_id', $lockedPayment->id)
@@ -147,6 +155,13 @@ class RefundController extends Controller
             $newPaymentStatus = $payment->status;
 
             if ($newStatus === Refund::STATUS_PROCESSED) {
+                if (! in_array($payment->status, ['paid', 'partially_refunded'], true)) {
+                    return [
+                        'error' => "Only paid or partially refunded payments can be processed for refund (current status: {$payment->status}).",
+                        'status' => 422,
+                    ];
+                }
+
                 $processedElsewhere = (float) Refund::query()
                     ->where('payment_id', $payment->id)
                     ->where('status', Refund::STATUS_PROCESSED)
@@ -189,6 +204,13 @@ class RefundController extends Controller
                 if ($order) {
                     $order->forceFill(['payment_status' => $newPaymentStatus])->save();
                 }
+
+                app(RefundLedgerService::class)->recordRefundProcessed(
+                    $lockedRefund,
+                    $payment,
+                    $order,
+                    $request->user()->id
+                );
             }
 
             $this->audit->record(
