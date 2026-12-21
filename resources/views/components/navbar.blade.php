@@ -6,6 +6,8 @@
             $dashboardUrl = route($dashboardRouteName);
         }
     }
+    $ordersUrl = Route::has('orders.index') ? route('orders.index') : url('/orders');
+    $cartUrl = Route::has('cart.show') ? route('cart.show') : url('/cart');
 @endphp
 
 <header class="hidden md:block sticky top-3 z-50 px-4 sm:px-6 lg:px-10 mt-3">
@@ -116,12 +118,81 @@
 
                     {{-- Auth Actions --}}
                     @auth
-                        <a
-                            href="{{ $dashboardUrl }}"
-                            class="inline-flex items-center gap-1.5 rounded-full bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] font-bold text-sm px-4 py-1.5 shadow-sm transition-all"
-                        >
-                            <span>Dashboard</span>
-                        </a>
+                        <div class="relative" x-data="{ profileMenuOpen: false }" @click.outside="profileMenuOpen = false">
+                            <button
+                                type="button"
+                                @click="profileMenuOpen = !profileMenuOpen"
+                                :aria-expanded="profileMenuOpen.toString()"
+                                aria-haspopup="true"
+                                aria-label="Open profile menu"
+                                class="relative inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] border-2 border-[#FFD900]/70 shadow-sm cursor-pointer transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD900]"
+                            >
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                                </svg>
+                                <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FF665F] border-2 border-white"></span>
+                            </button>
+
+                            <div
+                                x-show="profileMenuOpen"
+                                x-transition:enter="transition ease-out duration-150"
+                                x-transition:enter-start="opacity-0 -translate-y-1 scale-95"
+                                x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                                x-transition:leave="transition ease-in duration-100"
+                                x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                                x-transition:leave-end="opacity-0 -translate-y-1 scale-95"
+                                x-cloak
+                                role="menu"
+                                class="absolute right-0 mt-3 w-56 bg-white/95 backdrop-blur-md rounded-2xl shadow-huhu-card py-2 border border-[#FFD900]/55"
+                            >
+                                <div class="px-4 py-2 border-b border-[#ECE8DE] mb-1">
+                                    <div class="text-xs font-extrabold text-[#171717] truncate">{{ auth()->user()->name }}</div>
+                                    <div class="text-[11px] font-medium text-[#777777] truncate">{{ auth()->user()->email }}</div>
+                                </div>
+
+                                <a
+                                    href="{{ $dashboardUrl }}"
+                                    @click="profileMenuOpen = false"
+                                    role="menuitem"
+                                    class="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors"
+                                >
+                                    <span class="w-7 h-7 rounded-xl bg-[#FFFBE6] border border-[#FFD900]/70 inline-flex items-center justify-center text-[#171717] shrink-0">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                                        </svg>
+                                    </span>
+                                    <span>Dashboard</span>
+                                </a>
+
+                                <a
+                                    href="{{ $ordersUrl }}"
+                                    @click="profileMenuOpen = false"
+                                    role="menuitem"
+                                    class="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors"
+                                >
+                                    <span class="w-7 h-7 rounded-xl bg-[#FFFBE6] border border-[#FFD900]/70 inline-flex items-center justify-center text-[#171717] shrink-0">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                                        </svg>
+                                    </span>
+                                    <span>Order History</span>
+                                </a>
+
+                                <a
+                                    href="{{ $cartUrl }}"
+                                    @click="profileMenuOpen = false"
+                                    role="menuitem"
+                                    class="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors"
+                                >
+                                    <span class="w-7 h-7 rounded-xl bg-[#FFFBE6] border border-[#FFD900]/70 inline-flex items-center justify-center text-[#171717] shrink-0">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+                                        </svg>
+                                    </span>
+                                    <span>Carts</span>
+                                </a>
+                            </div>
+                        </div>
                     @else
                         @if (Route::has('login'))
                             <a
