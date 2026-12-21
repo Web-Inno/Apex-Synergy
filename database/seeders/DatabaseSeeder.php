@@ -16,6 +16,13 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(RolePermissionSeeder::class);
+        $this->call(SubscriptionPlanSeeder::class);
+
+        $isDemoEnv = app()->environment(['local', 'testing']);
+
+        if (! $isDemoEnv) {
+            return;
+        }
 
         $adminRoleId = Role::where('slug', 'admin')->value('id');
         $customerRoleId = Role::where('slug', 'customer')->value('id');
