@@ -105,6 +105,16 @@ class DeliveryPartnerRegisterController extends Controller
                 $request->ip(),
                 false
             );
+
+            $otpService->issue(
+                OtpChallengeService::CHANNEL_SMS,
+                OtpChallengeService::PURPOSE_REGISTRATION_PHONE,
+                $phone,
+                null,
+                $pending->id,
+                $request->ip(),
+                false
+            );
         } catch (Throwable $e) {
             $pending->delete();
 
@@ -124,11 +134,11 @@ class DeliveryPartnerRegisterController extends Controller
                 'token' => $pending->token,
                 'verify_url' => $verifyUrl,
                 'requires_email_verification' => true,
-                'requires_phone_verification' => false,
+                'requires_phone_verification' => true,
             ], 201);
         }
 
         return redirect($verifyUrl)
-            ->with('status', 'We sent a 6-digit verification code to your email. Verify it to complete delivery partner registration.');
+            ->with('status', 'We sent 6-digit verification codes to your email and phone. Verify both to complete delivery partner registration.');
     }
 }

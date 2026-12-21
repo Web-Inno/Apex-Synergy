@@ -1,6 +1,10 @@
 <?php
 
+use App\Models\OtpCode;
 use App\Models\User;
+use App\Services\OtpChallengeService;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 
 test('login screen can be rendered', function () {
     $response = $this->get('/login');
@@ -8,7 +12,8 @@ test('login screen can be rendered', function () {
     $response->assertStatus(200);
 });
 
-test('users can authenticate using the login screen', function () {
+test('users must verify email otp after entering valid login credentials', function () {
+    Mail::fake();
     $user = User::factory()->create();
 
     $response = $this->post('/login', [
@@ -16,8 +21,24 @@ test('users can authenticate using the login screen', function () {
         'password' => 'password',
     ]);
 
+    $this->assertGuest();
+    $response->assertRedirect(route('otp.verify.form', ['email' => $user->email]));
+
+    $otp = OtpCode::where('channel', OtpChallengeService::CHANNEL_EMAIL)
+        ->where('purpose', OtpChallengeService::PURPOSE_LOGIN_EMAIL)
+        ->where('user_id', $user->id)
+        ->whereNull('used_at')
+        ->firstOrFail();
+
+    $otp->forceFill(['code' => Hash::make('123456')])->save();
+
+    $verifyResponse = $this->post(route('otp.verify'), [
+        'email' => $user->email,
+        'code' => '123456',
+    ]);
+
     $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $verifyResponse->assertRedirect(route('dashboard', absolute: false));
 });
 
 test('users can not authenticate with invalid password', function () {

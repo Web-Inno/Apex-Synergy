@@ -11,15 +11,19 @@ use App\Models\DeliveryPartnerProfile;
 use App\Models\DeliveryRequest;
 use App\Models\Order;
 use App\Notifications\OrderStatusNotification;
+use App\Services\AuditLogService;
 use App\Services\DeliveryDispatchService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class DeliveryRequestController extends Controller
 {
+    public function __construct(private readonly AuditLogService $audit) {}
+
     public function dispatchNearby(Request $request, Order $order, DeliveryDispatchService $dispatchService): JsonResponse
     {
         $maxRadius = (float) config('location.max_search_radius_km', 50.0);
@@ -37,6 +41,20 @@ class DeliveryRequestController extends Controller
         $offers = $dispatchService->dispatchForOrder(
             $order,
             isset($validated['radius_km']) ? (float) $validated['radius_km'] : null
+        );
+
+        $this->audit->record(
+            $request,
+            'order.delivery_dispatched',
+            'deliveries',
+            $order,
+            null,
+            [
+                'order_id' => $order->id,
+                'offer_ids' => $offers->pluck('id')->values()->all(),
+                'offers_sent' => $offers->count(),
+                'dispatch_radius_km' => (float) ($validated['radius_km'] ?? config('location.dispatch_radius_km', 5.0)),
+            ]
         );
 
         return response()->json([
@@ -65,13 +83,31 @@ class DeliveryRequestController extends Controller
 
         $ttl = $validated['expires_in_seconds'] ?? (int) config('location.offer_ttl_seconds', 60);
 
-        $deliveryRequest = DeliveryRequest::create([
-            'order_id' => $order->id,
-            'delivery_partner_id' => $partner->id,
-            'status' => 'pending',
-            'offered_at' => now(),
-            'expires_at' => now()->addSeconds($ttl),
-        ]);
+        $deliveryRequest = DB::transaction(function () use ($request, $order, $partner, $ttl) {
+            $deliveryRequest = DeliveryRequest::create([
+                'order_id' => $order->id,
+                'delivery_partner_id' => $partner->id,
+                'status' => 'pending',
+                'offered_at' => now(),
+                'expires_at' => now()->addSeconds($ttl),
+            ]);
+
+            $this->audit->record(
+                $request,
+                'order.delivery_offered',
+                'deliveries',
+                $deliveryRequest,
+                null,
+                [
+                    'order_id' => $order->id,
+                    'delivery_partner_id' => $partner->id,
+                    'status' => $deliveryRequest->status,
+                    'expires_at' => $deliveryRequest->expires_at?->toIso8601String(),
+                ]
+            );
+
+            return $deliveryRequest;
+        });
 
         $order->loadMissing('branch');
         $deliveryRequest->setRelation('order', $order);
@@ -85,8 +121,12 @@ class DeliveryRequestController extends Controller
      * List pending offers for the authenticated partner.
      * Deliberately omits customer full address and phone prior to assignment.
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request): JsonResponse|View
     {
+        if (! $request->expectsJson()) {
+            return view('pages.delivery.requests.index');
+        }
+
         $profile = $request->user()?->deliveryPartnerProfile;
         abort_if(! $profile, 404, 'Delivery partner profile not found.');
 

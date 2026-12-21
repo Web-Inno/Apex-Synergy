@@ -17,43 +17,54 @@
     <body class="font-sans text-[#171717] bg-[#FFFDF8] antialiased selection:bg-[#FFD900] selection:text-[#171717]">
         @php
             $dashboardUrl = Route::has('restaurant.dashboard') ? route('restaurant.dashboard') : url('/restaurant/dashboard');
-            $ordersUrl = Route::has('restaurant.orders.index') ? route('restaurant.orders.index') : url('/restaurant/orders');
-            $menuUrl = Route::has('restaurant.menu.index') ? route('restaurant.menu.index') : url('/restaurant/menu');
-            $branchesUrl = Route::has('restaurant.branches.index') ? route('restaurant.branches.index') : url('/restaurant/branches');
-            $earningsUrl = Route::has('restaurant.earnings.index') ? route('restaurant.earnings.index') : url('/restaurant/earnings');
-            $reviewsUrl = Route::has('restaurant.reviews.index') ? route('restaurant.reviews.index') : url('/restaurant/reviews');
-            $subscriptionsUrl = Route::has('restaurant.subscriptions.index') ? route('restaurant.subscriptions.index') : url('/restaurant/subscriptions');
-            $profileUrl = Route::has('restaurant.profile.show')
-                ? route('restaurant.profile.show')
+            $ordersUrl = Route::has('restaurant.pages.orders.index') ? route('restaurant.pages.orders.index') : url('/partner/orders');
+            $menuUrl = Route::has('restaurant.pages.menu.index') ? route('restaurant.pages.menu.index') : url('/partner/menu');
+            $branchesUrl = Route::has('restaurant.pages.branches.index') ? route('restaurant.pages.branches.index') : url('/partner/branches');
+            $vouchersUrl = Route::has('restaurant.pages.vouchers.index') ? route('restaurant.pages.vouchers.index') : url('/partner/vouchers');
+            $earningsUrl = Route::has('restaurant.pages.earnings.index') ? route('restaurant.pages.earnings.index') : url('/partner/earnings');
+            $reviewsUrl = Route::has('restaurant.pages.reviews.index') ? route('restaurant.pages.reviews.index') : url('/partner/reviews');
+            $subscriptionsUrl = Route::has('restaurant.pages.subscriptions.index') ? route('restaurant.pages.subscriptions.index') : url('/partner/subscriptions');
+            $profileUrl = Route::has('restaurant.pages.profile.show')
+                ? route('restaurant.pages.profile.show')
                 : (Route::has('profile.edit') ? route('profile.edit') : url('/profile'));
 
             $approvalStatus = auth()->user()?->restaurantProfile?->approval_status;
-            $statusBadgeClass = match ($approvalStatus) {
-                'approved' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                'rejected' => 'bg-red-50 text-red-700 border-red-200',
-                default => 'bg-[#FFFBE6] text-[#171717] border-[#FFD900]',
-            };
+
+            $isDashboard = $activeNav === 'dashboard' || request()->routeIs('restaurant.dashboard', 'restaurant.pages.dashboard');
+            $isOrders = $activeNav === 'orders' || request()->routeIs('restaurant.pages.orders.*');
+            $isMenu = $activeNav === 'menu' || request()->routeIs('restaurant.pages.menu.*');
+            $isBranches = $activeNav === 'branches' || request()->routeIs('restaurant.pages.branches.*');
+            $isVouchers = $activeNav === 'vouchers' || request()->routeIs('restaurant.pages.vouchers.*');
+            $isEarnings = $activeNav === 'earnings' || request()->routeIs('restaurant.pages.earnings.*');
+            $isReviews = $activeNav === 'reviews' || request()->routeIs('restaurant.pages.reviews.*');
+            $isSubscriptions = $activeNav === 'subscriptions' || request()->routeIs('restaurant.pages.subscriptions.*');
+            $isProfile = $activeNav === 'profile' || request()->routeIs('restaurant.pages.profile.*', 'profile.*');
         @endphp
 
-        <div x-data="{ sidebarOpen: false }" class="min-h-screen flex bg-[#FFFDF8]">
+        <div
+            x-data="{ sidebarOpen: false }"
+            x-effect="document.body.classList.toggle('overflow-hidden', sidebarOpen)"
+            @keydown.escape.window="sidebarOpen = false"
+            class="min-h-screen flex bg-[#FFFDF8]"
+        >
             {{-- Mobile Backdrop --}}
             <div
                 x-show="sidebarOpen"
                 x-transition.opacity
                 x-cloak
                 @click="sidebarOpen = false"
-                class="fixed inset-0 z-40 bg-[#171717]/50 backdrop-blur-xs lg:hidden"
+                class="fixed inset-0 z-40 bg-[#171717]/55 backdrop-blur-xs lg:hidden"
                 aria-hidden="true"
             ></div>
 
             {{-- Restaurant Partner Sidebar --}}
             <aside
                 :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
-                class="fixed inset-y-0 left-0 z-50 w-64 bg-[#171717] text-white flex flex-col transition-transform duration-200 ease-out lg:static lg:shrink-0"
+                class="fixed inset-y-0 left-0 z-50 w-64 bg-[#171717] text-white flex flex-col transition-transform duration-200 ease-out lg:sticky lg:top-0 lg:h-screen lg:shrink-0"
             >
                 {{-- Brand Header --}}
-                <div class="h-16 px-5 flex items-center justify-between border-b border-white/10">
-                    <a href="{{ $dashboardUrl }}" class="inline-flex items-center gap-2.5">
+                <div class="h-16 px-5 flex items-center justify-between border-b border-white/10 shrink-0">
+                    <a href="{{ $dashboardUrl }}" @click="sidebarOpen = false" class="inline-flex items-center gap-2.5">
                         <span class="w-9 h-9 rounded-xl bg-[#FFD900] inline-flex items-center justify-center font-display font-bold text-base text-[#171717]">H</span>
                         <div class="leading-tight">
                             <span class="font-display font-bold text-lg tracking-tight text-white">
@@ -82,7 +93,8 @@
 
                         <a
                             href="{{ $dashboardUrl }}"
-                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ ($activeNav === 'dashboard' || request()->routeIs('restaurant.dashboard')) ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isDashboard ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
                         >
                             <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
@@ -92,7 +104,8 @@
 
                         <a
                             href="{{ $ordersUrl }}"
-                            class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ ($activeNav === 'orders' || request()->routeIs('restaurant.orders.*')) ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isOrders ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
                         >
                             <span class="inline-flex items-center gap-3">
                                 <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
@@ -105,7 +118,8 @@
 
                         <a
                             href="{{ $menuUrl }}"
-                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ ($activeNav === 'menu' || request()->routeIs('restaurant.menu.*')) ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isMenu ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
                         >
                             <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 11h16M5 11a7 7 0 0114 0M6 15h12a2 2 0 01-2 2H8a2 2 0 01-2-2z"/>
@@ -115,7 +129,8 @@
 
                         <a
                             href="{{ $branchesUrl }}"
-                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ ($activeNav === 'branches' || request()->routeIs('restaurant.branches.*')) ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isBranches ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
                         >
                             <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
@@ -126,11 +141,23 @@
                     </div>
 
                     <div class="space-y-1">
-                        <div class="px-3 text-[10px] font-bold uppercase tracking-widest text-white/40 mb-2">Business & Store</div>
+                        <div class="px-3 text-[10px] font-bold uppercase tracking-widest text-white/40 mb-2">Business &amp; Store</div>
+
+                        <a
+                            href="{{ $vouchersUrl }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isVouchers ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                        >
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 7.5A2.25 2.25 0 016.75 5.25h10.5a2.25 2.25 0 012.25 2.25v1.125a2.25 2.25 0 000 4.5V16.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 16.5v-1.125a2.25 2.25 0 000-4.5V7.5zM9.75 8.25v1.5m0 2.25v1.5m0 2.25v1.5"/>
+                            </svg>
+                            <span>Branded Vouchers</span>
+                        </a>
 
                         <a
                             href="{{ $earningsUrl }}"
-                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ ($activeNav === 'earnings' || request()->routeIs('restaurant.earnings.*')) ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isEarnings ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
                         >
                             <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
@@ -140,7 +167,8 @@
 
                         <a
                             href="{{ $reviewsUrl }}"
-                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ ($activeNav === 'reviews' || request()->routeIs('restaurant.reviews.*')) ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isReviews ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
                         >
                             <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
@@ -150,7 +178,8 @@
 
                         <a
                             href="{{ $subscriptionsUrl }}"
-                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ ($activeNav === 'subscriptions' || request()->routeIs('restaurant.subscriptions.*')) ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isSubscriptions ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
                         >
                             <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
@@ -160,7 +189,8 @@
 
                         <a
                             href="{{ $profileUrl }}"
-                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ ($activeNav === 'profile' || request()->routeIs('restaurant.profile.*', 'profile.*')) ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                            @click="sidebarOpen = false"
+                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isProfile ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
                         >
                             <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
@@ -172,7 +202,7 @@
 
                 {{-- Signed-in Restaurant Footer --}}
                 @auth
-                    <div class="p-4 border-t border-white/10 flex items-center justify-between gap-2">
+                    <div class="p-4 border-t border-white/10 flex items-center justify-between gap-2 shrink-0">
                         <div class="min-w-0">
                             <div class="text-xs font-bold text-white truncate">{{ auth()->user()->name }}</div>
                             <div class="text-[11px] text-white/55 truncate">{{ auth()->user()->email }}</div>
@@ -221,18 +251,17 @@
 
                     <div class="flex items-center gap-2 shrink-0">
                         @if ($approvalStatus)
-                            <span class="hidden sm:inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold capitalize {{ $statusBadgeClass }}">
-                                <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
-                                <span>{{ str_replace('_', ' ', $approvalStatus) }}</span>
-                            </span>
+                            <div class="hidden sm:inline-flex">
+                                <x-restaurant-status-badge :status="$approvalStatus" />
+                            </div>
                         @endif
                         <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFD900] px-3 py-1 text-xs font-extrabold text-[#171717]">
-                            <span>Kitchen</span>
+                            <span>Kitchen Partner</span>
                         </span>
                     </div>
                 </header>
 
-                <main class="flex-1 p-4 sm:p-6 lg:p-8">
+                <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
                     {{ $slot }}
                 </main>
             </div>

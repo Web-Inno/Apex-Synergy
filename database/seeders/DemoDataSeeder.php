@@ -330,7 +330,7 @@ class DemoDataSeeder extends Seeder
             [
                 'role_id' => $customerRole->id,
                 'name' => 'Test User',
-                'password' => Hash::make('password'),
+                'password' => Hash::make('Password@123'),
                 'status' => 'active',
             ]
         );
@@ -364,7 +364,7 @@ class DemoDataSeeder extends Seeder
                 'role_id' => $bikerRole->id,
                 'name' => 'Demo Biker',
                 'phone' => '09700111222',
-                'password' => Hash::make('password'),
+                'password' => Hash::make('Password@123'),
                 'status' => 'active',
             ]
         );

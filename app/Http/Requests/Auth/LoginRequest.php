@@ -51,6 +51,19 @@ class LoginRequest extends FormRequest
      */
     public function authenticate(): void
     {
+        $user = $this->verifyCredentials();
+
+        Auth::login($user, $this->boolean('remember'));
+    }
+
+    /**
+     * Verify email/password credentials, enforce account status and lockout rules,
+     * and return the authenticated user without starting a session yet.
+     *
+     * @throws ValidationException
+     */
+    public function verifyCredentials(): User
+    {
         $this->ensureIsNotRateLimited();
 
         $user = $this->resolveUser();
@@ -72,7 +85,7 @@ class LoginRequest extends FormRequest
             ]);
         }
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        if (! Auth::validate($this->only('email', 'password')) || ! $user) {
             RateLimiter::hit($this->throttleKey());
 
             if ($user) {
@@ -96,7 +109,9 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
-        $user?->clearFailedLogins();
+        $user->clearFailedLogins();
+
+        return $user;
     }
 
     /**

@@ -4,15 +4,22 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SystemSetting;
+use App\Services\AuditLogService;
 use App\Services\SiteSettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Throwable;
 
 class SystemSettingController extends Controller
 {
+    public function __construct(private readonly AuditLogService $audit) {}
+
     public function publicIndex(SiteSettingsService $settingsService): JsonResponse
     {
         return response()->json([
@@ -20,8 +27,12 @@ class SystemSettingController extends Controller
         ]);
     }
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse|View
     {
+        if (! $request->expectsJson()) {
+            return view('pages.admin.settings.index');
+        }
+
         $existing = SystemSetting::query()
             ->whereIn('key', array_keys(SystemSetting::ALLOWLIST))
             ->get()
@@ -73,16 +84,32 @@ class SystemSettingController extends Controller
             ? json_encode($validated['value'])
             : ($validated['value'] !== null ? (string) $validated['value'] : null);
 
-        $setting = SystemSetting::updateOrCreate(
-            ['key' => $key],
-            [
-                'value' => $storedValue,
-                'group' => $meta['group'],
-                'type' => $meta['type'],
-                'is_public' => $meta['is_public'],
-                'updated_by' => $request->user()->id,
-            ]
-        );
+        $setting = DB::transaction(function () use ($request, $key, $meta, $storedValue) {
+            $existing = SystemSetting::query()->where('key', $key)->first();
+            $oldValue = $existing?->typedValue();
+
+            $setting = SystemSetting::updateOrCreate(
+                ['key' => $key],
+                [
+                    'value' => $storedValue,
+                    'group' => $meta['group'],
+                    'type' => $meta['type'],
+                    'is_public' => $meta['is_public'],
+                    'updated_by' => $request->user()->id,
+                ]
+            );
+
+            $this->audit->record(
+                $request,
+                'setting.updated',
+                'settings',
+                $setting,
+                $existing ? ['key' => $key, 'value' => $oldValue] : null,
+                ['key' => $key, 'value' => $setting->typedValue()]
+            );
+
+            return $setting;
+        });
 
         $settingsService->forgetCache();
 
@@ -107,22 +134,59 @@ class SystemSettingController extends Controller
         $previous = SystemSetting::query()->where('key', 'site_logo_path')->value('value');
         $path = $request->file('logo')->store('site/logo', 'public');
 
-        if ($previous && $previous !== $path && Storage::disk('public')->exists($previous)) {
-            Storage::disk('public')->delete($previous);
+        try {
+            $setting = DB::transaction(function () use ($request, $path, $previous) {
+                $setting = SystemSetting::updateOrCreate(
+                    ['key' => 'site_logo_path'],
+                    [
+                        'value' => $path,
+                        'group' => 'identity',
+                        'type' => 'string',
+                        'is_public' => true,
+                        'updated_by' => $request->user()->id,
+                    ]
+                );
+
+                $this->audit->record(
+                    $request,
+                    'setting.logo.updated',
+                    'settings',
+                    $setting,
+                    $previous ? ['site_logo_path' => $previous] : null,
+                    ['site_logo_path' => $path]
+                );
+
+                return $setting;
+            });
+        } catch (Throwable $e) {
+            try {
+                if (Storage::disk('public')->exists($path)) {
+                    Storage::disk('public')->delete($path);
+                }
+            } catch (Throwable $cleanupException) {
+                Log::warning('Failed to clean up newly uploaded site logo after DB failure.', [
+                    'path' => $path,
+                    'error' => $cleanupException->getMessage(),
+                ]);
+            }
+
+            throw $e;
         }
 
-        SystemSetting::updateOrCreate(
-            ['key' => 'site_logo_path'],
-            [
-                'value' => $path,
-                'group' => 'identity',
-                'type' => 'string',
-                'is_public' => true,
-                'updated_by' => $request->user()->id,
-            ]
-        );
-
         $settingsService->forgetCache();
+
+        if ($previous && $previous !== $path) {
+            try {
+                if (Storage::disk('public')->exists($previous)) {
+                    Storage::disk('public')->delete($previous);
+                }
+            } catch (Throwable $cleanupException) {
+                Log::warning('Failed to delete previous site logo after update.', [
+                    'previous_path' => $previous,
+                    'error' => $cleanupException->getMessage(),
+                ]);
+            }
+        }
 
         return response()->json([
             'data' => [

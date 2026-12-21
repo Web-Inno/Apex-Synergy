@@ -135,7 +135,7 @@ class RestaurantProfileSeeder extends Seeder
         ];
 
         $password = app()->environment(['local', 'testing'])
-            ? 'Str0ng!Pass1'
+            ? 'Password@123'
             : Str::random(40);
 
         foreach ($restaurants as $data) {

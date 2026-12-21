@@ -1,12 +1,21 @@
 <?php
 
+use App\Contracts\SmsSender;
+use App\Models\OtpCode;
 use App\Models\PendingRegistration;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\OtpChallengeService;
+use App\Services\Sms\FakeSmsSender;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+
+beforeEach(function () {
+    $this->app->instance(SmsSender::class, new FakeSmsSender);
+});
 
 test('partner registration get endpoints render browser forms and return json metadata when requested', function () {
     $this->get(route('register.restaurant'))
@@ -65,8 +74,15 @@ test('restaurant registration requires email otp verification, stores nrc, and r
 
     $emailOtp = $pending->otpCodes()->where('channel', 'email')->firstOrFail();
     $emailOtp->forceFill(['code' => Hash::make('111222')])->save();
+    $phoneOtp = $pending->otpCodes()->where('channel', 'sms')->firstOrFail();
+    $phoneOtp->forceFill(['code' => Hash::make('555666')])->save();
 
     $this->post(route('register.verify.email', $pending->token), ['code' => '111222'])
+        ->assertRedirect(route('register.verify.show', ['token' => $pending->token], absolute: false));
+
+    $this->assertGuest();
+
+    $this->post(route('register.verify.phone', $pending->token), ['code' => '555666'])
         ->assertRedirect(route('restaurant.dashboard', absolute: false));
 
     $this->assertAuthenticated();
@@ -118,7 +134,13 @@ test('delivery partner registration requires email otp verification and remains 
 
     $emailOtp = $pending->otpCodes()->where('channel', 'email')->firstOrFail();
     $emailOtp->forceFill(['code' => Hash::make('333444')])->save();
+    $phoneOtp = $pending->otpCodes()->where('channel', 'sms')->firstOrFail();
+    $phoneOtp->forceFill(['code' => Hash::make('777888')])->save();
+
     $this->post(route('register.verify.email', $pending->token), ['code' => '333444'])
+        ->assertRedirect(route('register.verify.show', ['token' => $pending->token], absolute: false));
+
+    $this->post(route('register.verify.phone', $pending->token), ['code' => '777888'])
         ->assertRedirect(route('delivery.dashboard', absolute: false));
 
     $user = User::where('email', 'joe@delivery.test')->firstOrFail();
@@ -147,7 +169,9 @@ test('partner registration requires a unique nrc number', function () {
 
     $pending = PendingRegistration::where('email', 'first@delivery.test')->firstOrFail();
     $pending->otpCodes()->where('channel', 'email')->firstOrFail()->forceFill(['code' => Hash::make('123456')])->save();
+    $pending->otpCodes()->where('channel', 'sms')->firstOrFail()->forceFill(['code' => Hash::make('654321')])->save();
     $this->post(route('register.verify.email', $pending->token), ['code' => '123456']);
+    $this->post(route('register.verify.phone', $pending->token), ['code' => '654321']);
     $this->post('/logout');
 
     $this->post(route('register.delivery-partner.store'), [
@@ -178,6 +202,7 @@ test('partner registration requires both NRC card images', function () {
 });
 
 test('login redirects each role to its own dashboard route', function () {
+    Mail::fake();
     $this->seed(RolePermissionSeeder::class);
 
     $cases = [
@@ -196,7 +221,22 @@ test('login redirects each role to its own dashboard route', function () {
             'password' => 'password',
         ]);
 
-        $response->assertRedirect(route($expectedRoute, absolute: false));
+        $response->assertRedirect(route('otp.verify.form', ['email' => $user->email]));
+        $this->assertGuest();
+
+        $otp = OtpCode::where('channel', OtpChallengeService::CHANNEL_EMAIL)
+            ->where('purpose', OtpChallengeService::PURPOSE_LOGIN_EMAIL)
+            ->where('user_id', $user->id)
+            ->whereNull('used_at')
+            ->firstOrFail();
+        $otp->forceFill(['code' => Hash::make('123456')])->save();
+
+        $verifyResponse = $this->post(route('otp.verify'), [
+            'email' => $user->email,
+            'code' => '123456',
+        ]);
+
+        $verifyResponse->assertRedirect(route($expectedRoute, absolute: false));
 
         $this->post('/logout');
     }
@@ -226,4 +266,30 @@ test('nrc regions api returns all 14 myanmar states and township codes', functio
     expect($res->json('regions'))->toHaveCount(14)
         ->and($res->json('regions.12.townships'))->toContain('KaMaYa')
         ->and(array_column($res->json('types'), 'code'))->toContain('N', 'E', 'P');
+});
+
+test('partner registration rejects oversized nrc images, invalid phone, and invalid nrc format', function () {
+    $this->seed(RolePermissionSeeder::class);
+
+    $oversizedFront = UploadedFile::fake()->create('front.jpg', 5000, 'image/jpeg');
+    $oversizedBack = UploadedFile::fake()->create('back.png', 5000, 'image/png');
+
+    $this->post(route('register.restaurant.store'), [
+        'name' => 'Owner',
+        'email' => 'invalid@apexkitchen.test',
+        'phone' => 'abc',
+        'password' => 'Str0ng!Pass1',
+        'password_confirmation' => 'Str0ng!Pass1',
+        'restaurant_name' => 'Apex Kitchen',
+        'restaurant_phone' => 'xyz',
+        'nrc_number' => 'bad-nrc',
+        'nrc_front_image' => $oversizedFront,
+        'nrc_back_image' => $oversizedBack,
+    ])->assertSessionHasErrors([
+        'phone',
+        'restaurant_phone',
+        'nrc_number',
+        'nrc_front_image',
+        'nrc_back_image',
+    ]);
 });

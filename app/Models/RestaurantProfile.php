@@ -27,6 +27,9 @@ class RestaurantProfile extends Model
         'nrc_back_image',
         'business_document',
         'commission_rate',
+        'commission_rate_override',
+        'commission_override_approved_by',
+        'commission_override_approved_at',
         'approval_status',
         'approved_by',
         'approved_at',
@@ -36,6 +39,8 @@ class RestaurantProfile extends Model
     {
         return [
             'commission_rate' => 'decimal:2',
+            'commission_rate_override' => 'decimal:2',
+            'commission_override_approved_at' => 'datetime',
             'approved_at' => 'datetime',
         ];
     }

@@ -52,25 +52,7 @@ class MenuPublicationService
 
     public function validSubscription(RestaurantProfile $profile): ?RestaurantSubscription
     {
-        $now = now();
-
-        $subscription = $profile->subscriptions()
-            ->with('plan')
-            ->where('status', 'active')
-            ->whereNotNull('starts_at')
-            ->where('starts_at', '<=', $now)
-            ->where(function ($query) use ($now) {
-                $query->where('ends_at', '>', $now)
-                    ->orWhere(function ($lifetimeQuery) {
-                        $lifetimeQuery->whereNull('ends_at')
-                            ->whereHas('plan', fn ($planQuery) => $planQuery->where('is_lifetime', true));
-                    });
-            })
-            ->latest('starts_at')
-            ->latest('id')
-            ->first();
-
-        return $subscription && $subscription->isActive() ? $subscription : null;
+        return app(RestaurantMarketplaceEligibilityService::class)->activeValidSubscription($profile);
     }
 
     /**

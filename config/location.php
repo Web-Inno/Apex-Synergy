@@ -34,4 +34,31 @@ return [
     'max_future_skew_seconds' => (int) env('LOCATION_MAX_FUTURE_SKEW_SECONDS', 30),
     'tracking_poll_interval_seconds' => (int) env('LOCATION_POLL_INTERVAL_SECONDS', 5),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Customer Location Accuracy, Map Tiles & Geocoding
+    |--------------------------------------------------------------------------
+    */
+
+    'accuracy_thresholds' => [
+        'good_max_meters' => (float) env('LOCATION_GOOD_ACCURACY_METERS', 30.0),
+        'moderate_max_meters' => (float) env('LOCATION_MODERATE_ACCURACY_METERS', 100.0),
+    ],
+    'default_viewport' => [
+        'lat' => (float) env('LOCATION_DEFAULT_VIEWPORT_LAT', 16.805),
+        'lng' => (float) env('LOCATION_DEFAULT_VIEWPORT_LNG', 96.15),
+        'zoom' => (int) env('LOCATION_DEFAULT_VIEWPORT_ZOOM', 13),
+    ],
+    'tile_provider' => [
+        'url' => env('MAP_TILE_URL', 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'),
+        'attribution' => env('MAP_TILE_ATTRIBUTION', '&copy; OpenStreetMap contributors'),
+    ],
+    'geocoding' => [
+        'driver' => env('GEOCODING_DRIVER', 'nominatim'),
+        'base_url' => env('GEOCODING_BASE_URL', 'https://nominatim.openstreetmap.org'),
+        'user_agent' => env('GEOCODING_USER_AGENT', 'ApexSynergyFoodDelivery/1.0'),
+        'country_codes' => env('GEOCODING_COUNTRY_CODES', 'mm'),
+        'cache_ttl_seconds' => (int) env('GEOCODING_CACHE_TTL_SECONDS', 86400),
+    ],
+
 ];

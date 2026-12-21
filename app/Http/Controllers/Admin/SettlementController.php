@@ -3,18 +3,91 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\DeliveryPartnerProfile;
+use App\Models\FinancialTransaction;
+use App\Models\RestaurantProfile;
 use App\Models\Settlement;
+use App\Services\AuditLogService;
+use App\Services\Finance\FinancialLedgerService;
+use App\Services\Finance\SettlementGenerationService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class SettlementController extends Controller
 {
-    public function index(): JsonResponse
+    public function __construct(private readonly AuditLogService $audit) {}
+
+    public function index(Request $request): JsonResponse|View
     {
+        if (! $request->expectsJson()) {
+            return view('pages.admin.settlements.index');
+        }
+
+        $filters = $request->validate([
+            'status' => ['nullable', 'string', Rule::in([Settlement::STATUS_PENDING, Settlement::STATUS_PROCESSED, Settlement::STATUS_CANCELLED])],
+            'settlement_type' => ['nullable', 'string', Rule::in($this->settlementTypes())],
+            'restaurant_profile_id' => ['nullable', 'integer', 'exists:restaurant_profiles,id'],
+            'delivery_partner_id' => ['nullable', 'integer', 'exists:delivery_partner_profiles,id'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $query = Settlement::query()
+            ->with([
+                'restaurantProfile:id,name',
+                'deliveryPartner:id,user_id,vehicle_type',
+                'processor:id,name',
+                'transactions',
+            ])
+            ->when($filters['status'] ?? null, fn ($builder, string $status) => $builder->where('status', $status))
+            ->when($filters['settlement_type'] ?? null, fn ($builder, string $type) => $builder->where('settlement_type', $type))
+            ->when($filters['restaurant_profile_id'] ?? null, fn ($builder, int|string $id) => $builder->where('restaurant_profile_id', $id))
+            ->when($filters['delivery_partner_id'] ?? null, fn ($builder, int|string $id) => $builder->where('delivery_partner_id', $id));
+
+        $paginator = $query->latest('id')->paginate((int) ($filters['per_page'] ?? 15));
+
         return response()->json([
-            'data' => Settlement::query()->with(['restaurantProfile:id,name', 'deliveryPartner:id,vehicle_type'])->latest()->get(),
+            'data' => $paginator->items(),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'per_page' => $paginator->perPage(),
+                'last_page' => $paginator->lastPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+                'payout_execution' => 'manual',
+            ],
+            'links' => [
+                'first' => $paginator->url(1),
+                'last' => $paginator->url($paginator->lastPage()),
+                'prev' => $paginator->previousPageUrl(),
+                'next' => $paginator->nextPageUrl(),
+            ],
+        ]);
+    }
+
+    public function show(Request $request, Settlement $settlement): JsonResponse|View
+    {
+        if (! $request->expectsJson()) {
+            return view('pages.admin.settlements.show', ['settlementId' => $settlement->id]);
+        }
+
+        $settlement->load([
+            'restaurantProfile:id,name',
+            'deliveryPartner:id,user_id,vehicle_type',
+            'processor:id,name',
+            'transactions',
+        ]);
+
+        return response()->json([
+            'data' => $settlement,
+            'meta' => $this->limitationMeta($settlement->transactions->isNotEmpty()),
         ]);
     }
 
@@ -23,40 +96,423 @@ class SettlementController extends Controller
         $validated = $request->validate([
             'restaurant_profile_id' => ['nullable', 'integer', 'exists:restaurant_profiles,id', 'required_without:delivery_partner_id'],
             'delivery_partner_id' => ['nullable', 'integer', 'exists:delivery_partner_profiles,id', 'required_without:restaurant_profile_id'],
-            'settlement_type' => ['required', 'string', Rule::in(['restaurant_payout', 'biker_payout', 'cash_remittance'])],
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'settlement_type' => ['required', 'string', Rule::in($this->settlementTypes())],
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:9999999999.99'],
+            'financial_transaction_ids' => ['nullable', 'array'],
+            'financial_transaction_ids.*' => ['integer', 'distinct', 'exists:financial_transactions,id'],
         ]);
 
-        if (! empty($validated['restaurant_profile_id']) && ! empty($validated['delivery_partner_id'])) {
+        $hasRestaurant = ! empty($validated['restaurant_profile_id']);
+        $hasPartner = ! empty($validated['delivery_partner_id']);
+
+        if ($hasRestaurant && $hasPartner) {
             return response()->json([
                 'message' => 'Specify exactly one recipient per settlement.',
             ], 422);
         }
 
-        $settlement = Settlement::create([
-            'restaurant_profile_id' => $validated['restaurant_profile_id'] ?? null,
-            'delivery_partner_id' => $validated['delivery_partner_id'] ?? null,
-            'settlement_type' => $validated['settlement_type'],
-            'amount' => $validated['amount'],
-            'status' => 'pending',
-            'reference' => 'STL-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)),
-        ]);
+        $type = $validated['settlement_type'];
+        $isRestaurantPayout = $type === Settlement::TYPE_RESTAURANT_PAYOUT;
 
-        return response()->json(['data' => $settlement], 201);
+        if ($isRestaurantPayout && ! $hasRestaurant) {
+            return response()->json([
+                'message' => 'restaurant_payout settlements require a restaurant_profile_id.',
+            ], 422);
+        }
+
+        if (! $isRestaurantPayout && ! $hasPartner) {
+            return response()->json([
+                'message' => "{$type} settlements require a delivery_partner_id.",
+            ], 422);
+        }
+
+        $transactionIds = array_values(array_map('intval', $validated['financial_transaction_ids'] ?? []));
+
+        $result = DB::transaction(function () use ($request, $validated, $transactionIds, $isRestaurantPayout) {
+            $restaurant = $isRestaurantPayout
+                ? RestaurantProfile::query()->findOrFail($validated['restaurant_profile_id'])
+                : null;
+
+            $partner = ! $isRestaurantPayout
+                ? DeliveryPartnerProfile::query()->findOrFail($validated['delivery_partner_id'])
+                : null;
+
+            if ($transactionIds !== []) {
+                $transactions = FinancialTransaction::query()
+                    ->whereIn('id', $transactionIds)
+                    ->lockForUpdate()
+                    ->get();
+
+                $validationError = $this->validateTransactions(
+                    $transactions,
+                    $transactionIds,
+                    $validated['settlement_type'],
+                    $restaurant,
+                    $partner,
+                    (float) $validated['amount'],
+                    null
+                );
+
+                if ($validationError !== null) {
+                    return ['error' => $validationError, 'status' => 422];
+                }
+            }
+
+            $settlement = Settlement::create([
+                'restaurant_profile_id' => $validated['restaurant_profile_id'] ?? null,
+                'delivery_partner_id' => $validated['delivery_partner_id'] ?? null,
+                'settlement_type' => $validated['settlement_type'],
+                'amount' => $validated['amount'],
+                'status' => Settlement::STATUS_PENDING,
+                'reference' => 'STL-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)),
+            ]);
+
+            if ($transactionIds !== []) {
+                $settlement->transactions()->syncWithoutDetaching($transactionIds);
+            }
+
+            $settlement->load('transactions');
+
+            $this->audit->record(
+                $request,
+                'settlement.created',
+                'settlements',
+                $settlement,
+                null,
+                [
+                    'settlement_type' => $settlement->settlement_type,
+                    'amount' => $settlement->amount,
+                    'status' => $settlement->status,
+                    'restaurant_profile_id' => $settlement->restaurant_profile_id,
+                    'delivery_partner_id' => $settlement->delivery_partner_id,
+                    'financial_transaction_ids' => $this->transactionIds($settlement->transactions),
+                ]
+            );
+
+            return ['data' => $settlement];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json(['message' => $result['error']], $result['status']);
+        }
+
+        return response()->json([
+            'data' => $result['data'],
+            'meta' => $this->limitationMeta($result['data']->transactions->isNotEmpty()),
+        ], 201);
     }
 
     public function process(Request $request, Settlement $settlement): JsonResponse
     {
         $validated = $request->validate([
-            'status' => ['required', 'string', Rule::in(['processed', 'cancelled'])],
+            'status' => ['required', 'string', Rule::in([Settlement::STATUS_PROCESSED, Settlement::STATUS_CANCELLED])],
+            'financial_transaction_ids' => ['nullable', 'array'],
+            'financial_transaction_ids.*' => ['integer', 'distinct', 'exists:financial_transactions,id'],
         ]);
 
-        $settlement->forceFill([
-            'status' => $validated['status'],
-            'processed_by' => $request->user()->id,
-            'processed_at' => $validated['status'] === 'processed' ? now() : null,
-        ])->save();
+        $providedTransactionIds = array_values(array_map('intval', $validated['financial_transaction_ids'] ?? []));
+        $newStatus = $validated['status'];
 
-        return response()->json(['data' => $settlement->refresh()]);
+        if ($newStatus === Settlement::STATUS_CANCELLED && $providedTransactionIds !== []) {
+            return response()->json([
+                'message' => 'Financial transactions cannot be attached while cancelling a settlement.',
+            ], 422);
+        }
+
+        $result = DB::transaction(function () use ($request, $settlement, $newStatus, $providedTransactionIds) {
+            $locked = Settlement::query()
+                ->whereKey($settlement->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $locked->isPending()) {
+                return [
+                    'error' => 'Settlement has already reached a terminal status and cannot be processed again.',
+                    'status' => 422,
+                ];
+            }
+
+            $locked->load(['restaurantProfile', 'deliveryPartner', 'transactions']);
+            $oldStatus = $locked->status;
+            $oldTransactionIds = $this->transactionIds($locked->transactions);
+
+            if ($newStatus === Settlement::STATUS_CANCELLED) {
+                $locked->transactions()->detach();
+                $locked->forceFill([
+                    'status' => Settlement::STATUS_CANCELLED,
+                    'processed_by' => $request->user()->id,
+                    'processed_at' => null,
+                ])->save();
+
+                $this->audit->record(
+                    $request,
+                    'settlement.cancelled',
+                    'settlements',
+                    $locked,
+                    ['status' => $oldStatus, 'financial_transaction_ids' => $oldTransactionIds],
+                    ['status' => Settlement::STATUS_CANCELLED, 'financial_transaction_ids' => []]
+                );
+
+                return [
+                    'data' => $locked->refresh()->load(['restaurantProfile:id,name', 'deliveryPartner:id,user_id,vehicle_type', 'transactions']),
+                    'ledger_reconciled' => false,
+                ];
+            }
+
+            $allTransactionIds = array_values(array_unique(array_merge($oldTransactionIds, $providedTransactionIds)));
+
+            if ($allTransactionIds !== []) {
+                $transactions = FinancialTransaction::query()
+                    ->whereIn('id', $allTransactionIds)
+                    ->lockForUpdate()
+                    ->get();
+
+                $validationError = $this->validateTransactions(
+                    $transactions,
+                    $allTransactionIds,
+                    $locked->settlement_type,
+                    $locked->restaurantProfile,
+                    $locked->deliveryPartner,
+                    (float) $locked->amount,
+                    $locked->id
+                );
+
+                if ($validationError !== null) {
+                    return ['error' => $validationError, 'status' => 422];
+                }
+
+                $locked->transactions()->syncWithoutDetaching($allTransactionIds);
+            }
+
+            $locked->forceFill([
+                'status' => Settlement::STATUS_PROCESSED,
+                'processed_by' => $request->user()->id,
+                'processed_at' => now(),
+            ])->save();
+
+            $this->recordSettlementPayoutLedger($locked, $request->user()->id);
+
+            $locked->load('transactions');
+
+            $this->audit->record(
+                $request,
+                'settlement.processed',
+                'settlements',
+                $locked,
+                ['status' => $oldStatus, 'financial_transaction_ids' => $oldTransactionIds],
+                [
+                    'status' => Settlement::STATUS_PROCESSED,
+                    'financial_transaction_ids' => $this->transactionIds($locked->transactions),
+                    'ledger_reconciled' => $locked->transactions->isNotEmpty(),
+                ]
+            );
+
+            return [
+                'data' => $locked->refresh()->load(['restaurantProfile:id,name', 'deliveryPartner:id,user_id,vehicle_type', 'transactions']),
+                'ledger_reconciled' => $locked->transactions->isNotEmpty(),
+            ];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json(['message' => $result['error']], $result['status']);
+        }
+
+        return response()->json([
+            'data' => $result['data'],
+            'meta' => $this->limitationMeta($result['ledger_reconciled']),
+        ]);
+    }
+
+    public function generateWeeklyRestaurants(
+        Request $request,
+        SettlementGenerationService $generator
+    ): JsonResponse {
+        $validated = $request->validate([
+            'period_start' => ['nullable', 'date'],
+            'period_end' => ['nullable', 'date', 'after_or_equal:period_start'],
+        ]);
+
+        $start = isset($validated['period_start']) ? CarbonImmutable::parse($validated['period_start'])->startOfDay() : null;
+        $end = isset($validated['period_end']) ? CarbonImmutable::parse($validated['period_end'])->endOfDay() : null;
+
+        $created = $generator->generateWeeklyRestaurantSettlements($start, $end);
+
+        return response()->json([
+            'data' => $created,
+            'count' => $created->count(),
+        ], 201);
+    }
+
+    public function generateMonthlyRiders(
+        Request $request,
+        SettlementGenerationService $generator
+    ): JsonResponse {
+        $validated = $request->validate([
+            'period_start' => ['nullable', 'date'],
+            'period_end' => ['nullable', 'date', 'after_or_equal:period_start'],
+        ]);
+
+        $start = isset($validated['period_start']) ? CarbonImmutable::parse($validated['period_start'])->startOfDay() : null;
+        $end = isset($validated['period_end']) ? CarbonImmutable::parse($validated['period_end'])->endOfDay() : null;
+
+        $created = $generator->generateMonthlyRiderPayouts($start, $end);
+
+        return response()->json([
+            'data' => $created,
+            'count' => $created->count(),
+        ], 201);
+    }
+
+    private function recordSettlementPayoutLedger(Settlement $settlement, int $actorId): void
+    {
+        $amount = round((float) $settlement->amount, 2);
+        if ($amount <= 0) {
+            return;
+        }
+
+        $ledger = app(FinancialLedgerService::class);
+        $riderUserId = $settlement->deliveryPartner?->user_id;
+
+        $lines = match ($settlement->settlement_type) {
+            Settlement::TYPE_RESTAURANT_PAYOUT => [
+                ['account_code' => '2100', 'account_name' => 'Restaurant Payable', 'debit' => $amount, 'memo' => 'Restaurant payout '.$settlement->reference],
+                ['account_code' => '1000', 'account_name' => 'Platform Cash / Bank', 'credit' => $amount, 'memo' => 'Disbursed '.$settlement->reference],
+            ],
+            Settlement::TYPE_BIKER_PAYOUT => [
+                ['account_code' => '2200', 'account_name' => 'Rider Payable', 'debit' => $amount, 'memo' => 'Monthly rider payout '.$settlement->reference],
+                ['account_code' => '1000', 'account_name' => 'Platform Cash / Bank', 'credit' => $amount, 'memo' => 'Disbursed '.$settlement->reference],
+            ],
+            Settlement::TYPE_CASH_REMITTANCE => [
+                ['account_code' => '1000', 'account_name' => 'Platform Cash / Bank', 'debit' => $amount, 'memo' => 'Cash remittance '.$settlement->reference],
+                ['account_code' => '1020', 'account_name' => 'Rider COD Cash Held', 'credit' => $amount, 'memo' => 'Cleared '.$settlement->reference],
+            ],
+            default => [],
+        };
+
+        $txType = $settlement->settlement_type === Settlement::TYPE_CASH_REMITTANCE
+            ? FinancialTransaction::TYPE_COD_REMITTANCE
+            : FinancialTransaction::TYPE_SETTLEMENT_PAYOUT;
+
+        $ledger->record([
+            'user_id' => $riderUserId,
+            'rider_id' => $riderUserId,
+            'restaurant_profile_id' => $settlement->restaurant_profile_id,
+            'transaction_type' => $txType,
+            'amount' => $amount,
+            'reference' => 'PAYOUT-'.$settlement->reference,
+            'idempotency_key' => 'settlement:'.$settlement->id.':payout',
+            'source_type' => Settlement::class,
+            'source_id' => $settlement->id,
+            'description' => 'Processed settlement '.$settlement->reference,
+            'created_by' => $actorId,
+        ], $lines);
+    }
+
+    /**
+     * @param  Collection<int, FinancialTransaction>  $transactions
+     * @param  list<int>  $requestedIds
+     */
+    private function validateTransactions(
+        Collection $transactions,
+        array $requestedIds,
+        string $settlementType,
+        ?RestaurantProfile $restaurant,
+        ?DeliveryPartnerProfile $partner,
+        float $settlementAmount,
+        ?int $currentSettlementId
+    ): ?string {
+        if ($transactions->count() !== count($requestedIds)) {
+            return 'One or more selected financial transactions could not be found.';
+        }
+
+        $linkedElsewhere = DB::table('settlement_transactions')
+            ->whereIn('financial_transaction_id', $requestedIds)
+            ->when($currentSettlementId !== null, fn ($query) => $query->where('settlement_id', '!=', $currentSettlementId))
+            ->pluck('financial_transaction_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if ($linkedElsewhere !== []) {
+            return 'One or more selected financial transactions are already linked to another settlement.';
+        }
+
+        foreach ($transactions as $transaction) {
+            if (! $this->transactionMatchesRecipient($transaction, $settlementType, $restaurant, $partner)) {
+                return 'One or more selected financial transactions do not match the settlement recipient or type.';
+            }
+        }
+
+        $transactionTotal = round($transactions->sum(fn (FinancialTransaction $transaction) => (float) $transaction->amount), 2);
+
+        if (abs($transactionTotal - round($settlementAmount, 2)) > 0.001) {
+            return "Selected financial transactions total {$transactionTotal}, which does not match the settlement amount of {$settlementAmount}.";
+        }
+
+        return null;
+    }
+
+    private function transactionMatchesRecipient(
+        FinancialTransaction $transaction,
+        string $settlementType,
+        ?RestaurantProfile $restaurant,
+        ?DeliveryPartnerProfile $partner
+    ): bool {
+        if ($settlementType === Settlement::TYPE_RESTAURANT_PAYOUT) {
+            if (! $restaurant) {
+                return false;
+            }
+
+            if ($transaction->restaurant_profile_id !== null) {
+                return (int) $transaction->restaurant_profile_id === (int) $restaurant->id;
+            }
+
+            return $transaction->user_id !== null && (int) $transaction->user_id === (int) $restaurant->user_id;
+        }
+
+        if (! $partner) {
+            return false;
+        }
+
+        return $transaction->user_id !== null && (int) $transaction->user_id === (int) $partner->user_id;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function settlementTypes(): array
+    {
+        return [
+            Settlement::TYPE_RESTAURANT_PAYOUT,
+            Settlement::TYPE_BIKER_PAYOUT,
+            Settlement::TYPE_CASH_REMITTANCE,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, FinancialTransaction>  $transactions
+     * @return list<int>
+     */
+    private function transactionIds(Collection $transactions): array
+    {
+        return $transactions
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->sort()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function limitationMeta(bool $ledgerReconciled): array
+    {
+        return [
+            'payout_execution' => 'manual',
+            'ledger_reconciled' => $ledgerReconciled,
+            'note' => $ledgerReconciled
+                ? 'Settlement status is a bookkeeping record. This API does not execute an external payout; reconcile the recorded payout reference separately.'
+                : 'No financial transactions are linked to this settlement. This API does not execute an external payout; ledger reconciliation is incomplete.',
+        ];
     }
 }

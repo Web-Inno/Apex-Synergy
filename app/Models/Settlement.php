@@ -11,6 +11,18 @@ class Settlement extends Model
 {
     use HasFactory;
 
+    public const STATUS_PENDING = 'pending';
+
+    public const STATUS_PROCESSED = 'processed';
+
+    public const STATUS_CANCELLED = 'cancelled';
+
+    public const TYPE_RESTAURANT_PAYOUT = 'restaurant_payout';
+
+    public const TYPE_BIKER_PAYOUT = 'biker_payout';
+
+    public const TYPE_CASH_REMITTANCE = 'cash_remittance';
+
     protected $fillable = [
         'restaurant_profile_id',
         'delivery_partner_id',
@@ -18,14 +30,19 @@ class Settlement extends Model
         'amount',
         'status',
         'reference',
+        'period_start',
+        'period_end',
         'processed_by',
         'processed_at',
+        'notes',
     ];
 
     protected function casts(): array
     {
         return [
             'amount' => 'decimal:2',
+            'period_start' => 'datetime',
+            'period_end' => 'datetime',
             'processed_at' => 'datetime',
         ];
     }
@@ -48,5 +65,15 @@ class Settlement extends Model
     public function transactions(): BelongsToMany
     {
         return $this->belongsToMany(FinancialTransaction::class, 'settlement_transactions');
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === self::STATUS_PENDING;
+    }
+
+    public function isTerminal(): bool
+    {
+        return in_array($this->status, [self::STATUS_PROCESSED, self::STATUS_CANCELLED], true);
     }
 }

@@ -47,7 +47,7 @@ return [
 
     'sms' => [
         // "log" writes SMS messages to storage/logs/laravel.log for local dev.
-        // Set SMS_DRIVER=twilio and fill the Twilio values below for real SMS.
+        // Set SMS_DRIVER=twilio or SMS_DRIVER=textbee and fill the values below for real SMS.
         'driver' => env('SMS_DRIVER', 'log'),
 
         'twilio' => [

@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Events\OrderStatusUpdated;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Campaigns\VoucherLifecycleService;
+use App\Services\Finance\OrderEarningsService;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -77,6 +79,18 @@ class OrderStatusService
             ]);
 
             $locked->loadMissing('branch');
+
+            if (in_array($newStatus, ['cancelled', 'rejected', 'failed'], true)) {
+                app(VoucherLifecycleService::class)->releaseForOrder(
+                    $locked,
+                    $remarks ?? "Order {$newStatus}",
+                    $actor?->id
+                );
+            }
+
+            if ($newStatus === 'completed') {
+                app(OrderEarningsService::class)->postCompletionEarnings($locked, $actor?->id);
+            }
 
             OrderStatusUpdated::dispatch(
                 $locked,

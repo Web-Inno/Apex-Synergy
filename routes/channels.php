@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Broadcast;
 
 Broadcast::channel('orders.{order}', function (User $user, Order $order): bool {
-    if ($user->hasRole('admin')) {
+    if ($user->hasRole('admin') && $user->hasPermission('orders.track')) {
         return true;
     }
 
@@ -33,5 +33,6 @@ Broadcast::channel('delivery-partners.{deliveryPartnerProfile}', function (User 
 });
 
 Broadcast::channel('dispatch.admin', function (User $user): bool {
-    return $user->hasRole('admin') && $user->hasPermission('deliveries.assign');
+    return $user->hasRole('admin')
+        && ($user->hasPermission('deliveries.assign') || $user->hasPermission('orders.track'));
 });
