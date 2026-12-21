@@ -1,96 +1,3 @@
-<<<<<<< HEAD:resources/views/pages/public/landing-page.blade.php
-<x-public-layout active-nav="home">
-<div
-    x-data="{
-        activeCategory: 'all',
-        categories: [
-            { id: 'all', name: 'All Cravings', count: '6 Collections', image: null },
-            { id: 'rice', name: 'Rice Bowls', count: 'Warm & Hearty', image: '{{ asset('images/huhu-food-rice.jpg') }}' },
-            { id: 'noodles', name: 'Noodles & Soup', count: 'Freshly Simmered', image: '{{ asset('images/huhu-food-noodles.jpg') }}' },
-            { id: 'local', name: 'Local Favorites', count: 'City Classics', image: '{{ asset('images/huhu-food-local.jpg') }}' },
-            { id: 'healthy', name: 'Healthy Bowls', count: 'Light & Crisp', image: '{{ asset('images/huhu-food-healthy.jpg') }}' },
-            { id: 'bakery', name: 'Bakery & Cafe', count: 'Sweet & Fresh', image: '{{ asset('images/huhu-food-bakery.jpg') }}' },
-            { id: 'drinks', name: 'Drinks & Tea', count: 'Chilled & Brewed', image: '{{ asset('images/huhu-food-drinks.jpg') }}' },
-        ],
-        restaurants: [
-            {
-                name: 'Golden Bowl Kitchen',
-                dishName: 'Golden Teriyaki Rice Bowl',
-                price: '$8.50',
-                image: '{{ asset('images/huhu-food-rice.jpg') }}',
-                category: 'rice',
-                categoryLabel: 'Rice Bowls',
-                eta: '15–25 min',
-                rating: '4.9',
-                badge: 'Popular Pick',
-                tagline: 'Signature warm rice bowls, savory glazes, and comforting home-style meals.',
-            },
-            {
-                name: 'Sunny Noodle House',
-                dishName: 'Hand-Pulled Noodle Soup',
-                price: '$9.20',
-                image: '{{ asset('images/huhu-food-noodles.jpg') }}',
-                category: 'noodles',
-                categoryLabel: 'Noodles & Soup',
-                eta: '20–30 min',
-                rating: '4.8',
-                badge: 'Fast Prep',
-                tagline: 'Hand-pulled noodles, rich slow-simmered broths, and aromatic stir-fries.',
-            },
-            {
-                name: 'Spice Street Kitchen',
-                dishName: 'Sizzling Street Platter',
-                price: '$10.90',
-                image: '{{ asset('images/huhu-food-local.jpg') }}',
-                category: 'local',
-                categoryLabel: 'Local Favorites',
-                eta: '18–28 min',
-                rating: '4.9',
-                badge: 'Top Rated',
-                tagline: 'Beloved neighborhood recipes cooked fresh to order every day.',
-            },
-            {
-                name: 'Fresh Leaf Bistro',
-                dishName: 'Avocado Harvest Bowl',
-                price: '$8.90',
-                image: '{{ asset('images/huhu-food-healthy.jpg') }}',
-                category: 'healthy',
-                categoryLabel: 'Healthy Bowls',
-                eta: '15–20 min',
-                rating: '4.8',
-                badge: 'Fresh Daily',
-                tagline: 'Crisp seasonal greens, warm grains, and vibrant house-made dressings.',
-            },
-            {
-                name: 'Morning Crumb Bakery',
-                dishName: 'Butter Croissant & Latte',
-                price: '$6.80',
-                image: '{{ asset('images/huhu-food-bakery.jpg') }}',
-                category: 'bakery',
-                categoryLabel: 'Bakery & Cafe',
-                eta: '12–22 min',
-                rating: '4.9',
-                badge: 'Freshly Baked',
-                tagline: 'Artisanal pastries, toasted sandwiches, and smooth specialty coffee.',
-            },
-            {
-                name: 'Citrus & Tea Bar',
-                dishName: 'Iced Citrus Fruit Tea',
-                price: '$4.90',
-                image: '{{ asset('images/huhu-food-drinks.jpg') }}',
-                category: 'drinks',
-                categoryLabel: 'Drinks & Tea',
-                eta: '10–18 min',
-                rating: '4.7',
-                badge: 'Quick Sip',
-                tagline: 'Hand-shaken fruit teas, cold brews, and refreshing seasonal coolers.',
-            },
-        ],
-        get filteredRestaurants() {
-            if (this.activeCategory === 'all') return this.restaurants;
-            return this.restaurants.filter((r) => r.category === this.activeCategory);
-        }
-=======
 @php
     $dashboardUrl = url('/dashboard');
     if (auth()->check() && method_exists(auth()->user(), 'dashboardRoute')) {
@@ -101,23 +8,8 @@
     }
 @endphp
 
-<div
-    x-data="{
-        mobileMenuOpen: false,
-        moreMenuOpen: false,
-        activeNav: 'home',
->>>>>>> 04ff9efe75feb20377ee063d686ba35dbd14f1f2:resources/views/components/landing-page.blade.php
-    }"
->
-<<<<<<< HEAD:resources/views/pages/public/landing-page.blade.php
-=======
-    {{-- =========================================================
-         1. FLOATING PILL NAVIGATION (Shared Public Navbar)
-    ========================================================== --}}
-    <x-navbar />
-
-    <main class="flex-1">
->>>>>>> 04ff9efe75feb20377ee063d686ba35dbd14f1f2:resources/views/components/landing-page.blade.php
+<x-public-layout active-nav="home">
+    <div>
         {{-- =========================================================
              2. HERO SECTION (#home) — EXPRESS DELIVERY ROUTE STAGE
         ========================================================== --}}
@@ -911,6 +803,16 @@
                                     </span>
                                 </div>
                             </div>
+
+                            <div class="mt-6">
+                                <a
+                                    href="{{ route('about') }}"
+                                    class="inline-flex items-center gap-2 text-sm font-bold text-[#171717] hover:text-[#FF665F] underline underline-offset-4 decoration-[#FFD900] decoration-2 transition-colors"
+                                >
+                                    <span>Learn More About HuHu</span>
+                                    <span aria-hidden="true">&rarr;</span>
+                                </a>
+                            </div>
                         </div>
 
                         {{-- Right Staggered 4-Pillar 3D Tactile Bento Grid --}}
@@ -935,21 +837,6 @@
                                     Smart rider dispatch gets meals from kitchen to your doorstep hot and fresh.
                                 </p>
                             </div>
-<<<<<<< HEAD:resources/views/pages/public/landing-page.blade.php
-=======
-                        </div>
-
-                        <div class="mt-6">
-                            <a
-                                href="{{ route('about') }}"
-                                class="inline-flex items-center gap-2 text-sm font-bold text-[#171717] hover:text-[#FF665F] underline underline-offset-4 decoration-[#FFD900] decoration-2 transition-colors"
-                            >
-                                <span>Learn More About HuHu</span>
-                                <span aria-hidden="true">&rarr;</span>
-                            </a>
-                        </div>
-                    </div>
->>>>>>> 04ff9efe75feb20377ee063d686ba35dbd14f1f2:resources/views/components/landing-page.blade.php
 
                             {{-- Pillar 02: Ceramic 3D White Card with Live Coral Beacon (Staggered) --}}
                             <div class="group relative overflow-hidden sm:mt-6 rounded-[26px] bg-[#FFFDF8] border-2 border-[#ECE8DE] p-6 shadow-[0_6px_0_#E6DFCE,0_16px_26px_-10px_rgba(23,23,23,0.10)] hover:border-[#FFD900] hover:-translate-y-1.5 transition-all duration-300">
@@ -1158,14 +1045,5 @@
                 </div>
             </div>
         </section>
-<<<<<<< HEAD:resources/views/pages/public/landing-page.blade.php
-=======
-    </main>
-
-    {{-- =========================================================
-         9. FOOTER & MOBILE NAVIGATION (Shared Public Components)
-    ========================================================== --}}
-    <x-footer />
-    <x-mobile-navbar />
->>>>>>> 04ff9efe75feb20377ee063d686ba35dbd14f1f2:resources/views/components/landing-page.blade.php
-</div>
+    </div>
+</x-public-layout>

@@ -36,11 +36,7 @@ use Illuminate\Support\Facades\Route;
 
 // Public pages & directory endpoints
 Route::get('/', function () {
-<<<<<<< HEAD
     return view('pages.public.landing-page');
-=======
-    return view('pages.public.home');
->>>>>>> 04ff9efe75feb20377ee063d686ba35dbd14f1f2
 })->name('home');
 
 Route::get('/restaurants', function (Request $request, RestaurantController $controller) {

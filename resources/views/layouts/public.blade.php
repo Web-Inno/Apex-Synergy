@@ -17,17 +17,7 @@
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-<<<<<<< HEAD
     <body class="font-sans text-[#171717] bg-[#FFFDF8] antialiased overflow-x-clip selection:bg-[#FFD900] selection:text-[#171717]">
-        <div
-            x-data="huhuAuthFlow({
-                loginUrl: @js(Route::has('login') ? route('login') : '/login'),
-                registerUrl: @js(Route::has('register') ? route('register') : '/register'),
-                hasRegisterErrors: @js($errors->any()),
-            })"
-            @hashchange.window="syncStepFromHash()"
-=======
-    <body class="font-sans text-[#171717] bg-[#FFFDF8] antialiased selection:bg-[#FFD900] selection:text-[#171717]">
         @php
             $resolvedActiveNav = $activeNav ?? 'home';
             if ($resolvedActiveNav === 'home') {
@@ -40,17 +30,14 @@
                 }
             }
         @endphp
+
         <div
-            x-data="{
-                mobileMenuOpen: false,
-                moreMenuOpen: false,
-                activeNav: @js($resolvedActiveNav),
-                openRoleSelection() {
-                    window.location.href = @js(Route::has('home') ? route('home') . '#choose-role' : '/#choose-role');
-                },
-            }"
-            class="min-h-screen w-full bg-[#FFFDF8] text-[#171717] flex flex-col overflow-x-clip"
->>>>>>> 04ff9efe75feb20377ee063d686ba35dbd14f1f2
+            x-data="huhuAuthFlow({
+                loginUrl: @js(Route::has('login') ? route('login') : '/login'),
+                registerUrl: @js(Route::has('register') ? route('register') : '/register'),
+                hasRegisterErrors: @js($errors->any()),
+            })"
+            @hashchange.window="syncStepFromHash()"
         >
             {{-- =========================================================
                  PUBLIC PAGE SHELL (Navbar + Page Slot + Footer + Mobile Navbar)
@@ -63,7 +50,7 @@
                 x-data="{
                     mobileMenuOpen: false,
                     moreMenuOpen: false,
-                    activeNav: @js($activeNav ?? 'home'),
+                    activeNav: @js($resolvedActiveNav),
                 }"
                 class="min-h-screen w-full bg-[#FFFDF8] text-[#171717] flex flex-col overflow-x-clip"
             >
