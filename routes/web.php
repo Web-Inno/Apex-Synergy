@@ -39,6 +39,7 @@ use App\Http\Controllers\Restaurant\MenuCategoryController;
 use App\Http\Controllers\Restaurant\MenuItemController;
 use App\Http\Controllers\Restaurant\RestaurantBranchController;
 use App\Http\Controllers\Restaurant\RestaurantOrderController;
+use App\Http\Controllers\Restaurant\RestaurantPageController;
 use App\Http\Controllers\Restaurant\SubscriptionController;
 use App\Http\Controllers\RestaurantController;
 use App\Http\Controllers\SupportTicketController;
@@ -236,6 +237,48 @@ Route::middleware(['auth', 'account.active', 'role:customer'])
 | 3. Restaurant Owner Routes
 |--------------------------------------------------------------------------
 */
+
+// Restaurant Partner frontend Blade pages (GET-only; separate from /restaurant/* JSON APIs)
+Route::middleware(['auth', 'account.active', 'role:restaurant'])
+    ->prefix('partner')
+    ->name('restaurant.pages.')
+    ->group(function () {
+        Route::get('/dashboard', [RestaurantPageController::class, 'dashboard'])->name('dashboard');
+
+        Route::get('/orders', [RestaurantPageController::class, 'ordersIndex'])->name('orders.index');
+        Route::get('/orders/{order}', [RestaurantPageController::class, 'ordersShow'])
+            ->whereNumber('order')
+            ->name('orders.show');
+
+        Route::get('/menu', [RestaurantPageController::class, 'menuIndex'])->name('menu.index');
+        Route::get('/menu/create', [RestaurantPageController::class, 'menuCreate'])->name('menu.create');
+        Route::get('/menu/{menuItem}', [RestaurantPageController::class, 'menuShow'])
+            ->whereNumber('menuItem')
+            ->name('menu.show');
+        Route::get('/menu/{menuItem}/edit', [RestaurantPageController::class, 'menuEdit'])
+            ->whereNumber('menuItem')
+            ->name('menu.edit');
+
+        Route::get('/branches', [RestaurantPageController::class, 'branchesIndex'])->name('branches.index');
+        Route::get('/branches/create', [RestaurantPageController::class, 'branchesCreate'])->name('branches.create');
+        Route::get('/branches/{branch}', [RestaurantPageController::class, 'branchesShow'])
+            ->whereNumber('branch')
+            ->name('branches.show');
+        Route::get('/branches/{branch}/edit', [RestaurantPageController::class, 'branchesEdit'])
+            ->whereNumber('branch')
+            ->name('branches.edit');
+
+        Route::get('/subscriptions', [RestaurantPageController::class, 'subscriptionsIndex'])->name('subscriptions.index');
+        Route::get('/subscriptions/{subscription}', [RestaurantPageController::class, 'subscriptionsShow'])
+            ->whereNumber('subscription')
+            ->name('subscriptions.show');
+
+        Route::get('/earnings', [RestaurantPageController::class, 'earningsIndex'])->name('earnings.index');
+        Route::get('/reviews', [RestaurantPageController::class, 'reviewsIndex'])->name('reviews.index');
+
+        Route::get('/profile', [RestaurantPageController::class, 'profileShow'])->name('profile.show');
+        Route::get('/profile/edit', [RestaurantPageController::class, 'profileEdit'])->name('profile.edit');
+    });
 
 Route::middleware(['auth', 'account.active', 'role:restaurant'])
     ->prefix('restaurant')
