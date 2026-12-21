@@ -1,27 +1,43 @@
 <x-guest-layout>
-    <div class="mb-4 text-sm text-gray-600 dark:text-gray-400">
-        {{ __('This is a secure area of the application. Please confirm your password before continuing.') }}
-    </div>
+    <x-slot name="title">Confirm Password — HuHu Food Delivery</x-slot>
 
-    <form method="POST" action="{{ route('password.confirm') }}">
-        @csrf
-
-        <!-- Password -->
-        <div>
-            <x-input-label for="password" :value="__('Password')" />
-
-            <x-text-input id="password" class="block mt-1 w-full"
-                            type="password"
-                            name="password"
-                            required autocomplete="current-password" />
-
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
+    <x-auth-layout
+        tagline="Fast Delivery, Happy Moments!"
+        subtitle="Please confirm your password to continue safely."
+    >
+        <div class="text-center md:text-left mb-6">
+            <h1 class="font-display font-bold text-2xl md:text-[28px] leading-tight text-[#171717]">
+                Confirm Password
+            </h1>
+            <p class="mt-2 text-sm text-[#777777] leading-relaxed">
+                {{ __('This is a secure area of the application. Please confirm your password before continuing.') }}
+            </p>
         </div>
 
-        <div class="flex justify-end mt-4">
-            <x-primary-button>
+        <form method="POST" action="{{ route('password.confirm') }}" class="space-y-5">
+            @csrf
+
+            <div>
+                <x-password-input
+                    id="password"
+                    name="password"
+                    label="Password"
+                    placeholder="Password"
+                    :required="true"
+                    autocomplete="current-password"
+                    :has-error="$errors->has('password')"
+                />
+                @if ($errors->has('password'))
+                    <p class="mt-1.5 text-xs font-semibold text-[#FF665F]" role="alert">{{ $errors->first('password') }}</p>
+                @endif
+            </div>
+
+            <button
+                type="submit"
+                class="w-full inline-flex items-center justify-center rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] active:scale-[0.99] text-white font-bold text-sm sm:text-[15px] py-3.5 px-6 shadow-huhu-btn transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-2"
+            >
                 {{ __('Confirm') }}
-            </x-primary-button>
-        </div>
-    </form>
+            </button>
+        </form>
+    </x-auth-layout>
 </x-guest-layout>

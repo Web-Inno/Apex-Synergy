@@ -1,3 +1,105 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+    }
+
+    body {
+        color: #171717;
+        background-color: #FFFDF8;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+}
+
+@keyframes huhuRiderEnter {
+    0% {
+        opacity: 0;
+        transform: translateX(-28px) translateY(8px) scale(0.96);
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(0) translateY(0) scale(1);
+    }
+}
+
+@keyframes huhuRiderFloat {
+    0%, 100% {
+        transform: translateY(0px) rotate(0deg);
+    }
+    50% {
+        transform: translateY(-7px) rotate(-0.6deg);
+    }
+}
+
+@keyframes huhuFloatDot {
+    0%, 100% {
+        transform: translateY(0px);
+    }
+    50% {
+        transform: translateY(-8px);
+    }
+}
+
+@keyframes huhuCardEnter {
+    0% {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes huhuSpeedPulse {
+    0%, 100% {
+        opacity: 0.45;
+        transform: translateX(0);
+    }
+    50% {
+        opacity: 0.92;
+        transform: translateX(-7px);
+    }
+}
+
+.huhu-rider-enter {
+    animation: huhuRiderEnter 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.huhu-rider-float {
+    animation: huhuRiderFloat 4.2s ease-in-out 0.7s infinite;
+}
+
+.huhu-float-slow {
+    animation: huhuFloatDot 4.8s ease-in-out infinite;
+}
+
+.huhu-float-delayed {
+    animation: huhuFloatDot 5.6s ease-in-out 1.2s infinite;
+}
+
+.huhu-card-enter {
+    animation: huhuCardEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.huhu-speed-line {
+    animation: huhuSpeedPulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .huhu-rider-enter,
+    .huhu-rider-float,
+    .huhu-float-slow,
+    .huhu-float-delayed,
+    .huhu-card-enter,
+    .huhu-speed-line {
+        animation: none !important;
+        transition: none !important;
+    }
+}

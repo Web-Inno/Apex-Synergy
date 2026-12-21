@@ -60,34 +60,22 @@ class SocialAuthController extends Controller
             return $this->failed('Google did not return an email address for this account.');
         }
 
-        $providerId = $socialUser->getId();
-        $email = strtolower($email);
+        $user = User::updateOrCreate(
+            ['email' => strtolower($email)],
+            [
+                'name' => $socialUser->getName() ?: $socialUser->getNickname() ?: 'User',
+                'provider' => $provider,
+                'provider_id' => $socialUser->getId(),
+                'avatar' => $socialUser->getAvatar(),
+            ]
+        );
 
-        $user = $this->findUser($provider, $providerId, $email);
-
-        if ($user && $user->status !== 'active') {
-            return $this->failed('This account is not active. Please contact support.');
+        if (! $user->email_verified_at) {
+            $user->forceFill(['email_verified_at' => now()])->save();
         }
 
-        $user ??= User::create([
-            'name' => $socialUser->getName() ?: $socialUser->getNickname() ?: 'User',
-            'email' => $email,
-            'provider' => $provider,
-            'provider_id' => $providerId,
-            'avatar' => $socialUser->getAvatar(),
-        ]);
-
-        // forceFill: these are internal fields and must never be mass
-        // assignable from request input.
-        $user->forceFill([
-            'provider' => $provider,
-            'provider_id' => $providerId,
-            // Only fill the avatar when we do not already have one, so we
-            // never clobber a value the user set themselves.
-            'avatar' => $user->avatar ?: $socialUser->getAvatar(),
-            'email_verified_at' => $user->email_verified_at ?? now(),
-            'last_login_at' => now(),
-        ])->save();
+        $user->ensureCustomerRoleAndProfile();
+        $user->recordLogin();
 
         Auth::login($user, remember: true);
         $request->session()->regenerate();
