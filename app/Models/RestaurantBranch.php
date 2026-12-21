@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class RestaurantBranch extends Model
 {
@@ -21,6 +22,7 @@ class RestaurantBranch extends Model
         'township',
         'latitude',
         'longitude',
+        'delivery_radius_km',
         'business_document',
         'minimum_order_amount',
         'average_preparation_time',
@@ -36,6 +38,7 @@ class RestaurantBranch extends Model
         return [
             'latitude' => 'decimal:7',
             'longitude' => 'decimal:7',
+            'delivery_radius_km' => 'decimal:2',
             'minimum_order_amount' => 'decimal:2',
             'average_preparation_time' => 'integer',
             'is_main' => 'boolean',
@@ -51,6 +54,16 @@ class RestaurantBranch extends Model
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function hours(): HasMany
+    {
+        return $this->hasMany(RestaurantHour::class);
+    }
+
+    public function menuOverrides(): HasMany
+    {
+        return $this->hasMany(BranchMenuItem::class);
     }
 
     public function isApproved(): bool
