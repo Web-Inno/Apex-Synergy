@@ -2,26 +2,47 @@
 
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RestaurantController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('welcome');
+    return view('pages.public.home');
 })->name('home');
 
-Route::get('/restaurants', [RestaurantController::class, 'index'])->name('restaurants.index');
+Route::get('/restaurants', function (Request $request, RestaurantController $controller) {
+    if ($request->expectsJson()) {
+        return $controller->index();
+    }
 
-Route::get('/about-us', function () {
-    return response()->json([
-        'page' => 'about',
-        'message' => 'About us page route ready.',
+    return view('pages.public.restaurants.index');
+})->name('restaurants.index');
+
+Route::get('/restaurants/{slug}', function (string $slug) {
+    return view('pages.public.restaurants.show', [
+        'slug' => $slug,
     ]);
+})->name('restaurants.show');
+
+Route::get('/about-us', function (Request $request) {
+    if ($request->expectsJson()) {
+        return response()->json([
+            'page' => 'about',
+            'message' => 'About us page route ready.',
+        ]);
+    }
+
+    return view('pages.public.about');
 })->name('about');
 
-Route::get('/contact-us', function () {
-    return response()->json([
-        'page' => 'contact',
-        'message' => 'Contact us page route ready.',
-    ]);
+Route::get('/contact-us', function (Request $request) {
+    if ($request->expectsJson()) {
+        return response()->json([
+            'page' => 'contact',
+            'message' => 'Contact us page route ready.',
+        ]);
+    }
+
+    return view('pages.public.contact');
 })->name('contact');
 
 Route::get('/dashboard', function () {
