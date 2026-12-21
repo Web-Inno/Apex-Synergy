@@ -1,0 +1,206 @@
+<?php
+
+namespace App\Http\Controllers\Delivery;
+
+use App\Events\DeliveryPartnerAssigned;
+use App\Http\Controllers\Controller;
+use App\Models\Delivery;
+use App\Models\DeliveryPartnerProfile;
+use App\Models\DeliveryRequest;
+use App\Models\Order;
+use App\Notifications\OrderStatusNotification;
+use App\Services\DeliveryDispatchService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+class DeliveryRequestController extends Controller
+{
+    public function dispatchNearby(Request $request, Order $order, DeliveryDispatchService $dispatchService): JsonResponse
+    {
+        $maxRadius = (float) config('location.max_search_radius_km', 50.0);
+
+        $validated = $request->validate([
+            'radius_km' => ['nullable', 'numeric', 'min:0.5', 'max:'.$maxRadius],
+        ]);
+
+        if ($order->delivery()->exists()) {
+            return response()->json([
+                'message' => 'This order already has an assigned delivery partner.',
+            ], 422);
+        }
+
+        $offers = $dispatchService->dispatchForOrder(
+            $order,
+            isset($validated['radius_km']) ? (float) $validated['radius_km'] : null
+        );
+
+        return response()->json([
+            'data' => $offers,
+            'meta' => [
+                'offers_sent' => $offers->count(),
+                'dispatch_radius_km' => (float) ($validated['radius_km'] ?? config('location.dispatch_radius_km', 5.0)),
+            ],
+        ], 201);
+    }
+
+    public function offer(Request $request, Order $order): JsonResponse
+    {
+        $validated = $request->validate([
+            'delivery_partner_id' => ['required', 'integer', 'exists:delivery_partner_profiles,id'],
+            'expires_in_seconds' => ['nullable', 'integer', 'min:15', 'max:600'],
+        ]);
+
+        $partner = DeliveryPartnerProfile::query()->findOrFail($validated['delivery_partner_id']);
+
+        if (! $partner->isApproved()) {
+            return response()->json([
+                'message' => 'Delivery partner is not approved.',
+            ], 422);
+        }
+
+        $ttl = $validated['expires_in_seconds'] ?? (int) config('location.offer_ttl_seconds', 60);
+
+        $deliveryRequest = DeliveryRequest::create([
+            'order_id' => $order->id,
+            'delivery_partner_id' => $partner->id,
+            'status' => 'pending',
+            'offered_at' => now(),
+            'expires_at' => now()->addSeconds($ttl),
+        ]);
+
+        return response()->json(['data' => $deliveryRequest], 201);
+    }
+
+    /**
+     * List pending offers for the authenticated partner.
+     * Deliberately omits customer full address and phone prior to assignment.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $profile = $request->user()?->deliveryPartnerProfile;
+        abort_if(! $profile, 404, 'Delivery partner profile not found.');
+
+        $requests = DeliveryRequest::query()
+            ->where('delivery_partner_id', $profile->id)
+            ->with([
+                'order:id,order_number,restaurant_branch_id,delivery_fee,order_status',
+                'order.branch:id,name,address,city,township,latitude,longitude',
+            ])
+            ->latest('offered_at')
+            ->get()
+            ->map(fn (DeliveryRequest $req) => [
+                'id' => $req->id,
+                'status' => $req->status,
+                'offered_at' => $req->offered_at?->toIso8601String(),
+                'expires_at' => $req->expires_at?->toIso8601String(),
+                'order' => [
+                    'id' => $req->order->id,
+                    'order_number' => $req->order->order_number,
+                    'delivery_fee' => (float) $req->order->delivery_fee,
+                    'order_status' => $req->order->order_status,
+                    'branch' => $req->order->branch,
+                ],
+            ]);
+
+        return response()->json(['data' => $requests]);
+    }
+
+    public function respond(Request $request, DeliveryRequest $deliveryRequest): JsonResponse
+    {
+        $profile = $request->user()?->deliveryPartnerProfile;
+        abort_if(! $profile || $deliveryRequest->delivery_partner_id !== $profile->id, 403);
+
+        $validated = $request->validate([
+            'action' => ['required', 'string', Rule::in(['accepted', 'rejected'])],
+        ]);
+
+        $result = DB::transaction(function () use ($deliveryRequest, $profile, $validated) {
+            $locked = DeliveryRequest::query()
+                ->whereKey($deliveryRequest->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->status !== 'pending') {
+                return ['error' => 'This delivery request is no longer pending.', 'status' => 422];
+            }
+
+            if ($locked->expires_at !== null && $locked->expires_at->isPast()) {
+                $locked->forceFill(['status' => 'expired', 'responded_at' => now()])->save();
+
+                return ['error' => 'This delivery request has expired.', 'status' => 422];
+            }
+
+            if ($validated['action'] === 'rejected') {
+                $locked->forceFill(['status' => 'rejected', 'responded_at' => now()])->save();
+
+                return ['data' => $locked->refresh()];
+            }
+
+            // Lock the parent order row so concurrent accepts can assign at most one partner.
+            $lockedOrder = Order::query()
+                ->whereKey($locked->order_id)
+                ->lockForUpdate()
+                ->with(['branch.restaurantProfile.user', 'customer'])
+                ->firstOrFail();
+
+            if ($lockedOrder->delivery()->exists()) {
+                $locked->forceFill(['status' => 'cancelled', 'responded_at' => now()])->save();
+
+                return ['error' => 'This order has already been assigned.', 'status' => 409];
+            }
+
+            $locked->forceFill(['status' => 'accepted', 'responded_at' => now()])->save();
+
+            DeliveryRequest::query()
+                ->where('order_id', $lockedOrder->id)
+                ->whereKeyNot($locked->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'cancelled']);
+
+            $delivery = Delivery::create([
+                'order_id' => $lockedOrder->id,
+                'tracking_token' => 'TRK-'.Str::upper(Str::random(24)),
+                'delivery_partner_id' => $profile->id,
+                'status' => 'accepted',
+                'delivery_earning' => $lockedOrder->delivery_fee,
+                'cash_collected' => $lockedOrder->payment_method === 'cash_on_delivery' ? $lockedOrder->total_amount : 0,
+                'assigned_at' => now(),
+                'accepted_at' => now(),
+            ]);
+
+            $delivery->setRelation('deliveryPartner', $profile);
+            $restaurantProfileId = $lockedOrder->branch->restaurant_profile_id;
+
+            DB::afterCommit(function () use ($delivery, $lockedOrder, $restaurantProfileId, $profile) {
+                DeliveryPartnerAssigned::dispatch($delivery, $restaurantProfileId);
+
+                $lockedOrder->customer?->notify(new OrderStatusNotification(
+                    $lockedOrder,
+                    'Delivery partner assigned',
+                    "A delivery partner has accepted order {$lockedOrder->order_number}."
+                ));
+                $lockedOrder->branch->restaurantProfile->user?->notify(new OrderStatusNotification(
+                    $lockedOrder,
+                    'Delivery partner assigned',
+                    "A delivery partner is on the way to pick up order {$lockedOrder->order_number}."
+                ));
+                $profile->user?->notify(new OrderStatusNotification(
+                    $lockedOrder,
+                    'Delivery confirmed',
+                    "You are assigned to order {$lockedOrder->order_number}."
+                ));
+            });
+
+            return ['data' => $locked->refresh(), 'delivery' => $delivery];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json(['message' => $result['error']], $result['status']);
+        }
+
+        return response()->json($result);
+    }
+}

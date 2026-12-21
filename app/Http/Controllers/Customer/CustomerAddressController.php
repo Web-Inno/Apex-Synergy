@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Http\Controllers\Customer;
+
+use App\Http\Controllers\Controller;
+use App\Models\CustomerAddress;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class CustomerAddressController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $addresses = $request->user()
+            ->customerAddresses()
+            ->orderByDesc('is_default')
+            ->latest()
+            ->get();
+
+        return response()->json(['data' => $addresses]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'label' => ['sometimes', 'string', 'max:50'],
+            'recipient_name' => ['required', 'string', 'max:150'],
+            'contact_phone' => ['required', 'string', 'max:20'],
+            'address_line' => ['required', 'string', 'max:1000'],
+            'city' => ['required', 'string', 'max:100'],
+            'township' => ['nullable', 'string', 'max:100'],
+            'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
+            'delivery_instructions' => ['nullable', 'string', 'max:500'],
+            'is_default' => ['sometimes', 'boolean'],
+        ]);
+
+        $address = DB::transaction(function () use ($request, $validated) {
+            $user = $request->user();
+            $makeDefault = (bool) ($validated['is_default'] ?? ! $user->customerAddresses()->exists());
+
+            if ($makeDefault) {
+                $user->customerAddresses()->update(['is_default' => false]);
+            }
+
+            return $user->customerAddresses()->create([
+                ...$validated,
+                'is_default' => $makeDefault,
+            ]);
+        });
+
+        return response()->json(['data' => $address], 201);
+    }
+
+    public function update(Request $request, CustomerAddress $address): JsonResponse
+    {
+        abort_unless($address->user_id === $request->user()->id, 403);
+
+        $validated = $request->validate([
+            'label' => ['sometimes', 'string', 'max:50'],
+            'recipient_name' => ['sometimes', 'required', 'string', 'max:150'],
+            'contact_phone' => ['sometimes', 'required', 'string', 'max:20'],
+            'address_line' => ['sometimes', 'required', 'string', 'max:1000'],
+            'city' => ['sometimes', 'required', 'string', 'max:100'],
+            'township' => ['nullable', 'string', 'max:100'],
+            'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
+            'delivery_instructions' => ['nullable', 'string', 'max:500'],
+            'is_default' => ['sometimes', 'boolean'],
+        ]);
+
+        DB::transaction(function () use ($request, $address, $validated) {
+            if (! empty($validated['is_default'])) {
+                $request->user()->customerAddresses()
+                    ->whereKeyNot($address->id)
+                    ->update(['is_default' => false]);
+            }
+
+            $address->update($validated);
+        });
+
+        return response()->json(['data' => $address->refresh()]);
+    }
+
+    public function setDefault(Request $request, CustomerAddress $address): JsonResponse
+    {
+        abort_unless($address->user_id === $request->user()->id, 403);
+
+        DB::transaction(function () use ($request, $address) {
+            $request->user()->customerAddresses()->update(['is_default' => false]);
+            $address->forceFill(['is_default' => true])->save();
+        });
+
+        return response()->json(['data' => $address->refresh()]);
+    }
+
+    public function destroy(Request $request, CustomerAddress $address): JsonResponse
+    {
+        abort_unless($address->user_id === $request->user()->id, 403);
+
+        $address->delete();
+
+        return response()->json(['message' => 'Address deleted.']);
+    }
+}

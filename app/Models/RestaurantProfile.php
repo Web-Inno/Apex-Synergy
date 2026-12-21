@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -52,6 +53,26 @@ class RestaurantProfile extends Model
     public function branches(): HasMany
     {
         return $this->hasMany(RestaurantBranch::class);
+    }
+
+    public function cuisineCategories(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            CuisineCategory::class,
+            'cuisine_category_restaurant',
+            'restaurant_profile_id',
+            'cuisine_category_id'
+        );
+    }
+
+    public function menuCategories(): HasMany
+    {
+        return $this->hasMany(MenuCategory::class);
+    }
+
+    public function menuItems(): HasMany
+    {
+        return $this->hasMany(MenuItem::class);
     }
 
     public function subscriptions(): HasMany
