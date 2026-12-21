@@ -59,6 +59,9 @@ class SocialAuthController extends Controller
             $user->forceFill(['email_verified_at' => now()])->save();
         }
 
+        $user->ensureCustomerRoleAndProfile();
+        $user->recordLogin();
+
         Auth::login($user, remember: true);
         $request->session()->regenerate();
 
