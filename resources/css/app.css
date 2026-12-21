@@ -68,6 +68,34 @@
     }
 }
 
+@keyframes huhuHungryPeek {
+    0%, 100% {
+        transform: translateY(0px) rotate(0deg);
+    }
+    50% {
+        transform: translateY(-4px) rotate(-1.2deg);
+    }
+}
+
+@keyframes huhuRouteFlow {
+    0% {
+        stroke-dashoffset: 0;
+    }
+    100% {
+        stroke-dashoffset: -48;
+    }
+}
+
+.huhu-route-dash {
+    stroke-dasharray: 8 8;
+    animation: huhuRouteFlow 2.2s linear infinite;
+}
+
+.huhu-hero-dots {
+    background-image: radial-gradient(rgba(23, 23, 23, 0.11) 1.25px, transparent 1.25px);
+    background-size: 18px 18px;
+}
+
 .huhu-rider-enter {
     animation: huhuRiderEnter 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -92,13 +120,27 @@
     animation: huhuSpeedPulse 2.4s ease-in-out infinite;
 }
 
+.huhu-hungry-peek {
+    animation: huhuHungryPeek 3s ease-in-out infinite;
+}
+
+.huhu-food-card-3d {
+    box-shadow:
+        0 7px 0 #d99f00,
+        0 20px 30px -10px rgba(23, 23, 23, 0.2),
+        inset 0 2.5px 3px rgba(255, 255, 255, 0.88),
+        inset 0 -2.5px 5px rgba(196, 138, 0, 0.3);
+}
+
 @media (prefers-reduced-motion: reduce) {
     .huhu-rider-enter,
     .huhu-rider-float,
     .huhu-float-slow,
     .huhu-float-delayed,
     .huhu-card-enter,
-    .huhu-speed-line {
+    .huhu-speed-line,
+    .huhu-hungry-peek,
+    .huhu-route-dash {
         animation: none !important;
         transition: none !important;
     }
