@@ -64,23 +64,21 @@ Route::get('/restaurants/{slug}', function (Request $request, RestaurantControll
 Route::get('/restaurants/{restaurant}/reviews', [ReviewController::class, 'indexByRestaurant'])->name('restaurants.reviews.index');
 Route::get('/branches/{slug}/menu', BranchMenuController::class)->name('branches.menu');
 
-Route::get('/about-us', function (Request $request) {
+Route::get('/settings/public', [SystemSettingController::class, 'publicIndex'])->name('settings.public');
+Route::get('/pages', [PublicPageController::class, 'index'])->name('pages.index');
+Route::get('/pages/{slug}', [PublicPageController::class, 'show'])->name('pages.show');
+
+Route::get('/about-us', function (Request $request, PublicPageController $controller) {
     if ($request->expectsJson()) {
-        return response()->json([
-            'page' => 'about',
-            'message' => 'About us page route ready.',
-        ]);
+        return app()->call([$controller, 'about']);
     }
 
     return view('pages.public.about');
 })->name('about');
 
-Route::get('/contact-us', function (Request $request) {
+Route::get('/contact-us', function (Request $request, PublicPageController $controller) {
     if ($request->expectsJson()) {
-        return response()->json([
-            'page' => 'contact',
-            'message' => 'Contact us page route ready.',
-        ]);
+        return app()->call([$controller, 'contact']);
     }
 
     return view('pages.public.contact');

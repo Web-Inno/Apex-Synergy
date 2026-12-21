@@ -31,7 +31,7 @@ class AppServiceProvider extends ServiceProvider
             return $this->app->isProduction() ? $rule->uncompromised() : $rule;
         });
 
-        View::composer(['welcome', 'components.huhu-logo'], function ($view) {
+        View::composer(['pages.public.*', 'components.huhu-logo'], function ($view) {
             $view->with('siteSettings', app(SiteSettingsService::class)->publicSettings());
         });
     }

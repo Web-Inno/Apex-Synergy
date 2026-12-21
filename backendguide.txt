@@ -27,15 +27,20 @@ PRIORITY 1: CUSTOMER MODULES (Review First)
     - GET /restaurants/{slug}            (restaurants.show)
     - GET /restaurants/{restaurant}/reviews (restaurants.reviews.index)
     - GET /branches/{slug}/menu          (branches.menu)
-    - GET /about-us                      (about)
-    - GET /contact-us                    (contact)
+    - GET /about-us                      (about)   [view + JSON]
+    - GET /contact-us                    (contact) [view + JSON]
+    - GET /settings/public               (settings.public)
+    - GET /pages                         (pages.index)
+    - GET /pages/{slug}                  (pages.show)
   Middleware  : web (public)
   Controllers : RestaurantController, NearbyBranchController, BranchMenuController,
-                Customer\ReviewController@indexByRestaurant
-  Services    : LocationService (boundingBox + Haversine)
+                Customer\ReviewController@indexByRestaurant,
+                PublicPageController, Admin\SystemSettingController@publicIndex
+  Services    : LocationService (boundingBox + Haversine), SiteSettingsService
   Config      : config/location.php (default_search_radius_km, max_search_radius_km)
   Models      : RestaurantProfile, RestaurantBranch, CuisineCategory,
-                MenuCategory, MenuItem, MenuItemVariant, BranchMenuItem, Review
+                MenuCategory, MenuItem, MenuItemVariant, BranchMenuItem, Review,
+                SystemSetting, PublicPage, Faq
   Migrations  : 2026_12_21_100004_create_restaurant_profiles_table.php
                 2026_12_21_100007_create_restaurant_branches_table.php
                 2026_12_21_110002_create_cuisine_categories_table.php
@@ -44,9 +49,11 @@ PRIORITY 1: CUSTOMER MODULES (Review First)
                 2026_12_21_110005_create_menu_items_table.php
                 2026_12_21_110006_create_menu_item_variants_table.php
                 2026_12_21_110007_create_branch_menu_items_table.php
-  Seeders     : RestaurantProfileSeeder (12 fictional approved restaurants)
+  Seeders     : RestaurantProfileSeeder (12 fictional approved restaurants),
+                DemoDataSeeder (local/testing full demo workflow + factories)
   Tests       : PublicPagesTest, PublicRestaurantListingTest,
-                LocationAndTrackingMvpTest, Batch1ControllersTest
+                LocationAndTrackingMvpTest, Batch1ControllersTest,
+                SystemSettingsAndPublicPagesTest
   Review Check: Confirm NO sensitive fields (NRC, documents, commission_rate,
                 approval metadata) appear in any public JSON response.
 
@@ -195,10 +202,15 @@ PRIORITY 3: REAL-TIME TRACKING & DELIVERY PARTNER MODULES
                   - private-orders.{order}
                   - private-restaurants.{restaurantProfile}
                   - private-delivery-partners.{deliveryPartnerProfile}
-  Events      : OrderPlaced, DeliveryOfferCreated, DeliveryPartnerAssigned,
-                DeliveryLocationUpdated (all ShouldBroadcast + ShouldDispatchAfterCommit)
+                  - private-dispatch.admin (admin + permission:deliveries.assign)
+  Events      : OrderPlaced, OrderStatusUpdated, PaymentStatusUpdated,
+                DeliveryOfferCreated, DeliveryOfferUpdated,
+                DeliveryPartnerAssigned, DeliveryLocationUpdated
+                (all ShouldBroadcast + ShouldDispatchAfterCommit)
+  Frontend JS : resources/js/echo.js, resources/js/realtime.js (window.apexRealtime)
   Docs        : docs/location-and-tracking-mvp.md
-  Tests       : LocationDispatchAndBroadcastTest, PruneDeliveryLocationsTest
+  Tests       : LocationDispatchAndBroadcastTest, RealtimeBroadcastWorkflowTest,
+                PruneDeliveryLocationsTest
   Review Check: Completed/failed deliveries return is_live=false and null
                 current_latitude/longitude (never leaks partner global live GPS).
 
@@ -254,17 +266,21 @@ PRIORITY 5: ADMIN, FINANCE, SUPPORT & SYSTEM MODULES
                 GET /admin/audit-logs
                 GET/POST /admin/service-zones | POST .../fee-rules
                 GET/POST /admin/settlements | PATCH .../process
-                GET/PUT /admin/settings
+                GET/PUT /admin/settings | POST /admin/settings/logo
+                GET/POST/PATCH/DELETE /admin/public-pages
+                POST /admin/public-pages/{publicPage}/faqs
+                PATCH/DELETE /admin/faqs/{faq}
                 GET/POST /support-tickets | POST .../reply | PATCH .../status
                 GET /notifications | PATCH .../read | POST .../read-all
-  Middleware  : auth, account.active, role:admin (except notifications & tickets)
+  Middleware  : auth, account.active, role:admin (with permission:settings.manage
+                for settings/public-pages/faqs; notifications & tickets shared)
   Controllers : Admin\ApprovalController, Admin\OrderDispatchController,
                 Admin\RefundController, Admin\VoucherController,
                 Admin\RoleManagementController, Admin\AuditLogController,
                 Admin\ServiceZoneController, Admin\SettlementController,
-                Admin\SystemSettingController, SupportTicketController,
-                NotificationController
-  Tests       : FullPlatformPhasesTest
+                Admin\SystemSettingController, Admin\PublicPageAdminController,
+                SupportTicketController, NotificationController
+  Tests       : FullPlatformPhasesTest, SystemSettingsAndPublicPagesTest
 
 
 ================================================================================
