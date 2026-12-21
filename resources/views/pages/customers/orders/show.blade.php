@@ -1,1 +1,408 @@
-﻿{{-- View: pages.customers.orders.show --}}
+@php
+    $resolvedOrderId = isset($order)
+        ? (is_object($order) ? $order->id : $order)
+        : (request()->route('order') ?? request()->query('order_id', ''));
+    $ordersListUrl = Route::has('customer.orders.index') ? route('customer.orders.index') : url('/customer/orders');
+    $reviewCreateUrl = Route::has('customer.reviews.create') ? route('customer.reviews.create') : url('/customer/reviews/create');
+@endphp
+
+<x-customer-layout title="Order Details & Tracking — HuHu Food Delivery" active-nav="orders">
+    <div x-data="huhuCustomerOrderDetail(@js($resolvedOrderId))" @beforeunload.window="cleanupRealtime()" class="space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <a href="{{ $ordersListUrl }}" class="text-xs sm:text-sm font-bold text-[#777777] hover:text-[#171717]">&larr; Back to My Orders</a>
+            <button type="button" @click="refreshAll()" class="rounded-xl bg-white border border-[#E6E2D8] hover:border-[#171717] px-3.5 py-2 text-xs font-bold text-[#171717]">
+                Refresh Status
+            </button>
+        </div>
+
+        {{-- Loading Skeleton --}}
+        <div x-show="loading" class="animate-pulse space-y-5">
+            <div class="h-44 rounded-[28px] bg-white border border-[#ECE8DE]"></div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-7 h-72 rounded-[26px] bg-white border border-[#ECE8DE]"></div>
+                <div class="lg:col-span-5 h-72 rounded-[26px] bg-white border border-[#ECE8DE]"></div>
+            </div>
+        </div>
+
+        {{-- Error State --}}
+        <div x-show="!loading && error" x-cloak role="alert" class="rounded-[26px] bg-white border border-[#FF665F]/40 p-10 text-center max-w-lg mx-auto">
+            <h1 class="font-display font-bold text-2xl text-[#171717]">Order Not Accessible</h1>
+            <p class="mt-2 text-sm text-[#777777]" x-text="error"></p>
+            <a href="{{ $ordersListUrl }}" class="mt-5 inline-flex items-center gap-2 rounded-2xl bg-[#171717] text-[#FFD900] font-bold text-sm px-6 py-3">
+                Back to Orders
+            </a>
+        </div>
+
+        {{-- Order Detail Content --}}
+        <div x-show="!loading && order" x-cloak class="space-y-6">
+            {{-- Header & Status Progress --}}
+            <section class="rounded-[30px] bg-white border border-[#ECE8DE] p-6 sm:p-8 shadow-huhu-soft space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-0.5 text-xs font-extrabold text-[#171717]" x-text="order?.order_number"></span>
+                            <span class="rounded-full px-3 py-0.5 text-xs font-bold capitalize" :class="statusBadge(order?.order_status)" x-text="formatStatus(order?.order_status)"></span>
+                            <span x-show="realtimeActive" class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold px-2.5 py-0.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                Live Updates Active
+                            </span>
+                        </div>
+                        <h1 class="mt-2 font-display font-bold text-2xl sm:text-3xl text-[#171717]" x-text="order?.branch?.name || 'Restaurant Order'"></h1>
+                        <p class="text-xs text-[#777777] mt-1" x-text="'Placed on ' + formatDate(order?.placed_at)"></p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <a
+                            x-show="order?.order_status === 'completed'"
+                            :href="reviewCreateUrl()"
+                            class="inline-flex items-center gap-1.5 rounded-2xl bg-[#FFD900] hover:bg-[#FFC400] text-[#171717] font-bold text-xs sm:text-sm px-5 py-3 transition-all"
+                        >
+                            <span>★ Leave a Review</span>
+                        </a>
+                        <button
+                            type="button"
+                            x-show="canCancel"
+                            @click="showCancelModal = true"
+                            class="inline-flex items-center gap-1.5 rounded-2xl bg-[#FFF2F1] hover:bg-[#FF665F] text-[#FF665F] hover:text-white border border-[#FF665F]/40 font-bold text-xs sm:text-sm px-5 py-3 transition-all"
+                        >
+                            Cancel Order
+                        </button>
+                    </div>
+                </div>
+
+                {{-- Progress Bar (hidden on cancelled/rejected/failed) --}}
+                <div x-show="!['cancelled', 'rejected', 'failed'].includes(order?.order_status)" class="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-2">
+                    <template x-for="(step, idx) in progressSteps" :key="step.key">
+                        <div class="text-center">
+                            <div
+                                :class="currentStepIndex >= idx ? 'bg-[#FFD900] border-[#171717] text-[#171717]' : 'bg-[#FFFDF8] border-[#ECE8DE] text-[#777777]'"
+                                class="h-2.5 rounded-full border mb-2 transition-all"
+                            ></div>
+                            <span
+                                :class="currentStepIndex >= idx ? 'text-[#171717] font-bold' : 'text-[#777777] font-medium'"
+                                class="text-[11px] block leading-tight"
+                                x-text="step.label"
+                            ></span>
+                        </div>
+                    </template>
+                </div>
+
+                <div x-show="order?.cancellation_reason" x-cloak class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-xs sm:text-sm text-[#171717]">
+                    <strong>Cancellation Reason:</strong> <span x-text="order.cancellation_reason"></span>
+                </div>
+            </section>
+
+            {{-- Live Delivery Tracking + Order Breakdown --}}
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {{-- Left Column: Items & Timeline --}}
+                <div class="lg:col-span-7 space-y-6">
+                    {{-- Order Items --}}
+                    <section class="bg-white rounded-[26px] border border-[#ECE8DE] p-6 shadow-sm space-y-4">
+                        <h2 class="font-display font-bold text-xl text-[#171717]">Ordered Items</h2>
+                        <div class="divide-y divide-[#F2EFE7]">
+                            <template x-for="item in (order?.items || [])" :key="item.id">
+                                <div class="py-3 flex items-start justify-between gap-4 text-sm">
+                                    <div>
+                                        <div class="font-bold text-[#171717]" x-text="item.quantity + '× ' + item.item_name"></div>
+                                        <div x-show="item.variant_name" class="text-xs text-[#FF665F] font-semibold" x-text="'Variant: ' + item.variant_name"></div>
+                                        <div x-show="item.special_instructions" class="text-xs text-[#777777] italic mt-0.5" x-text="'Note: ' + item.special_instructions"></div>
+                                    </div>
+                                    <div class="font-bold text-[#171717] shrink-0" x-text="formatMoney(item.line_total)"></div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="pt-4 border-t border-[#ECE8DE] space-y-2 text-sm">
+                            <div class="flex justify-between text-[#777777]">
+                                <span>Subtotal</span>
+                                <span class="font-semibold text-[#171717]" x-text="formatMoney(order?.subtotal)"></span>
+                            </div>
+                            <div class="flex justify-between text-[#777777]">
+                                <span>Delivery Fee</span>
+                                <span class="font-semibold text-[#171717]" x-text="formatMoney(order?.delivery_fee)"></span>
+                            </div>
+                            <div x-show="Number(order?.discount_amount || 0) > 0" class="flex justify-between text-emerald-700">
+                                <span>Discount</span>
+                                <span class="font-semibold" x-text="'-' + formatMoney(order?.discount_amount)"></span>
+                            </div>
+                            <div class="flex justify-between pt-2 border-t border-[#ECE8DE] text-base">
+                                <span class="font-bold text-[#171717]">Total Paid / Due</span>
+                                <span class="font-display font-bold text-xl text-[#171717]" x-text="formatMoney(order?.total_amount)"></span>
+                            </div>
+                        </div>
+                    </section>
+
+                    {{-- Order Status Timeline --}}
+                    <section class="bg-white rounded-[26px] border border-[#ECE8DE] p-6 shadow-sm space-y-4">
+                        <h2 class="font-display font-bold text-xl text-[#171717]">Status History</h2>
+                        <ol class="space-y-3">
+                            <template x-for="entry in (order?.status_histories || [])" :key="entry.id">
+                                <li class="flex items-start gap-3 text-sm">
+                                    <span class="mt-1.5 w-2.5 h-2.5 rounded-full bg-[#FFD900] border border-[#171717] shrink-0"></span>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <span class="font-bold capitalize text-[#171717]" x-text="formatStatus(entry.new_status)"></span>
+                                            <span class="text-xs text-[#777777]" x-text="formatDate(entry.created_at)"></span>
+                                        </div>
+                                        <p x-show="entry.remarks" class="text-xs text-[#777777] mt-0.5" x-text="entry.remarks"></p>
+                                    </div>
+                                </li>
+                            </template>
+                        </ol>
+                    </section>
+                </div>
+
+                {{-- Right Column: Live Tracking + Delivery Address + Payment --}}
+                <aside class="lg:col-span-5 space-y-6">
+                    {{-- Live Delivery Tracking Card --}}
+                    <section class="bg-white rounded-[26px] border border-[#ECE8DE] p-6 shadow-huhu-soft space-y-4">
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 class="font-display font-bold text-xl text-[#171717]">Delivery Tracking</h2>
+                            <span x-show="tracking?.is_live" x-cloak class="rounded-full bg-[#FF665F] text-white text-[10px] font-extrabold px-2.5 py-0.5 uppercase">Live GPS</span>
+                        </div>
+
+                        <div x-show="!tracking && !loadingTracking" class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 text-xs sm:text-sm text-[#777777]">
+                            No delivery partner has been assigned to this order yet. Tracking details will appear here automatically once assigned.
+                        </div>
+
+                        <div x-show="tracking" x-cloak class="space-y-3 text-sm">
+                            <div class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900] p-4 space-y-1.5">
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="font-bold text-[#777777]">Tracking Code</span>
+                                    <code class="font-mono font-bold text-[#171717]" x-text="tracking?.tracking_code"></code>
+                                </div>
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="font-bold text-[#777777]">Delivery Status</span>
+                                    <span class="font-extrabold capitalize text-[#171717]" x-text="formatStatus(tracking?.delivery_status)"></span>
+                                </div>
+                                <div class="flex items-center justify-between text-xs" x-show="tracking?.partner?.vehicle_type">
+                                    <span class="font-bold text-[#777777]">Rider Vehicle</span>
+                                    <span class="font-bold capitalize text-[#171717]" x-text="tracking?.partner?.vehicle_type"></span>
+                                </div>
+                            </div>
+
+                            <div x-show="tracking?.is_live && tracking?.partner?.current_latitude !== null" class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 text-xs space-y-1">
+                                <div class="font-bold text-[#171717]">Current Rider Position</div>
+                                <div class="font-mono text-[#777777]" x-text="'Lat: ' + tracking.partner.current_latitude + ', Lng: ' + tracking.partner.current_longitude"></div>
+                                <div class="text-[11px] text-[#777777]" x-show="tracking?.partner?.location_updated_at" x-text="'Updated: ' + formatDate(tracking.partner.location_updated_at)"></div>
+                            </div>
+
+                            <div class="text-xs text-[#777777]" x-text="'Recorded route points: ' + ((tracking?.route || []).length)"></div>
+                        </div>
+                    </section>
+
+                    {{-- Delivery Destination & Payment --}}
+                    <section class="bg-white rounded-[26px] border border-[#ECE8DE] p-6 shadow-sm space-y-4 text-sm">
+                        <div>
+                            <h3 class="font-display font-bold text-base text-[#171717]">Delivery Details</h3>
+                            <p class="mt-1 font-bold text-[#171717]" x-text="order?.recipient_name + ' • ' + order?.recipient_phone"></p>
+                            <p class="mt-1 text-xs text-[#777777] leading-relaxed" x-text="order?.delivery_address"></p>
+                            <p x-show="order?.customer_note" class="mt-2 text-xs italic text-[#777777]" x-text="'Note: ' + order.customer_note"></p>
+                        </div>
+
+                        <div class="pt-4 border-t border-[#ECE8DE]">
+                            <h3 class="font-display font-bold text-base text-[#171717]">Payment</h3>
+                            <div class="mt-2 flex items-center justify-between text-xs">
+                                <span class="font-semibold text-[#777777] uppercase" x-text="formatStatus(order?.payment_method)"></span>
+                                <span class="rounded-full bg-[#FFFBE6] border border-[#FFD900] px-2.5 py-0.5 font-bold uppercase text-[#171717]" x-text="order?.payment_status"></span>
+                            </div>
+                        </div>
+                    </section>
+                </aside>
+            </div>
+        </div>
+
+        {{-- Cancel Order Modal --}}
+        <div x-show="showCancelModal" x-cloak role="dialog" aria-modal="true" class="fixed inset-0 z-50 flex items-center justify-center bg-[#171717]/60 p-4">
+            <div @click.outside="showCancelModal = false" class="w-full max-w-md bg-white rounded-[28px] border border-[#ECE8DE] shadow-huhu-card p-6 space-y-4">
+                <h3 class="font-display font-bold text-2xl text-[#171717]">Cancel this order?</h3>
+                <p class="text-xs sm:text-sm text-[#777777]">Orders can only be cancelled while pending, accepted, or preparing.</p>
+                <div>
+                    <label for="cancel-reason" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Reason (Optional)</label>
+                    <textarea id="cancel-reason" rows="2" maxlength="500" x-model="cancelReason" placeholder="Changed my mind, ordered wrong item..." class="w-full rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-4 py-3 text-sm"></textarea>
+                </div>
+                <div x-show="cancelError" x-cloak role="alert" class="text-xs font-bold text-[#FF665F]" x-text="cancelError"></div>
+                <div class="flex gap-2.5 pt-2">
+                    <button type="button" @click="showCancelModal = false" class="flex-1 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] font-bold text-sm py-3">Keep Order</button>
+                    <button type="button" :disabled="cancelling" @click="confirmCancel()" class="flex-1 rounded-2xl bg-[#FF665F] text-white font-bold text-sm py-3 disabled:opacity-60" x-text="cancelling ? 'Cancelling...' : 'Confirm Cancel'"></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.huhuCustomerOrderDetail = function (orderId) {
+            const headers = { Accept: 'application/json' };
+            const reviewBase = @js($reviewCreateUrl);
+
+            return {
+                orderId,
+                loading: true,
+                error: '',
+                order: null,
+                loadingTracking: false,
+                tracking: null,
+                realtimeActive: false,
+                unsubscribeFn: null,
+
+                showCancelModal: false,
+                cancelReason: '',
+                cancelling: false,
+                cancelError: '',
+
+                progressSteps: [
+                    { key: 'pending', label: 'Placed' },
+                    { key: 'accepted', label: 'Accepted' },
+                    { key: 'preparing', label: 'Preparing' },
+                    { key: 'ready_for_pickup', label: 'Ready' },
+                    { key: 'on_the_way', label: 'On The Way' },
+                    { key: 'completed', label: 'Completed' },
+                ],
+
+                init() {
+                    if (!this.orderId) {
+                        this.loading = false;
+                        this.error = 'No order ID specified.';
+                        return;
+                    }
+                    this.refreshAll();
+                    this.setupRealtime();
+                },
+
+                get canCancel() {
+                    return ['pending', 'accepted', 'preparing'].includes(this.order?.order_status);
+                },
+
+                get currentStepIndex() {
+                    const map = {
+                        pending: 0,
+                        accepted: 1,
+                        preparing: 2,
+                        ready_for_pickup: 3,
+                        picked_up: 4,
+                        on_the_way: 4,
+                        delivered: 5,
+                        completed: 5,
+                    };
+                    return map[this.order?.order_status] ?? 0;
+                },
+
+                reviewCreateUrl() {
+                    return `${reviewBase}?order_id=${encodeURIComponent(this.order?.id || this.orderId)}`;
+                },
+
+                formatStatus(s) {
+                    return String(s || '').replace(/_/g, ' ');
+                },
+
+                statusBadge(status) {
+                    if (status === 'completed') return 'bg-emerald-100 text-emerald-800';
+                    if (['cancelled', 'rejected', 'failed'].includes(status)) return 'bg-[#FFF2F1] text-[#FF665F]';
+                    return 'bg-[#FFFBE6] text-[#171717] border border-[#FFD900]';
+                },
+
+                formatMoney(amount) {
+                    return Number(amount || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' MMK';
+                },
+
+                formatDate(iso) {
+                    if (!iso) return '';
+                    try {
+                        return new Date(iso).toLocaleString();
+                    } catch (e) {
+                        return iso;
+                    }
+                },
+
+                async refreshAll() {
+                    await this.loadOrder();
+                    if (this.order) {
+                        await this.loadTracking();
+                    }
+                },
+
+                async loadOrder() {
+                    this.loading = !this.order;
+                    this.error = '';
+                    try {
+                        const res = await window.axios.get(`/orders/${encodeURIComponent(this.orderId)}`, { headers });
+                        this.order = res.data?.data || null;
+                    } catch (err) {
+                        this.error = err?.response?.data?.message || 'Unable to load order details.';
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+
+                async loadTracking() {
+                    this.loadingTracking = true;
+                    try {
+                        const res = await window.axios.get(`/orders/${encodeURIComponent(this.orderId)}/tracking`, { headers });
+                        this.tracking = res.data || null;
+                    } catch (err) {
+                        if (err?.response?.status === 404) {
+                            this.tracking = null;
+                        }
+                    } finally {
+                        this.loadingTracking = false;
+                    }
+                },
+
+                setupRealtime() {
+                    if (!window.apexRealtime || typeof window.apexRealtime.subscribeOrder !== 'function') {
+                        return;
+                    }
+                    this.realtimeActive = true;
+                    this.unsubscribeFn = window.apexRealtime.subscribeOrder(
+                        this.orderId,
+                        {
+                            onOrderStatusUpdated: () => this.loadOrder(),
+                            onPaymentStatusUpdated: () => this.loadOrder(),
+                            onDeliveryPartnerAssigned: () => this.refreshAll(),
+                            onDeliveryLocationUpdated: (event) => {
+                                if (this.tracking && this.tracking.partner) {
+                                    this.tracking.delivery_status = event.delivery_status || this.tracking.delivery_status;
+                                    this.tracking.partner.current_latitude = event.latitude;
+                                    this.tracking.partner.current_longitude = event.longitude;
+                                    this.tracking.partner.location_updated_at = event.recorded_at;
+                                } else {
+                                    this.loadTracking();
+                                }
+                            },
+                            onTrackingPoll: (payload) => {
+                                this.tracking = payload;
+                            },
+                        },
+                        {
+                            pollUrl: `/orders/${encodeURIComponent(this.orderId)}/tracking`,
+                            pollIntervalSeconds: 5,
+                        }
+                    );
+                },
+
+                cleanupRealtime() {
+                    if (typeof this.unsubscribeFn === 'function') {
+                        this.unsubscribeFn();
+                        this.unsubscribeFn = null;
+                    }
+                },
+
+                async confirmCancel() {
+                    this.cancelling = true;
+                    this.cancelError = '';
+                    try {
+                        await window.axios.post(`/orders/${encodeURIComponent(this.orderId)}/cancel`, {
+                            reason: this.cancelReason.trim() || null,
+                        }, { headers });
+                        this.showCancelModal = false;
+                        await this.loadOrder();
+                    } catch (err) {
+                        this.cancelError = err?.response?.data?.message || 'Unable to cancel this order.';
+                    } finally {
+                        this.cancelling = false;
+                    }
+                },
+            };
+        };
+    </script>
+</x-customer-layout>

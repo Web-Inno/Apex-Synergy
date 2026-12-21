@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\VoucherController;
 use App\Http\Controllers\BranchMenuController;
 use App\Http\Controllers\Customer\CartController;
 use App\Http\Controllers\Customer\CustomerAddressController;
+use App\Http\Controllers\Customer\CustomerPageController;
 use App\Http\Controllers\Customer\FavouriteController;
 use App\Http\Controllers\Customer\OrderController;
 use App\Http\Controllers\Customer\OrderPhoneVerificationController;
@@ -149,6 +150,42 @@ Route::get('/dashboard', function (Request $request) {
 
     return view('pages.customers.dashboard');
 })->middleware(['auth', 'verified', 'account.active'])->name('dashboard');
+
+// Customer frontend Blade pages (GET-only; separate from JSON API endpoints)
+Route::middleware(['auth', 'verified', 'account.active', 'role:customer'])
+    ->prefix('customer')
+    ->name('customer.')
+    ->group(function () {
+        Route::get('/dashboard', [CustomerPageController::class, 'dashboard'])->name('dashboard');
+
+        Route::get('/restaurants', [CustomerPageController::class, 'restaurantsIndex'])->name('restaurants.index');
+        Route::get('/restaurants/{slug}', [CustomerPageController::class, 'restaurantsShow'])->name('restaurants.show');
+
+        Route::get('/cart', [CustomerPageController::class, 'cartIndex'])->name('cart.index');
+
+        Route::get('/orders', [CustomerPageController::class, 'ordersIndex'])->name('orders.index');
+        Route::get('/orders/create', [CustomerPageController::class, 'ordersCreate'])->name('orders.create');
+        Route::get('/orders/{order}', [CustomerPageController::class, 'ordersShow'])
+            ->whereNumber('order')
+            ->name('orders.show');
+
+        Route::get('/addresses', [CustomerPageController::class, 'addressesIndex'])->name('addresses.index');
+        Route::get('/addresses/create', [CustomerPageController::class, 'addressesCreate'])->name('addresses.create');
+        Route::get('/addresses/{address}', [CustomerPageController::class, 'addressesShow'])
+            ->whereNumber('address')
+            ->name('addresses.show');
+        Route::get('/addresses/{address}/edit', [CustomerPageController::class, 'addressesEdit'])
+            ->whereNumber('address')
+            ->name('addresses.edit');
+
+        Route::get('/favourites', [CustomerPageController::class, 'favouritesIndex'])->name('favourites.index');
+
+        Route::get('/profile', [CustomerPageController::class, 'profileShow'])->name('profile.show');
+        Route::get('/profile/edit', [CustomerPageController::class, 'profileEdit'])->name('profile.edit');
+
+        Route::get('/reviews', [CustomerPageController::class, 'reviewsIndex'])->name('reviews.index');
+        Route::get('/reviews/create', [CustomerPageController::class, 'reviewsCreate'])->name('reviews.create');
+    });
 
 // Shopping cart (single branch per cart)
 Route::middleware(['auth', 'account.active', 'role:customer'])
