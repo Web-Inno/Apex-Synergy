@@ -143,7 +143,7 @@ PRIORITY 2: AUTHENTICATION, SECURITY & RBAC
   SMS Config  : config/otp.php (SMS_DRIVER=unavailable|webhook, SMS_WEBHOOK_URL,
                 SMS_WEBHOOK_TOKEN, SMS_SENDER_ID, OTP_DEFAULT_COUNTRY_CODE=+95)
   Controllers : RegisteredUserController, AuthenticatedSessionController,
-                SocialAuthController, OtpAuthController,
+                SocialAuthController, OtpAuthController, SmsOtpController,
                 RestaurantRegisterController, DeliveryPartnerRegisterController
   Requests    : LoginRequest (5 fails -> 15 min DB lock),
                 RestaurantRegisterRequest, DeliveryPartnerRegisterRequest

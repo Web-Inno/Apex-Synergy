@@ -83,3 +83,122 @@ test('correct password must be provided to delete account', function () {
 
     $this->assertNotNull($user->fresh());
 });
+
+test('guests cannot update or delete profiles', function () {
+    $user = User::factory()->create();
+
+    $this->patch('/profile', [
+        'name' => 'Guest Update',
+        'email' => 'guest@example.com',
+    ])->assertRedirect('/login');
+
+    $this->delete('/profile', [
+        'password' => 'password',
+    ])->assertRedirect('/login');
+
+    $this->assertNotNull($user->fresh());
+    $this->assertSame(0, \App\Models\AuditLog::query()->count());
+});
+
+test('profile update creates an audit log entry', function () {
+    $user = User::factory()->create([
+        'name' => 'Old Name',
+        'email' => 'old@example.com',
+    ]);
+
+    $this
+        ->actingAs($user)
+        ->patch('/profile', [
+            'name' => 'New Name',
+            'email' => 'new@example.com',
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/profile');
+
+    $log = \App\Models\AuditLog::query()->where('action', 'profile.updated')->first();
+
+    expect($log)->not->toBeNull()
+        ->and($log->user_id)->toBe($user->id)
+        ->and($log->module)->toBe('profile')
+        ->and($log->auditable_type)->toBe(\App\Models\User::class)
+        ->and($log->auditable_id)->toBe($user->id)
+        ->and($log->old_values['name'])->toBe('Old Name')
+        ->and($log->old_values['email'])->toBe('old@example.com')
+        ->and($log->new_values['name'])->toBe('New Name')
+        ->and($log->new_values['email'])->toBe('new@example.com')
+        ->and($log->new_values['email_verified_at'])->toBeNull()
+        ->and($log->ip_address)->not->toBeNull();
+});
+
+test('account deletion creates an audit log entry with the user snapshot', function () {
+    $user = User::factory()->create([
+        'name' => 'Delete Me',
+        'email' => 'delete@example.com',
+    ]);
+
+    $this
+        ->actingAs($user)
+        ->delete('/profile', [
+            'password' => 'password',
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/');
+
+    $log = \App\Models\AuditLog::query()->where('action', 'profile.deleted')->first();
+
+    expect($log)->not->toBeNull()
+        ->and($log->user_id)->toBeNull()
+        ->and($log->module)->toBe('profile')
+        ->and($log->auditable_type)->toBe(\App\Models\User::class)
+        ->and($log->auditable_id)->toBe($user->id)
+        ->and($log->old_values['id'])->toBe($user->id)
+        ->and($log->old_values['name'])->toBe('Delete Me')
+        ->and($log->old_values['email'])->toBe('delete@example.com')
+        ->and($log->new_values)->toBeNull();
+});
+
+test('profile update is rate limited', function () {
+    $user = User::factory()->create();
+
+    for ($i = 0; $i < 10; $i++) {
+        $this
+            ->actingAs($user)
+            ->patch('/profile', [
+                'name' => 'Name '.$i,
+                'email' => $user->email,
+            ])
+            ->assertRedirect('/profile');
+    }
+
+    $this
+        ->actingAs($user)
+        ->patch('/profile', [
+            'name' => 'Throttled',
+            'email' => $user->email,
+        ])
+        ->assertStatus(429);
+});
+
+test('account deletion is rate limited', function () {
+    $user = User::factory()->create();
+
+    for ($i = 0; $i < 5; $i++) {
+        $this
+            ->actingAs($user)
+            ->from('/profile')
+            ->delete('/profile', [
+                'password' => 'wrong-password',
+            ])
+            ->assertRedirect('/profile');
+    }
+
+    $this
+        ->actingAs($user)
+        ->from('/profile')
+        ->delete('/profile', [
+            'password' => 'password',
+        ])
+        ->assertStatus(429);
+
+    $this->assertNotNull($user->fresh());
+});

@@ -166,6 +166,10 @@ export function huhuAuthFlow(config = {}) {
                 history.pushState(null, '', window.location.pathname + window.location.search);
             }
 
+            if (stepName === 'otp') {
+                this.$nextTick(() => this.focusOtpBox(this.otpDigits.findIndex((d) => !d) >= 0 ? this.otpDigits.findIndex((d) => !d) : 0));
+            }
+
             window.scrollTo({ top: 0, behavior: 'instant' });
         },
 
@@ -323,6 +327,10 @@ export function huhuAuthFlow(config = {}) {
             if (index < this.otpLength - 1) {
                 this.focusOtpBox(index + 1);
             }
+
+            if (this.isOtpComplete) {
+                this.verifyOtpCode();
+            }
         },
 
         handleOtpKeydown(index, event) {
@@ -362,7 +370,12 @@ export function huhuAuthFlow(config = {}) {
                 cursor++;
             }
             const nextIndex = Math.min(cursor, this.otpLength - 1);
-            this.$nextTick(() => this.focusOtpBox(nextIndex));
+            this.$nextTick(() => {
+                this.focusOtpBox(nextIndex);
+                if (this.isOtpComplete) {
+                    this.verifyOtpCode();
+                }
+            });
         },
 
         focusOtpBox(index) {

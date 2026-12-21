@@ -10,32 +10,49 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\AbstractProvider;
 use Throwable;
 
 class SocialAuthController extends Controller
 {
+    /**
+     * Providers this application accepts.
+     *
+     * @var list<string>
+     */
+    private const PROVIDERS = ['google'];
+
     public function redirect(string $provider): RedirectResponse
     {
-        abort_unless($provider === 'google', 404);
+        $this->ensureSupported($provider);
 
-        return Socialite::driver($provider)->redirect();
+        // Logged so you can compare this value byte-for-byte with the
+        // "Authorized redirect URIs" list in the Google Cloud Console.
+        Log::debug('Redirecting to OAuth provider', [
+            'provider' => $provider,
+            'redirect_uri' => $this->redirectUri($provider),
+        ]);
+
+        return $this->driver($provider)->redirect();
     }
 
     public function callback(Request $request, string $provider, ContactNormalizer $normalizer): RedirectResponse
     {
-        abort_unless($provider === 'google', 404);
+        $this->ensureSupported($provider);
 
         try {
-            $socialUser = Socialite::driver($provider)->user();
+            $socialUser = $this->driver($provider)->user();
         } catch (Throwable $e) {
-            Log::error('Google OAuth callback failed', [
+            Log::error('OAuth callback failed', [
+                'provider' => $provider,
                 'exception' => $e::class,
                 'message' => $e->getMessage(),
+                'redirect_uri' => $this->redirectUri($provider),
+                'provider_error' => $request->query('error'),
+                'has_state' => $request->has('state'),
             ]);
 
-            return redirect()
-                ->route('login')
-                ->withErrors(['email' => 'Unable to sign in with Google. Please try again.']);
+            return $this->failed('Unable to sign in with Google. Please try again.');
         }
 
         $rawEmail = $socialUser->getEmail();
@@ -96,5 +113,62 @@ class SocialAuthController extends Controller
         $request->session()->regenerate();
 
         return redirect()->intended(route($user->dashboardRoute(), absolute: false));
+    }
+
+    /**
+     * Resolve the account for an incoming OAuth identity.
+     *
+     * Order matters:
+     *   1. provider + provider_id — the stable identity. Survives an email
+     *      change at Google without creating a duplicate account.
+     *   2. email — links an existing password account to Google sign-in.
+     *      Google always returns a verified email, so this is safe.
+     */
+    private function findUser(string $provider, string $providerId, string $email): ?User
+    {
+        return User::query()
+            ->where('provider', $provider)
+            ->where('provider_id', $providerId)
+            ->first()
+            ?? User::query()->where('email', $email)->first();
+    }
+
+    /**
+     * Build the driver with an explicit redirect URI.
+     *
+     * The URI is derived from the current request rather than pinned in
+     * .env. This guarantees the callback lands on the exact same origin
+     * that started the flow, so the OAuth "state" survives in the session.
+     */
+    private function driver(string $provider): AbstractProvider
+    {
+        /** @var AbstractProvider $driver */
+        $driver = Socialite::driver($provider);
+
+        return $driver->redirectUrl($this->redirectUri($provider));
+    }
+
+    /**
+     * Resolve the callback URI.
+     *
+     * Set GOOGLE_REDIRECT_URI only when you must pin the URL (e.g. behind
+     * a proxy that rewrites the host). Otherwise it is derived per request.
+     */
+    private function redirectUri(string $provider): string
+    {
+        return config('services.google.redirect')
+            ?: route('social.callback', ['provider' => $provider]);
+    }
+
+    private function ensureSupported(string $provider): void
+    {
+        abort_unless(in_array($provider, self::PROVIDERS, true), 404);
+    }
+
+    private function failed(string $message): RedirectResponse
+    {
+        return redirect()
+            ->route('login')
+            ->withErrors(['email' => $message]);
     }
 }

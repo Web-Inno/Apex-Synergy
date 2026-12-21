@@ -57,6 +57,21 @@
                 x-text="restaurant.description || 'Approved HuHu local restaurant partner serving freshly prepared meals.'"
             ></p>
 
+            <template x-if="restaurant.distance_km !== undefined && restaurant.distance_km !== null">
+                <span class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-1 text-[11px] font-bold text-[#171717]">
+                    <svg class="w-3.5 h-3.5 text-[#FF665F]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    <span>
+                        <span x-text="Number(restaurant.distance_km).toFixed(1)"></span> km away
+                        <template x-if="restaurant.nearest_branch && restaurant.nearest_branch.name">
+                            <span class="font-semibold text-[#777777]"> &middot; <span x-text="restaurant.nearest_branch.name"></span></span>
+                        </template>
+                    </span>
+                </span>
+            </template>
+
             {{-- Public Contact Info (only rendered when present in API payload) --}}
             <div class="mt-4 space-y-1.5 text-xs font-medium text-[#171717]/80">
                 <template x-if="restaurant.phone">

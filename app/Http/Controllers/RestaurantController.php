@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\RestaurantBranch;
 use App\Models\RestaurantProfile;
+use App\Services\LocationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 
 class RestaurantController extends Controller
 {
@@ -12,13 +16,34 @@ class RestaurantController extends Controller
 
     /**
      * Public listing of approved restaurant profiles.
+     *
+     * When customer coordinates are provided (lat/lng), only restaurants with
+     * an approved, online branch that delivers to that location are returned,
+     * sorted nearest first.
      */
     public function index(Request $request): JsonResponse
     {
-        $search = trim((string) $request->query('q', ''));
-        $cuisine = trim((string) $request->query('cuisine', ''));
+        $locationService = app(LocationService::class);
+        $maxSearchRadius = (float) config('location.max_search_radius_km', 50.0);
+        $defaultSearchRadius = (float) config('location.default_search_radius_km', 5.0);
 
-        $restaurants = RestaurantProfile::query()
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'cuisine' => ['nullable', 'string', 'max:100'],
+            'lat' => ['nullable', 'required_with:lng', 'numeric', 'between:-90,90'],
+            'lng' => ['nullable', 'required_with:lat', 'numeric', 'between:-180,180'],
+            'radius_km' => ['nullable', 'numeric', 'min:0.5', 'max:'.$maxSearchRadius],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $search = trim((string) ($validated['q'] ?? ''));
+        $cuisine = trim((string) ($validated['cuisine'] ?? ''));
+
+        [$lat, $lng, $locationSource] = $this->resolveCustomerLocation($request, $validated);
+        $searchRadiusKm = (float) ($validated['radius_km'] ?? $defaultSearchRadius);
+        $filterByLocation = $lat !== null && $lng !== null;
+
+        $query = RestaurantProfile::query()
             ->where('approval_status', 'approved')
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($subQuery) use ($search) {
@@ -40,26 +65,133 @@ class RestaurantController extends Controller
                 'cover_image',
                 'phone',
                 'email',
-            ])
-            ->orderBy('name')
-            ->orderBy('id')
-            ->paginate(self::PER_PAGE);
+            ]);
+
+        $locationMeta = [
+            'filtered' => $filterByLocation,
+            'source' => $locationSource,
+            'center' => $filterByLocation ? ['lat' => $lat, 'lng' => $lng] : null,
+            'radius_km' => $filterByLocation ? $searchRadiusKm : null,
+        ];
+
+        if ($filterByLocation) {
+            $box = $locationService->boundingBox($lat, $lng, $searchRadiusKm);
+
+            $branchConstraints = function ($branchQuery) use ($box) {
+                $branchQuery->where('approval_status', 'approved')
+                    ->where('operating_status', 'online')
+                    ->whereBetween('latitude', [$box['min_lat'], $box['max_lat']])
+                    ->whereBetween('longitude', [$box['min_lng'], $box['max_lng']]);
+            };
+
+            $restaurants = $query
+                ->whereHas('branches', $branchConstraints)
+                ->with(['branches' => function ($branchQuery) use ($branchConstraints) {
+                    $branchConstraints($branchQuery);
+                    $branchQuery->select([
+                        'id',
+                        'restaurant_profile_id',
+                        'name',
+                        'slug',
+                        'phone',
+                        'address',
+                        'city',
+                        'township',
+                        'latitude',
+                        'longitude',
+                        'delivery_radius_km',
+                        'minimum_order_amount',
+                        'average_preparation_time',
+                        'operating_status',
+                    ]);
+                }])
+                ->orderBy('name')
+                ->orderBy('id')
+                ->get();
+
+            $ranked = $restaurants
+                ->map(function (RestaurantProfile $restaurant) use ($locationService, $lat, $lng, $searchRadiusKm) {
+                    $nearest = $restaurant->branches
+                        ->map(function (RestaurantBranch $branch) use ($locationService, $lat, $lng) {
+                            return [
+                                'branch' => $branch,
+                                'distance_km' => $locationService->distanceKm(
+                                    $lat,
+                                    $lng,
+                                    (float) $branch->latitude,
+                                    (float) $branch->longitude
+                                ),
+                            ];
+                        })
+                        ->filter(function (array $candidate) use ($searchRadiusKm) {
+                            $maxAllowed = min($searchRadiusKm, (float) $candidate['branch']->delivery_radius_km);
+
+                            return $candidate['distance_km'] <= $maxAllowed;
+                        })
+                        ->sortBy('distance_km')
+                        ->first();
+
+                    if (! $nearest) {
+                        return null;
+                    }
+
+                    $branch = $nearest['branch'];
+
+                    return [
+                        'id' => $restaurant->id,
+                        'name' => $restaurant->name,
+                        'slug' => $restaurant->slug,
+                        'description' => $restaurant->description,
+                        'logo' => $restaurant->logo,
+                        'cover_image' => $restaurant->cover_image,
+                        'phone' => $restaurant->phone,
+                        'email' => $restaurant->email,
+                        'distance_km' => round($nearest['distance_km'], 2),
+                        'nearest_branch' => [
+                            'id' => $branch->id,
+                            'name' => $branch->name,
+                            'slug' => $branch->slug,
+                            'phone' => $branch->phone,
+                            'address' => $branch->address,
+                            'city' => $branch->city,
+                            'township' => $branch->township,
+                            'latitude' => (float) $branch->latitude,
+                            'longitude' => (float) $branch->longitude,
+                            'delivery_radius_km' => (float) $branch->delivery_radius_km,
+                            'minimum_order_amount' => (float) $branch->minimum_order_amount,
+                            'average_preparation_time' => $branch->average_preparation_time,
+                            'operating_status' => $branch->operating_status,
+                        ],
+                    ];
+                })
+                ->filter()
+                ->sortBy('distance_km')
+                ->values();
+
+            $paginator = $this->paginateCollection($ranked, $request);
+        } else {
+            $paginator = $query
+                ->orderBy('name')
+                ->orderBy('id')
+                ->paginate(self::PER_PAGE);
+        }
 
         return response()->json([
-            'data' => $restaurants->items(),
+            'data' => $paginator->items(),
             'meta' => [
-                'current_page' => $restaurants->currentPage(),
-                'per_page' => $restaurants->perPage(),
-                'total' => $restaurants->total(),
-                'last_page' => $restaurants->lastPage(),
-                'from' => $restaurants->firstItem(),
-                'to' => $restaurants->lastItem(),
+                'current_page' => $paginator->currentPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+                'location' => $locationMeta,
             ],
             'links' => [
-                'first' => $restaurants->url(1),
-                'last' => $restaurants->url($restaurants->lastPage()),
-                'prev' => $restaurants->previousPageUrl(),
-                'next' => $restaurants->nextPageUrl(),
+                'first' => $paginator->url(1),
+                'last' => $paginator->url($paginator->lastPage()),
+                'prev' => $paginator->previousPageUrl(),
+                'next' => $paginator->nextPageUrl(),
             ],
         ]);
     }
@@ -143,5 +275,36 @@ class RestaurantController extends Controller
                 ])->values(),
             ],
         ]);
+    }
+
+    /**
+     * Resolve the customer's coordinates from explicit query params.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{0: float|null, 1: float|null, 2: string|null}
+     */
+    private function resolveCustomerLocation(Request $request, array $validated): array
+    {
+        if (isset($validated['lat'], $validated['lng'])) {
+            return [(float) $validated['lat'], (float) $validated['lng'], 'query'];
+        }
+
+        return [null, null, null];
+    }
+
+    private function paginateCollection(Collection $items, Request $request): LengthAwarePaginator
+    {
+        $page = max(1, (int) $request->query('page', 1));
+
+        return new LengthAwarePaginator(
+            $items->forPage($page, self::PER_PAGE)->values(),
+            $items->count(),
+            self::PER_PAGE,
+            $page,
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ]
+        );
     }
 }

@@ -32,7 +32,7 @@
     $badgeBg = $surface === 'white'
         ? 'bg-[#FFD900] ring-2 ring-[#171717]/10'
         : 'bg-[#171717] ring-2 ring-white/50';
-    $siteName = $siteSettings['site_name'] ?? 'Apex Synergy';
+    $siteName = $siteSettings['site_name'] ?? 'HuHu';
     $siteLogoUrl = $siteSettings['site_logo_url'] ?? null;
     $siteTagline = $siteSettings['site_tagline'] ?? 'Food Delivery';
 @endphp
