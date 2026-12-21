@@ -125,7 +125,12 @@ class OtpAuthController extends Controller
         $user->clearFailedLogins();
         $user->recordLogin();
 
-        Auth::login($user, remember: true);
+        $pendingLogin = $request->session()->pull('login_otp_pending');
+        $remember = is_array($pendingLogin) && ($pendingLogin['user_id'] ?? null) === $user->id
+            ? (bool) ($pendingLogin['remember'] ?? false)
+            : true;
+
+        Auth::login($user, remember: $remember);
         $request->session()->regenerate();
 
         return redirect()->intended(route($user->dashboardRoute(), absolute: false));

@@ -2,6 +2,7 @@
     'name',
     'label',
     'id' => null,
+    'requiredExpr' => 'true',
 ])
 
 @php
@@ -12,26 +13,57 @@
     x-data="{
         previewUrl: null,
         filename: '',
+        fileSizeLabel: '',
+        clientError: '',
+        maxBytes: 4 * 1024 * 1024,
+        allowedTypes: ['image/jpeg', 'image/png', 'image/webp'],
         chooseFile(event) {
+            this.clientError = '';
             const file = event.target.files[0];
 
-            this.filename = file ? file.name : '';
-            this.previewUrl = file && file.type.startsWith('image/')
-                ? URL.createObjectURL(file)
-                : null;
+            if (!file) {
+                this.filename = '';
+                this.fileSizeLabel = '';
+                this.previewUrl = null;
+                return;
+            }
+
+            if (!this.allowedTypes.includes(file.type)) {
+                event.target.value = '';
+                this.filename = '';
+                this.fileSizeLabel = '';
+                this.previewUrl = null;
+                this.clientError = 'Only JPG, PNG, or WEBP images are allowed.';
+                return;
+            }
+
+            if (file.size > this.maxBytes) {
+                const mb = (file.size / (1024 * 1024)).toFixed(2);
+                event.target.value = '';
+                this.filename = '';
+                this.fileSizeLabel = '';
+                this.previewUrl = null;
+                this.clientError = `Image is too large (${mb} MB). Maximum allowed size is 4 MB.`;
+                return;
+            }
+
+            this.filename = file.name;
+            this.fileSizeLabel = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+            this.previewUrl = URL.createObjectURL(file);
         }
     }"
 >
     <label
         for="{{ $inputId }}"
         class="group relative flex min-h-44 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed bg-[#FFFDF8] p-4 text-center transition-all duration-200 focus-within:border-[#171717] focus-within:ring-2 focus-within:ring-[#FFD900] hover:border-[#FFD900] hover:bg-[#FFFBE6] {{ $errors->has($name) ? 'border-[#FF665F] bg-[#FFF8F8]' : 'border-[#E6E2D8]' }}"
+        :class="clientError ? 'border-[#FF665F] bg-[#FFF8F8]' : ''"
     >
         <input
             id="{{ $inputId }}"
             name="{{ $name }}"
             type="file"
             accept="image/jpeg,image/png,image/webp"
-            required
+            :required="{{ $requiredExpr }}"
             class="sr-only"
             @change="chooseFile($event)"
         />
@@ -52,11 +84,13 @@
 
         <div x-show="previewUrl" x-cloak class="absolute inset-x-0 bottom-0 bg-[#171717]/80 px-3 py-2 text-xs font-semibold text-white">
             <span class="block truncate" x-text="filename"></span>
-            <span class="mt-0.5 block text-white/75">Click to replace</span>
+            <span class="mt-0.5 block text-white/75" x-text="`${fileSizeLabel} — Click to replace`"></span>
         </div>
     </label>
 
     <p class="mt-1.5 text-center text-[11px] text-[#777777]">JPG, PNG, or WEBP — maximum 4 MB</p>
+
+    <p x-show="clientError" x-cloak class="mt-1 text-xs font-semibold text-[#FF665F]" x-text="clientError" role="alert"></p>
 
     @error($name)
         <p class="mt-1 text-xs font-semibold text-[#FF665F]">{{ $message }}</p>

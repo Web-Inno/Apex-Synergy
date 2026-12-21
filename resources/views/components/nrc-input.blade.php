@@ -1,5 +1,6 @@
 @props([
     'value' => '',
+    'requiredExpr' => 'true',
 ])
 
 @php
@@ -53,48 +54,59 @@
 
     <input type="hidden" name="nrc_number" :value="formattedNrc" />
 
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <select
-            x-model="stateCode"
-            @change="syncTownship()"
-            aria-label="NRC State or Region"
-            class="px-3 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-xs sm:text-sm text-[#171717]"
-        >
-            @foreach ($regions as $code => $region)
-                <option value="{{ $code }}">{{ $region['name'] }}</option>
-            @endforeach
-        </select>
+    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-[0.75fr_1.7fr_0.75fr_1.35fr]">
+        <div class="relative min-w-0">
+            <select
+                x-model="stateCode"
+                @change="syncTownship()"
+                aria-label="NRC State or Region"
+                class="w-full appearance-none rounded-xl border border-[#E6E2D8] bg-[#FFFDF8] px-3 py-3 pr-8 text-sm font-bold text-[#171717] shadow-sm transition focus:border-[#171717] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFD900] hover:border-[#CFC9BC]"
+            >
+                @foreach ($regions as $code => $region)
+                    <option value="{{ $code }}">{{ $code }}</option>
+                @endforeach
+            </select>
+            <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#777777]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
+        </div>
 
-        <select
-            x-model="township"
-            aria-label="NRC Township"
-            class="px-3 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-xs sm:text-sm text-[#171717]"
-        >
-            <template x-for="t in availableTownships" :key="t">
-                <option :value="t" x-text="t"></option>
-            </template>
-        </select>
+        <div class="relative min-w-0">
+            <select
+                x-model="township"
+                aria-label="NRC Township"
+                class="w-full min-w-0 appearance-none rounded-xl border border-[#E6E2D8] bg-[#FFFDF8] px-3 py-3 pr-8 text-sm font-bold text-[#171717] shadow-sm transition focus:border-[#171717] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFD900] hover:border-[#CFC9BC]"
+            >
+                <template x-for="t in availableTownships" :key="t">
+                    <option :value="t" x-text="t"></option>
+                </template>
+            </select>
+            <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#777777]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
+        </div>
 
-        <select
-            x-model="nrcType"
-            aria-label="NRC Type"
-            class="px-3 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-xs sm:text-sm text-[#171717]"
-        >
-            @foreach ($types as $t)
-                <option value="{{ $t['code'] }}">{{ $t['label'] }}</option>
-            @endforeach
-        </select>
+        <div class="relative min-w-0">
+            <select
+                x-model="nrcType"
+                aria-label="NRC Type"
+                class="w-full appearance-none rounded-xl border border-[#E6E2D8] bg-[#FFFDF8] px-3 py-3 pr-8 text-sm font-bold text-[#171717] shadow-sm transition focus:border-[#171717] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFD900] hover:border-[#CFC9BC]"
+            >
+                @foreach ($types as $t)
+                    <option value="{{ $t['code'] }}">{{ $t['code'] }}</option>
+                @endforeach
+            </select>
+            <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#777777]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
+        </div>
 
         <input
             type="text"
             inputmode="numeric"
+            minlength="6"
             maxlength="6"
+            pattern="\d{6}"
             x-model="digits"
             @input="digits = digits.replace(/\D/g, '').slice(0, 6)"
             placeholder="123456"
-            required
+            :required="{{ $requiredExpr }}"
             aria-label="NRC 6-digit number"
-            class="px-3 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-xs sm:text-sm text-[#171717] font-semibold tracking-wider"
+            class="w-full rounded-xl border border-[#E6E2D8] bg-[#FFFDF8] px-3 py-3 text-sm font-bold tracking-widest text-[#171717] shadow-sm transition placeholder:font-medium placeholder:tracking-normal placeholder:text-[#777777]/70 focus:border-[#171717] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFD900] hover:border-[#CFC9BC]"
         />
     </div>
 
