@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Delivery;
 
+use App\Events\PaymentStatusUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
 use App\Services\OrderStatusService;
@@ -100,14 +101,26 @@ class DeliveryOrderController extends Controller
                     $order->refresh();
 
                     if ($order->payment_method === 'cash_on_delivery') {
-                        $order->payments()
+                        $now = now();
+                        $pendingCodPayments = $order->payments()
                             ->where('payment_method', 'cash_on_delivery')
                             ->where('status', 'pending')
-                            ->update([
+                            ->get();
+
+                        foreach ($pendingCodPayments as $codPayment) {
+                            $codPayment->forceFill([
                                 'status' => 'paid',
-                                'paid_at' => now(),
+                                'paid_at' => $now,
                                 'verified_by' => $request->user()->id,
-                            ]);
+                            ])->save();
+
+                            PaymentStatusUpdated::dispatch(
+                                $codPayment,
+                                'pending',
+                                'paid',
+                                $now->toIso8601String()
+                            );
+                        }
 
                         $order->forceFill(['payment_status' => 'paid'])->save();
                         $statusService->transition($order->refresh(), 'completed', $request->user(), 'COD collected and order completed.');

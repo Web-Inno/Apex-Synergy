@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\OrderStatusUpdated;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -65,13 +66,25 @@ class OrderStatusService
 
             $locked->forceFill($updates)->save();
 
+            $now = now();
+
             $locked->statusHistories()->create([
                 'previous_status' => $previousStatus,
                 'new_status' => $newStatus,
                 'changed_by' => $actor?->id,
                 'remarks' => $remarks,
-                'created_at' => now(),
+                'created_at' => $now,
             ]);
+
+            $locked->loadMissing('branch');
+
+            OrderStatusUpdated::dispatch(
+                $locked,
+                $locked->branch->restaurant_profile_id,
+                $previousStatus,
+                $newStatus,
+                $now->toIso8601String()
+            );
 
             return $locked->refresh();
         });

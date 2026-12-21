@@ -209,14 +209,49 @@ REVERB_SCHEME=http
 ### Private Channels
 | Channel | Authorized Users | Events |
 | --- | --- | --- |
-| `private-orders.{order}` | Customer, owning restaurant, assigned partner, admin | `order.placed`, `delivery.partner.assigned`, `delivery.location.updated` |
-| `private-restaurants.{restaurantProfile}` | Owning restaurant, admin | `order.placed`, `delivery.partner.assigned` |
-| `private-delivery-partners.{deliveryPartnerProfile}` | Owning delivery partner, admin | `delivery.offer.created`, `delivery.partner.assigned` |
+| `private-orders.{order}` | Customer, owning restaurant, assigned partner, admin | `order.placed`, `order.status.updated`, `payment.status.updated`, `delivery.offer.updated`, `delivery.partner.assigned`, `delivery.location.updated` |
+| `private-restaurants.{restaurantProfile}` | Owning restaurant, admin | `order.placed`, `order.status.updated`, `delivery.partner.assigned` |
+| `private-delivery-partners.{deliveryPartnerProfile}` | Owning delivery partner, admin | `delivery.offer.created`, `delivery.offer.updated`, `delivery.partner.assigned` |
+| `private-dispatch.admin` | Admin with `deliveries.assign` permission | `delivery.offer.updated` |
+
+### Broadcast Event Payloads (Minimal, After-Commit)
+All broadcast events implement `ShouldBroadcast` and `ShouldDispatchAfterCommit` so rolled-back transactions never publish updates.
+
+| Event Name | Class | Key Payload Fields |
+| --- | --- | --- |
+| `order.placed` | `OrderPlaced` | `order_id`, `order_number`, `order_status`, `branch_id`, `total_amount`, `placed_at` |
+| `order.status.updated` | `OrderStatusUpdated` | `order_id`, `order_number`, `previous_status`, `order_status`, `updated_at` |
+| `payment.status.updated` | `PaymentStatusUpdated` | `order_id`, `payment_id`, `previous_status`, `payment_status`, `payment_method`, `updated_at` |
+| `delivery.offer.created` | `DeliveryOfferCreated` | `delivery_request_id`, `order_id`, `order_number`, `delivery_fee`, `branch`, `offered_at`, `expires_at` *(no customer address/phone)* |
+| `delivery.offer.updated` | `DeliveryOfferUpdated` | `delivery_request_id`, `order_id`, `previous_status`, `status`, `updated_at` *(no customer address/phone)* |
+| `delivery.partner.assigned` | `DeliveryPartnerAssigned` | `order_id`, `delivery_id`, `tracking_token`, `delivery_status`, `vehicle_type`, `assigned_at` |
+| `delivery.location.updated` | `DeliveryLocationUpdated` | `order_id`, `delivery_id`, `latitude`, `longitude`, `accuracy_meters`, `recorded_at` |
 
 ### Processes for Real-Time Delivery
 ```bash
+composer run dev
+```
+This starts `php artisan serve`, `php artisan queue:listen --tries=1`, `php artisan reverb:start`, and `npm run dev` concurrently. To start only the backend real-time processes:
+```bash
 php artisan reverb:start
 php artisan queue:listen --tries=1
+```
+
+### Frontend Echo Integration
+Frontend real-time wiring is implemented in:
+- `resources/js/echo.js` — initializes Laravel Echo with Reverb from `VITE_REVERB_*` env keys (gracefully disabled when `VITE_REVERB_APP_KEY` is unset).
+- `resources/js/realtime.js` — exposes `window.apexRealtime` helpers with dot-prefixed event listeners and automatic tracking polling fallback when WebSockets are unavailable or disconnected:
+  - `window.apexRealtime.subscribeOrder(orderId, handlers, { pollUrl, pollIntervalSeconds })`
+  - `window.apexRealtime.subscribeRestaurant(restaurantProfileId, handlers)`
+  - `window.apexRealtime.subscribeDeliveryPartner(deliveryPartnerProfileId, handlers)`
+  - `window.apexRealtime.subscribeDispatchAdmin(handlers)`
+
+Add these Vite keys to your local `.env` (pointing to your local/deployed Reverb values) and run `npm run build` or `npm run dev`:
+```env
+VITE_REVERB_APP_KEY="${REVERB_APP_KEY}"
+VITE_REVERB_HOST="${REVERB_HOST}"
+VITE_REVERB_PORT="${REVERB_PORT}"
+VITE_REVERB_SCHEME="${REVERB_SCHEME}"
 ```
 
 ### Fallback Polling Contract

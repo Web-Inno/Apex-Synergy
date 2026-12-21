@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>HuHu — Delicious Food, Delivered to Your Door!</title>
+        <title>{{ $siteSettings['site_name'] ?? 'Apex Synergy' }} — {{ $siteSettings['site_tagline'] ?? 'Delicious Food, Delivered to Your Door!' }}</title>
 
         <!-- Fonts: Plus Jakarta Sans & Fredoka -->
         <link rel="preconnect" href="https://fonts.googleapis.com">

@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Services\SiteSettingsService;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -27,6 +29,10 @@ class AppServiceProvider extends ServiceProvider
                 ->symbols();
 
             return $this->app->isProduction() ? $rule->uncompromised() : $rule;
+        });
+
+        View::composer(['welcome', 'components.huhu-logo'], function ($view) {
+            $view->with('siteSettings', app(SiteSettingsService::class)->publicSettings());
         });
     }
 }

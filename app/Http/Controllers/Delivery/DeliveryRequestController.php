@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Delivery;
 
+use App\Events\DeliveryOfferCreated;
+use App\Events\DeliveryOfferUpdated;
 use App\Events\DeliveryPartnerAssigned;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
@@ -71,6 +73,11 @@ class DeliveryRequestController extends Controller
             'expires_at' => now()->addSeconds($ttl),
         ]);
 
+        $order->loadMissing('branch');
+        $deliveryRequest->setRelation('order', $order);
+
+        DeliveryOfferCreated::dispatch($deliveryRequest);
+
         return response()->json(['data' => $deliveryRequest], 201);
     }
 
@@ -127,14 +134,30 @@ class DeliveryRequestController extends Controller
                 return ['error' => 'This delivery request is no longer pending.', 'status' => 422];
             }
 
+            $now = now();
+
             if ($locked->expires_at !== null && $locked->expires_at->isPast()) {
-                $locked->forceFill(['status' => 'expired', 'responded_at' => now()])->save();
+                $locked->forceFill(['status' => 'expired', 'responded_at' => $now])->save();
+
+                DeliveryOfferUpdated::dispatch(
+                    $locked,
+                    'pending',
+                    'expired',
+                    $now->toIso8601String()
+                );
 
                 return ['error' => 'This delivery request has expired.', 'status' => 422];
             }
 
             if ($validated['action'] === 'rejected') {
-                $locked->forceFill(['status' => 'rejected', 'responded_at' => now()])->save();
+                $locked->forceFill(['status' => 'rejected', 'responded_at' => $now])->save();
+
+                DeliveryOfferUpdated::dispatch(
+                    $locked,
+                    'pending',
+                    'rejected',
+                    $now->toIso8601String()
+                );
 
                 return ['data' => $locked->refresh()];
             }
@@ -147,18 +170,48 @@ class DeliveryRequestController extends Controller
                 ->firstOrFail();
 
             if ($lockedOrder->delivery()->exists()) {
-                $locked->forceFill(['status' => 'cancelled', 'responded_at' => now()])->save();
+                $locked->forceFill(['status' => 'cancelled', 'responded_at' => $now])->save();
+
+                DeliveryOfferUpdated::dispatch(
+                    $locked,
+                    'pending',
+                    'cancelled',
+                    $now->toIso8601String()
+                );
 
                 return ['error' => 'This order has already been assigned.', 'status' => 409];
             }
 
-            $locked->forceFill(['status' => 'accepted', 'responded_at' => now()])->save();
+            $locked->forceFill(['status' => 'accepted', 'responded_at' => $now])->save();
 
-            DeliveryRequest::query()
+            DeliveryOfferUpdated::dispatch(
+                $locked,
+                'pending',
+                'accepted',
+                $now->toIso8601String()
+            );
+
+            $competingOffers = DeliveryRequest::query()
                 ->where('order_id', $lockedOrder->id)
                 ->whereKeyNot($locked->id)
                 ->where('status', 'pending')
-                ->update(['status' => 'cancelled']);
+                ->get();
+
+            if ($competingOffers->isNotEmpty()) {
+                DeliveryRequest::query()
+                    ->whereKey($competingOffers->pluck('id'))
+                    ->update(['status' => 'cancelled', 'responded_at' => $now]);
+
+                foreach ($competingOffers as $competing) {
+                    $competing->status = 'cancelled';
+                    DeliveryOfferUpdated::dispatch(
+                        $competing,
+                        'pending',
+                        'cancelled',
+                        $now->toIso8601String()
+                    );
+                }
+            }
 
             $delivery = Delivery::create([
                 'order_id' => $lockedOrder->id,

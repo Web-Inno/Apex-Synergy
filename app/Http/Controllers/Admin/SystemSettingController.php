@@ -4,37 +4,131 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SystemSetting;
+use App\Services\SiteSettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class SystemSettingController extends Controller
 {
-    public function index(): JsonResponse
+    public function publicIndex(SiteSettingsService $settingsService): JsonResponse
     {
         return response()->json([
-            'data' => SystemSetting::query()->orderBy('group')->orderBy('key')->get(),
+            'data' => $settingsService->publicSettings(),
         ]);
     }
 
-    public function upsert(Request $request): JsonResponse
+    public function index(): JsonResponse
     {
-        $validated = $request->validate([
-            'key' => ['required', 'string', 'max:150'],
-            'value' => ['nullable', 'string'],
-            'group' => ['nullable', 'string', 'max:100'],
-            'type' => ['nullable', 'string', 'max:30'],
+        $existing = SystemSetting::query()
+            ->whereIn('key', array_keys(SystemSetting::ALLOWLIST))
+            ->get()
+            ->keyBy('key');
+
+        $items = [];
+        foreach (SystemSetting::ALLOWLIST as $key => $meta) {
+            $row = $existing->get($key);
+
+            $items[] = [
+                'key' => $key,
+                'value' => $row ? $row->typedValue() : $meta['default'],
+                'group' => $meta['group'],
+                'type' => $meta['type'],
+                'is_public' => $meta['is_public'],
+                'updated_by' => $row?->updated_by,
+                'updated_at' => $row?->updated_at?->toIso8601String(),
+            ];
+        }
+
+        return response()->json(['data' => $items]);
+    }
+
+    public function upsert(Request $request, SiteSettingsService $settingsService): JsonResponse
+    {
+        $base = $request->validate([
+            'key' => ['required', 'string', Rule::in(array_keys(SystemSetting::ALLOWLIST))],
         ]);
 
+        $key = $base['key'];
+        $meta = SystemSetting::ALLOWLIST[$key];
+
+        $rawValue = $request->input('value');
+        if ($meta['type'] === 'json' && is_string($rawValue)) {
+            $decoded = json_decode($rawValue, true);
+            $rawValue = is_array($decoded) ? $decoded : $rawValue;
+        }
+
+        $valueRules = ['value' => $meta['rules']];
+        if ($key === 'social_links') {
+            $valueRules['value.facebook'] = ['nullable', 'url', 'max:255'];
+            $valueRules['value.instagram'] = ['nullable', 'url', 'max:255'];
+            $valueRules['value.tiktok'] = ['nullable', 'url', 'max:255'];
+        }
+
+        $validated = Validator::make(['value' => $rawValue], $valueRules)->validate();
+
+        $storedValue = $meta['type'] === 'json'
+            ? json_encode($validated['value'])
+            : ($validated['value'] !== null ? (string) $validated['value'] : null);
+
         $setting = SystemSetting::updateOrCreate(
-            ['key' => $validated['key']],
+            ['key' => $key],
             [
-                'value' => $validated['value'] ?? null,
-                'group' => $validated['group'] ?? 'general',
-                'type' => $validated['type'] ?? 'string',
+                'value' => $storedValue,
+                'group' => $meta['group'],
+                'type' => $meta['type'],
+                'is_public' => $meta['is_public'],
                 'updated_by' => $request->user()->id,
             ]
         );
 
-        return response()->json(['data' => $setting]);
+        $settingsService->forgetCache();
+
+        return response()->json([
+            'data' => [
+                'id' => $setting->id,
+                'key' => $setting->key,
+                'value' => $setting->typedValue(),
+                'group' => $setting->group,
+                'type' => $setting->type,
+                'is_public' => $setting->is_public,
+            ],
+        ]);
+    }
+
+    public function uploadLogo(Request $request, SiteSettingsService $settingsService): JsonResponse
+    {
+        $request->validate([
+            'logo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        $previous = SystemSetting::query()->where('key', 'site_logo_path')->value('value');
+        $path = $request->file('logo')->store('site/logo', 'public');
+
+        if ($previous && $previous !== $path && Storage::disk('public')->exists($previous)) {
+            Storage::disk('public')->delete($previous);
+        }
+
+        SystemSetting::updateOrCreate(
+            ['key' => 'site_logo_path'],
+            [
+                'value' => $path,
+                'group' => 'identity',
+                'type' => 'string',
+                'is_public' => true,
+                'updated_by' => $request->user()->id,
+            ]
+        );
+
+        $settingsService->forgetCache();
+
+        return response()->json([
+            'data' => [
+                'site_logo_path' => $path,
+                'site_logo_url' => Storage::disk('public')->url($path),
+            ],
+        ]);
     }
 }
