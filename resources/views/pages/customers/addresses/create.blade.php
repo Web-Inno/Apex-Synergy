@@ -48,19 +48,7 @@
                 <textarea id="addr-line" rows="2" required maxlength="1000" x-model="form.address_line" placeholder="House/Apt No., Street, Ward..." class="w-full rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-4 py-3 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"></textarea>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-                <div>
-                    <label for="addr-lat" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Latitude (Optional)</label>
-                    <input id="addr-lat" type="number" step="any" x-model="form.latitude" placeholder="16.7740" class="w-full rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-3.5 py-2.5 text-sm" />
-                </div>
-                <div>
-                    <label for="addr-lng" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Longitude (Optional)</label>
-                    <input id="addr-lng" type="number" step="any" x-model="form.longitude" placeholder="96.1580" class="w-full rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-3.5 py-2.5 text-sm" />
-                </div>
-                <button type="button" @click="useGps()" class="rounded-2xl bg-[#FFFBE6] hover:bg-[#FFD900] border border-[#FFD900] text-[#171717] font-bold text-xs py-3 px-4">
-                    Fill From GPS
-                </button>
-            </div>
+            <x-map-location-picker lat-model="form.latitude" lng-model="form.longitude" lat-id="addr-lat" lng-id="addr-lng" label="Delivery Pin Location" />
 
             <div>
                 <label for="addr-notes" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Delivery Instructions (Optional)</label>

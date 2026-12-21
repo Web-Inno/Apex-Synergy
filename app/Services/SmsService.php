@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Sms\TextBeeSmsSender;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -25,6 +26,7 @@ class SmsService
                 'message' => $message,
             ]),
             'twilio' => $this->sendViaTwilio($to, $message),
+            'textbee' => (new TextBeeSmsSender)->send($to, $message),
             default => throw new RuntimeException("Unsupported SMS driver [{$driver}]."),
         };
     }

@@ -10,6 +10,7 @@ use App\Services\MenuPublicationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
 
 class SubscriptionController extends Controller
 {
@@ -23,8 +24,14 @@ class SubscriptionController extends Controller
         return response()->json(['data' => $plans]);
     }
 
-    public function index(Request $request, MenuPublicationService $publicationService): JsonResponse
+    public function index(Request $request, MenuPublicationService $publicationService): JsonResponse|View
     {
+        if (! $request->expectsJson()) {
+            Gate::authorize('viewAny', RestaurantSubscription::class);
+
+            return view('pages.restaurants.subscriptions.index');
+        }
+
         $profile = $this->resolveProfile($request);
         Gate::authorize('viewAny', RestaurantSubscription::class);
 

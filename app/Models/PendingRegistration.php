@@ -39,7 +39,7 @@ class PendingRegistration extends Model
 
     public function requiresPhoneVerification(): bool
     {
-        return false;
+        return in_array($this->role_slug, ['restaurant', 'delivery_partner'], true);
     }
 
     public function isReadyToComplete(): bool

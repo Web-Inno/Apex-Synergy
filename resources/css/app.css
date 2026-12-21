@@ -1,3 +1,5 @@
+@import 'leaflet/dist/leaflet.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -10,6 +12,22 @@
     body {
         color: #171717;
         background-color: #FFFDF8;
+    }
+
+    html,
+    body,
+    * {
+        -ms-overflow-style: none; /* IE and legacy Edge */
+        scrollbar-width: none; /* Firefox & modern browsers */
+    }
+
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar,
+    *::-webkit-scrollbar {
+        display: none; /* Chrome, Safari, Opera, Edge */
+        width: 0;
+        height: 0;
+        background: transparent;
     }
 
     [x-cloak] {

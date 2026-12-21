@@ -181,13 +181,32 @@
                                 </div>
                             </div>
 
-                            <div x-show="tracking?.is_live && tracking?.partner?.current_latitude !== null" class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 text-xs space-y-1">
-                                <div class="font-bold text-[#171717]">Current Rider Position</div>
-                                <div class="font-mono text-[#777777]" x-text="'Lat: ' + tracking.partner.current_latitude + ', Lng: ' + tracking.partner.current_longitude"></div>
-                                <div class="text-[11px] text-[#777777]" x-show="tracking?.partner?.location_updated_at" x-text="'Updated: ' + formatDate(tracking.partner.location_updated_at)"></div>
+                            <div
+                                x-ref="trackingMap"
+                                wire:ignore
+                                class="h-64 w-full rounded-2xl border border-[#E6E2D8] overflow-hidden z-0"
+                                aria-label="Delivery tracking map"
+                            ></div>
+
+                            <div x-show="tracking?.is_live && tracking?.partner?.current_latitude !== null" class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-3.5 text-xs space-y-1">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-bold text-[#171717]">Rider Location</span>
+                                    <span
+                                        class="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                                        :class="isLocationStale ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'"
+                                        x-text="isLocationStale ? 'Stale' : 'Live'"
+                                    ></span>
+                                </div>
+                                <div class="text-[11px] text-[#777777]" x-show="tracking?.partner?.location_updated_at" x-text="'Last updated: ' + formatDate(tracking.partner.location_updated_at)"></div>
                             </div>
 
-                            <div class="text-xs text-[#777777]" x-text="'Recorded route points: ' + ((tracking?.route || []).length)"></div>
+                            <div x-show="tracking?.is_live && tracking?.partner?.current_latitude === null" class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-3.5 text-xs text-[#777777]">
+                                Waiting for rider's first live GPS update...
+                            </div>
+
+                            <div x-show="tracking && !tracking?.is_live" class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-3.5 text-xs text-[#777777]">
+                                Live rider tracking ended when this delivery finished.
+                            </div>
                         </div>
                     </section>
 
@@ -242,6 +261,7 @@
                 order: null,
                 loadingTracking: false,
                 tracking: null,
+                mapController: null,
                 realtimeActive: false,
                 unsubscribeFn: null,
 
@@ -271,6 +291,13 @@
 
                 get canCancel() {
                     return ['pending', 'accepted', 'preparing'].includes(this.order?.order_status);
+                },
+
+                get isLocationStale() {
+                    const updatedAt = this.tracking?.partner?.location_updated_at;
+                    if (!updatedAt) return true;
+                    const maxAgeSec = @js((int) config('location.partner_location_max_age_seconds', 300));
+                    return (Date.now() - new Date(updatedAt).getTime()) / 1000 > maxAgeSec;
                 },
 
                 get currentStepIndex() {
@@ -319,6 +346,26 @@
                     if (this.order) {
                         await this.loadTracking();
                     }
+                    this.syncMap();
+                },
+
+                syncMap() {
+                    if (!this.$refs.trackingMap || typeof window.createOrderTrackingMapController !== 'function') {
+                        return;
+                    }
+                    if (!this.mapController) {
+                        this.mapController = window.createOrderTrackingMapController();
+                    }
+                    this.$nextTick(() => {
+                        this.mapController.update(this.$refs.trackingMap, {
+                            branch: this.order?.branch || null,
+                            destination: {
+                                latitude: this.order?.delivery_latitude,
+                                longitude: this.order?.delivery_longitude,
+                            },
+                            tracking: this.tracking,
+                        });
+                    });
                 },
 
                 async loadOrder() {
@@ -365,12 +412,21 @@
                                     this.tracking.partner.current_latitude = event.latitude;
                                     this.tracking.partner.current_longitude = event.longitude;
                                     this.tracking.partner.location_updated_at = event.recorded_at;
+                                    if (Array.isArray(this.tracking.route)) {
+                                        this.tracking.route.push({
+                                            latitude: event.latitude,
+                                            longitude: event.longitude,
+                                            recorded_at: event.recorded_at,
+                                        });
+                                    }
+                                    this.syncMap();
                                 } else {
-                                    this.loadTracking();
+                                    this.loadTracking().then(() => this.syncMap());
                                 }
                             },
                             onTrackingPoll: (payload) => {
                                 this.tracking = payload;
+                                this.syncMap();
                             },
                         },
                         {
@@ -384,6 +440,10 @@
                     if (typeof this.unsubscribeFn === 'function') {
                         this.unsubscribeFn();
                         this.unsubscribeFn = null;
+                    }
+                    if (this.mapController) {
+                        this.mapController.destroy();
+                        this.mapController = null;
                     }
                 },
 

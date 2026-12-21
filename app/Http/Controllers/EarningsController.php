@@ -5,11 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class EarningsController extends Controller
 {
-    public function restaurant(Request $request): JsonResponse
+    public function restaurant(Request $request): JsonResponse|View
     {
+        if (! $request->expectsJson()) {
+            return view('pages.restaurants.earnings.index');
+        }
+
         $profile = $request->user()?->restaurantProfile;
         abort_if(! $profile, 404, 'Restaurant profile not found.');
 
@@ -32,8 +37,12 @@ class EarningsController extends Controller
         ]);
     }
 
-    public function deliveryPartner(Request $request): JsonResponse
+    public function deliveryPartner(Request $request): JsonResponse|View
     {
+        if (! $request->expectsJson()) {
+            return view('pages.delivery.earnings.index');
+        }
+
         $profile = $request->user()?->deliveryPartnerProfile;
         abort_if(! $profile, 404, 'Delivery partner profile not found.');
 
