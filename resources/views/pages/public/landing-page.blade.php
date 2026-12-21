@@ -276,16 +276,11 @@
                     return this.categories.find((c) => c.id === this.activeCategory) || this.categories[0];
                 },
                 get visibleRestaurants() {
-                    if (this.activeCategory === 'all') {
-                        return this.restaurants.slice(0, 6);
-                    }
-                    const kws = this.activeCategoryObj.keywords || [];
-                    return this.restaurants
-                        .filter((r) => {
-                            const text = `${r.name || ''} ${r.description || ''}`.toLowerCase();
-                            return kws.some((k) => text.includes(k));
-                        })
-                        .slice(0, 6);
+                    return this.restaurants.slice(0, 6);
+                },
+                selectCategory(cat) {
+                    this.activeCategory = cat.id;
+                    this.fetchRestaurants({ q: cat.query || '' });
                 },
                 directoryCategoryUrl() {
                     const q = this.activeCategoryObj.query;
@@ -335,7 +330,7 @@
                             <template x-for="cat in categories" :key="cat.id">
                                 <button
                                     type="button"
-                                    @click="activeCategory = cat.id"
+                                    @click="selectCategory(cat)"
                                     :class="[
                                         cat.id === 'all' ? 'col-span-2 sm:col-span-2 lg:col-span-1' : '',
                                         activeCategory === cat.id

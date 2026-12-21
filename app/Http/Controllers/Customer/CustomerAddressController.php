@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
 use App\Models\CustomerAddress;
+use App\Services\ContactNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class CustomerAddressController extends Controller
 {
@@ -21,7 +23,7 @@ class CustomerAddressController extends Controller
         return response()->json(['data' => $addresses]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, ContactNormalizer $normalizer): JsonResponse
     {
         $validated = $request->validate([
             'label' => ['sometimes', 'string', 'max:50'],
@@ -36,6 +38,15 @@ class CustomerAddressController extends Controller
             'is_default' => ['sometimes', 'boolean'],
         ]);
 
+        try {
+            $validated['contact_phone'] = $normalizer->normalizePhone($validated['contact_phone']);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors' => ['contact_phone' => [$e->getMessage()]],
+            ], 422);
+        }
+
         $address = DB::transaction(function () use ($request, $validated) {
             $user = $request->user();
             $makeDefault = (bool) ($validated['is_default'] ?? ! $user->customerAddresses()->exists());
@@ -46,6 +57,7 @@ class CustomerAddressController extends Controller
 
             return $user->customerAddresses()->create([
                 ...$validated,
+                'phone_verified_at' => null,
                 'is_default' => $makeDefault,
             ]);
         });
@@ -53,7 +65,7 @@ class CustomerAddressController extends Controller
         return response()->json(['data' => $address], 201);
     }
 
-    public function update(Request $request, CustomerAddress $address): JsonResponse
+    public function update(Request $request, CustomerAddress $address, ContactNormalizer $normalizer): JsonResponse
     {
         abort_unless($address->user_id === $request->user()->id, 403);
 
@@ -69,6 +81,23 @@ class CustomerAddressController extends Controller
             'delivery_instructions' => ['nullable', 'string', 'max:500'],
             'is_default' => ['sometimes', 'boolean'],
         ]);
+
+        if (isset($validated['contact_phone'])) {
+            try {
+                $normalizedPhone = $normalizer->normalizePhone($validated['contact_phone']);
+            } catch (InvalidArgumentException $e) {
+                return response()->json([
+                    'message' => $e->getMessage(),
+                    'errors' => ['contact_phone' => [$e->getMessage()]],
+                ], 422);
+            }
+
+            if ($normalizedPhone !== $address->contact_phone) {
+                $validated['phone_verified_at'] = null;
+            }
+
+            $validated['contact_phone'] = $normalizedPhone;
+        }
 
         DB::transaction(function () use ($request, $address, $validated) {
             if (! empty($validated['is_default'])) {

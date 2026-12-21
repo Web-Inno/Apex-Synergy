@@ -133,10 +133,15 @@ PRIORITY 2: AUTHENTICATION, SECURITY & RBAC
 --------------------------------------------------------------------------------
   Routes (routes/auth.php):
     - GET/POST /register, /login, /forgot-password, /reset-password
+    - GET/POST /register/verify/{token} (email + partner SMS 6-digit OTP)
     - GET /auth/{provider}/redirect, /auth/{provider}/callback
-    - GET/POST /login/otp, /login/otp/verify (throttled: 5/min & 10/min)
+    - GET/POST /login/otp, /login/otp/verify (existing active accounts only)
     - GET/POST /register/restaurant        (with NRC + private document uploads)
     - GET/POST /register/delivery-partner  (with NRC + private document uploads)
+    - POST /account/phone/otp, /account/phone/verify (account phone SMS OTP)
+    - POST /orders/phone-otp, /orders/phone-otp/verify (checkout recipient SMS OTP)
+  SMS Config  : config/otp.php (SMS_DRIVER=unavailable|webhook, SMS_WEBHOOK_URL,
+                SMS_WEBHOOK_TOKEN, SMS_SENDER_ID, OTP_DEFAULT_COUNTRY_CODE=+95)
   Controllers : RegisteredUserController, AuthenticatedSessionController,
                 SocialAuthController, OtpAuthController,
                 RestaurantRegisterController, DeliveryPartnerRegisterController

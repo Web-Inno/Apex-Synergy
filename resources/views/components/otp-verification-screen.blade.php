@@ -88,9 +88,9 @@
 
     {{-- OTP Form --}}
     <form @submit.prevent="verifyOtpCode()" novalidate class="space-y-5">
-        {{-- 4 Individual Numeric OTP Input Boxes --}}
+        {{-- 6 Individual Numeric OTP Input Boxes --}}
         <div>
-            <x-otp-input :length="4" />
+            <x-otp-input :length="6" />
 
             {{-- Incorrect / Expired / Missing Digits Error --}}
             <p

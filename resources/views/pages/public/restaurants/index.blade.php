@@ -1,4 +1,5 @@
 @php
+    $cuisineList = $cuisines ?? collect();
     $quickKeywords = [
         ['label' => 'All', 'value' => ''],
         ['label' => 'Noodle', 'value' => 'noodle'],
@@ -68,20 +69,45 @@
                             </button>
                         </div>
 
-                        {{-- Quick Filter Chips --}}
+                        {{-- Cuisine / Quick Filter Chips --}}
                         <div class="mt-3.5 flex flex-wrap items-center gap-2">
-                            @foreach ($quickKeywords as $chip)
+                            @if ($cuisineList->isNotEmpty())
                                 <button
                                     type="button"
-                                    @click="{{ $chip['value'] === '' ? 'clearSearch()' : 'setQuickFilter(' . \Illuminate\Support\Js::from($chip['value']) . ')' }}"
-                                    :class="(searchQuery.trim().toLowerCase() === @js($chip['value']))
+                                    @click="setCuisine('')"
+                                    :class="activeCuisine === ''
                                         ? 'bg-[#171717] text-[#FFD900] border-[#171717]'
                                         : 'bg-white/90 hover:bg-white text-[#171717] border-white/80'"
                                     class="rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all"
                                 >
-                                    {{ $chip['label'] }}
+                                    All Cuisines
                                 </button>
-                            @endforeach
+                                @foreach ($cuisineList as $cuisine)
+                                    <button
+                                        type="button"
+                                        @click="setCuisine(@js($cuisine->slug))"
+                                        :class="activeCuisine === @js($cuisine->slug)
+                                            ? 'bg-[#171717] text-[#FFD900] border-[#171717]'
+                                            : 'bg-white/90 hover:bg-white text-[#171717] border-white/80'"
+                                        class="rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all"
+                                    >
+                                        {{ $cuisine->name }}
+                                    </button>
+                                @endforeach
+                            @else
+                                @foreach ($quickKeywords as $chip)
+                                    <button
+                                        type="button"
+                                        @click="{{ $chip['value'] === '' ? 'clearSearch()' : 'setQuickFilter(' . \Illuminate\Support\Js::from($chip['value']) . ')' }}"
+                                        :class="(searchQuery.trim().toLowerCase() === @js($chip['value']))
+                                            ? 'bg-[#171717] text-[#FFD900] border-[#171717]'
+                                            : 'bg-white/90 hover:bg-white text-[#171717] border-white/80'"
+                                        class="rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all"
+                                    >
+                                        {{ $chip['label'] }}
+                                    </button>
+                                @endforeach
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -231,7 +257,7 @@
 
                 {{-- Backend Pagination Controls --}}
                 <nav
-                    x-show="!loading && !error && !isSearching && meta.last_page > 1"
+                    x-show="!loading && !error && meta.last_page > 1"
                     x-cloak
                     aria-label="Restaurant directory pagination"
                     class="mt-12 flex flex-wrap items-center justify-center gap-2"

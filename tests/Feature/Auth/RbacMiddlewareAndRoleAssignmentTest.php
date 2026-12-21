@@ -1,8 +1,10 @@
 <?php
 
 use App\Models\OtpCode;
+use App\Models\PendingRegistration;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\OtpChallengeService;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Support\Facades\Hash;
@@ -11,11 +13,18 @@ use Illuminate\Support\Facades\Route;
 test('registration assigns customer role, creates customer profile, and records last login', function () {
     $this->seed(RolePermissionSeeder::class);
 
-    $response = $this->post('/register', [
+    $this->post('/register', [
         'name' => 'Jane Customer',
         'email' => 'jane@example.com',
         'password' => 'Str0ng!Pass1',
         'password_confirmation' => 'Str0ng!Pass1',
+    ])->assertRedirect();
+
+    $pending = PendingRegistration::where('email', 'jane@example.com')->firstOrFail();
+    $pending->otpCodes()->firstOrFail()->forceFill(['code' => Hash::make('123456')])->save();
+
+    $response = $this->post(route('register.verify.email', $pending->token), [
+        'code' => '123456',
     ]);
 
     $response->assertRedirect(route('dashboard', absolute: false));
@@ -27,11 +36,21 @@ test('registration assigns customer role, creates customer profile, and records 
         ->and($user->last_login_at)->not->toBeNull();
 });
 
-test('otp login assigns customer role, creates customer profile, and records last login', function () {
+test('otp login preserves customer role and records last login for existing customer', function () {
     $this->seed(RolePermissionSeeder::class);
 
-    OtpCode::create([
+    $customerRole = Role::where('slug', 'customer')->firstOrFail();
+    $existing = User::factory()->create([
+        'role_id' => $customerRole->id,
         'email' => 'otpcustomer@example.com',
+    ]);
+
+    OtpCode::create([
+        'channel' => OtpChallengeService::CHANNEL_EMAIL,
+        'purpose' => OtpChallengeService::PURPOSE_LOGIN_EMAIL,
+        'destination' => 'otpcustomer@example.com',
+        'email' => 'otpcustomer@example.com',
+        'user_id' => $existing->id,
         'code' => Hash::make('123456'),
         'expires_at' => now()->addMinutes(5),
     ]);
@@ -41,11 +60,10 @@ test('otp login assigns customer role, creates customer profile, and records las
         'code' => '123456',
     ])->assertRedirect(route('dashboard', absolute: false));
 
-    $user = User::where('email', 'otpcustomer@example.com')->firstOrFail();
+    $existing->refresh();
 
-    expect($user->hasRole('customer'))->toBeTrue()
-        ->and($user->customerProfile)->not->toBeNull()
-        ->and($user->last_login_at)->not->toBeNull();
+    expect($existing->hasRole('customer'))->toBeTrue()
+        ->and($existing->last_login_at)->not->toBeNull();
 });
 
 test('suspended user is logged out by account active middleware', function () {
