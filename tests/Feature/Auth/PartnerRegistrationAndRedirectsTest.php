@@ -1,11 +1,14 @@
 <?php
 
+use App\Models\OtpCode;
 use App\Models\PendingRegistration;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\OtpChallengeService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
 test('partner registration get endpoints render browser forms and return json metadata when requested', function () {
@@ -178,6 +181,7 @@ test('partner registration requires both NRC card images', function () {
 });
 
 test('login redirects each role to its own dashboard route', function () {
+    Mail::fake();
     $this->seed(RolePermissionSeeder::class);
 
     $cases = [
@@ -196,7 +200,22 @@ test('login redirects each role to its own dashboard route', function () {
             'password' => 'password',
         ]);
 
-        $response->assertRedirect(route($expectedRoute, absolute: false));
+        $response->assertRedirect(route('otp.verify.form', ['email' => $user->email]));
+        $this->assertGuest();
+
+        $otp = OtpCode::where('channel', OtpChallengeService::CHANNEL_EMAIL)
+            ->where('purpose', OtpChallengeService::PURPOSE_LOGIN_EMAIL)
+            ->where('user_id', $user->id)
+            ->whereNull('used_at')
+            ->firstOrFail();
+        $otp->forceFill(['code' => Hash::make('123456')])->save();
+
+        $verifyResponse = $this->post(route('otp.verify'), [
+            'email' => $user->email,
+            'code' => '123456',
+        ]);
+
+        $verifyResponse->assertRedirect(route($expectedRoute, absolute: false));
 
         $this->post('/logout');
     }
@@ -226,4 +245,30 @@ test('nrc regions api returns all 14 myanmar states and township codes', functio
     expect($res->json('regions'))->toHaveCount(14)
         ->and($res->json('regions.12.townships'))->toContain('KaMaYa')
         ->and(array_column($res->json('types'), 'code'))->toContain('N', 'E', 'P');
+});
+
+test('partner registration rejects oversized nrc images, invalid phone, and invalid nrc format', function () {
+    $this->seed(RolePermissionSeeder::class);
+
+    $oversizedFront = UploadedFile::fake()->create('front.jpg', 5000, 'image/jpeg');
+    $oversizedBack = UploadedFile::fake()->create('back.png', 5000, 'image/png');
+
+    $this->post(route('register.restaurant.store'), [
+        'name' => 'Owner',
+        'email' => 'invalid@apexkitchen.test',
+        'phone' => 'abc',
+        'password' => 'Str0ng!Pass1',
+        'password_confirmation' => 'Str0ng!Pass1',
+        'restaurant_name' => 'Apex Kitchen',
+        'restaurant_phone' => 'xyz',
+        'nrc_number' => 'bad-nrc',
+        'nrc_front_image' => $oversizedFront,
+        'nrc_back_image' => $oversizedBack,
+    ])->assertSessionHasErrors([
+        'phone',
+        'restaurant_phone',
+        'nrc_number',
+        'nrc_front_image',
+        'nrc_back_image',
+    ]);
 });

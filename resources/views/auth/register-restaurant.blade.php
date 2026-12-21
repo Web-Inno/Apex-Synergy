@@ -14,7 +14,25 @@
             x-data="{
                 step: {{ $initialStep }},
                 stepOneError: '',
+                docErrors: { business_document: '' },
                 email: @js(old('email', '')),
+                validateOptionalDoc(field, event) {
+                    this.docErrors[field] = '';
+                    const file = event.target.files[0];
+                    if (!file) return;
+
+                    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+                    if (!allowed.includes(file.type)) {
+                        event.target.value = '';
+                        this.docErrors[field] = 'File must be JPG, PNG, WEBP, or PDF.';
+                        return;
+                    }
+                    if (file.size > 4 * 1024 * 1024) {
+                        const mb = (file.size / (1024 * 1024)).toFixed(2);
+                        event.target.value = '';
+                        this.docErrors[field] = `File is too large (${mb} MB). Maximum allowed size is 4 MB.`;
+                    }
+                },
                 continueToStepTwo() {
                     this.stepOneError = '';
                     const emailEl = this.$refs.emailInput;
@@ -30,8 +48,14 @@
                         emailEl?.focus();
                         return;
                     }
-                    if (passVal.length < 8) {
-                        this.stepOneError = 'Password must be at least 8 characters.';
+                    if (
+                        passVal.length < 8 ||
+                        !/[a-z]/.test(passVal) ||
+                        !/[A-Z]/.test(passVal) ||
+                        !/[0-9]/.test(passVal) ||
+                        !/[^A-Za-z0-9]/.test(passVal)
+                    ) {
+                        this.stepOneError = 'Password must be at least 8 characters with uppercase, lowercase, number, and symbol.';
                         passEl?.focus();
                         return;
                     }
@@ -44,12 +68,17 @@
                     this.step = 2;
                 },
                 handleSubmit(event) {
+                    if (this.step === 1) {
+                        event.preventDefault();
+                        this.continueToStepTwo();
+                        return;
+                    }
                     const passEl = document.getElementById('password');
                     const confirmEl = document.getElementById('password_confirmation');
                     if (!(passEl?.value) || !(confirmEl?.value)) {
                         event.preventDefault();
                         this.step = 1;
-                        this.stepOneError = 'Please enter and confirm your password before submitting.';
+                        this.stepOneError = 'For security, your password was cleared after the previous validation error. Please re-enter and confirm your password, then continue to Step 2.';
                     }
                 }
             }"
@@ -93,8 +122,19 @@
             <form method="POST" action="{{ route('register.restaurant.store') }}" enctype="multipart/form-data" class="space-y-4" @submit="handleSubmit($event)">
                 @csrf
 
+                @if ($errors->any())
+                    <div class="rounded-2xl border border-[#FF665F]/40 bg-[#FF665F]/10 px-4 py-3 text-xs font-semibold text-[#FF665F]" role="alert">
+                        <p class="font-bold">Please fix the following before continuing:</p>
+                        <ul class="mt-1 list-disc pl-4 space-y-0.5">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
                 {{-- STEP 1: Email, Password, Confirm Password --}}
-                <div x-show="step === 1" class="space-y-4">
+                <div x-show="step === 1" @keydown.enter.prevent="continueToStepTwo()" class="space-y-4">
                     <div x-show="stepOneError" x-cloak class="rounded-2xl border border-[#FF665F]/40 bg-[#FF665F]/10 px-4 py-3 text-xs font-semibold text-[#FF665F]" x-text="stepOneError"></div>
 
                     <div>
@@ -140,13 +180,13 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label for="name" class="block text-xs font-semibold uppercase tracking-wider text-[#171717]/75 mb-1.5">Owner Name *</label>
-                            <input id="name" name="name" type="text" value="{{ old('name') }}" :required="step === 2" class="block w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-sm text-[#171717]" />
+                            <input id="name" name="name" type="text" maxlength="150" value="{{ old('name') }}" :required="step === 2" class="block w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-sm text-[#171717]" />
                             @error('name') <p class="mt-1 text-xs font-semibold text-[#FF665F]">{{ $message }}</p> @enderror
                         </div>
 
                         <div>
                             <label for="phone" class="block text-xs font-semibold uppercase tracking-wider text-[#171717]/75 mb-1.5">Owner Phone *</label>
-                            <input id="phone" name="phone" type="text" value="{{ old('phone') }}" placeholder="09..." :required="step === 2" class="block w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-sm text-[#171717]" />
+                            <input id="phone" name="phone" type="tel" maxlength="20" pattern="[0-9+\-\s()]{7,20}" value="{{ old('phone') }}" placeholder="09..." :required="step === 2" class="block w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-sm text-[#171717]" />
                             @error('phone') <p class="mt-1 text-xs font-semibold text-[#FF665F]">{{ $message }}</p> @enderror
                         </div>
                     </div>
@@ -154,28 +194,28 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label for="restaurant_name" class="block text-xs font-semibold uppercase tracking-wider text-[#171717]/75 mb-1.5">Restaurant Name *</label>
-                            <input id="restaurant_name" name="restaurant_name" type="text" value="{{ old('restaurant_name') }}" :required="step === 2" class="block w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-sm text-[#171717]" />
+                            <input id="restaurant_name" name="restaurant_name" type="text" maxlength="150" value="{{ old('restaurant_name') }}" :required="step === 2" class="block w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-sm text-[#171717]" />
                             @error('restaurant_name') <p class="mt-1 text-xs font-semibold text-[#FF665F]">{{ $message }}</p> @enderror
                         </div>
 
                         <div>
                             <label for="restaurant_phone" class="block text-xs font-semibold uppercase tracking-wider text-[#171717]/75 mb-1.5">Restaurant Phone *</label>
-                            <input id="restaurant_phone" name="restaurant_phone" type="text" value="{{ old('restaurant_phone') }}" :required="step === 2" class="block w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-sm text-[#171717]" />
+                            <input id="restaurant_phone" name="restaurant_phone" type="tel" maxlength="20" pattern="[0-9+\-\s()]{7,20}" value="{{ old('restaurant_phone') }}" :required="step === 2" class="block w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-sm text-[#171717]" />
                             @error('restaurant_phone') <p class="mt-1 text-xs font-semibold text-[#FF665F]">{{ $message }}</p> @enderror
                         </div>
                     </div>
 
                     <div>
                         <label for="restaurant_email" class="block text-xs font-semibold uppercase tracking-wider text-[#171717]/75 mb-1.5">Restaurant Email (Optional)</label>
-                        <input id="restaurant_email" name="restaurant_email" type="email" value="{{ old('restaurant_email') }}" class="block w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-sm text-[#171717]" />
+                        <input id="restaurant_email" name="restaurant_email" type="email" maxlength="255" value="{{ old('restaurant_email') }}" class="block w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-sm text-[#171717]" />
                         @error('restaurant_email') <p class="mt-1 text-xs font-semibold text-[#FF665F]">{{ $message }}</p> @enderror
                     </div>
 
-                    <x-nrc-input />
+                    <x-nrc-input required-expr="step === 2" />
 
                     <div>
                         <label for="description" class="block text-xs font-semibold uppercase tracking-wider text-[#171717]/75 mb-1.5">Description (Optional)</label>
-                        <textarea id="description" name="description" rows="2" class="block w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-sm text-[#171717]">{{ old('description') }}</textarea>
+                        <textarea id="description" name="description" rows="2" maxlength="1000" class="block w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-sm text-[#171717]">{{ old('description') }}</textarea>
                         @error('description') <p class="mt-1 text-xs font-semibold text-[#FF665F]">{{ $message }}</p> @enderror
                     </div>
 
@@ -185,14 +225,15 @@
                             <p class="mt-0.5 text-xs text-[#777777]">Both sides of your NRC are required for administrator review.</p>
                         </div>
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <x-nrc-image-upload name="nrc_front_image" label="NRC Front" />
-                            <x-nrc-image-upload name="nrc_back_image" label="NRC Back" />
+                            <x-nrc-image-upload name="nrc_front_image" label="NRC Front" required-expr="step === 2" />
+                            <x-nrc-image-upload name="nrc_back_image" label="NRC Back" required-expr="step === 2" />
                         </div>
                     </section>
 
                     <div>
-                        <label for="business_document" class="block text-xs font-semibold text-[#171717]/75 mb-1">Business Doc (Optional)</label>
-                        <input id="business_document" name="business_document" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" class="block w-full text-xs text-[#777777]" />
+                        <label for="business_document" class="block text-xs font-semibold text-[#171717]/75 mb-1">Business Doc (Optional — JPG, PNG, WEBP, PDF, max 4 MB)</label>
+                        <input id="business_document" name="business_document" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" @change="validateOptionalDoc('business_document', $event)" class="block w-full text-xs text-[#777777]" />
+                        <p x-show="docErrors.business_document" x-cloak class="mt-1 text-xs font-semibold text-[#FF665F]" x-text="docErrors.business_document"></p>
                         @error('business_document') <p class="mt-1 text-xs font-semibold text-[#FF665F]">{{ $message }}</p> @enderror
                     </div>
 

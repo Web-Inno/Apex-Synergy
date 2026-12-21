@@ -1,9 +1,13 @@
 <?php
 
+use App\Models\OtpCode;
 use App\Models\User;
+use App\Services\OtpChallengeService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 
 test('weak passwords are rejected on customer registration', function (string $weakPassword) {
     $response = $this->post('/register', [
@@ -86,6 +90,8 @@ test('five failed login attempts lock account persistently in database', functio
 });
 
 test('successful login clears failed login attempts and lock', function () {
+    Mail::fake();
+
     $user = User::factory()->create([
         'failed_login_attempts' => 3,
         'locked_until' => null,
@@ -94,6 +100,18 @@ test('successful login clears failed login attempts and lock', function () {
     $this->post('/login', [
         'email' => $user->email,
         'password' => 'password',
+    ])->assertRedirect(route('otp.verify.form', ['email' => $user->email]));
+
+    $otp = OtpCode::where('channel', OtpChallengeService::CHANNEL_EMAIL)
+        ->where('purpose', OtpChallengeService::PURPOSE_LOGIN_EMAIL)
+        ->where('user_id', $user->id)
+        ->whereNull('used_at')
+        ->firstOrFail();
+    $otp->forceFill(['code' => Hash::make('123456')])->save();
+
+    $this->post(route('otp.verify'), [
+        'email' => $user->email,
+        'code' => '123456',
     ]);
 
     $this->assertAuthenticatedAs($user);

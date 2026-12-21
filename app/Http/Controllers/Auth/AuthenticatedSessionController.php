@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Services\OtpChallengeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
+use Throwable;
 
 class AuthenticatedSessionController extends Controller
 {
@@ -20,19 +22,37 @@ class AuthenticatedSessionController extends Controller
     }
 
     /**
-     * Handle an incoming authentication request.
+     * Handle an incoming authentication request by verifying credentials
+     * and sending a 6-digit email OTP before completing login.
      */
-    public function store(LoginRequest $request): RedirectResponse
+    public function store(LoginRequest $request, OtpChallengeService $otpService): RedirectResponse
     {
-        $request->authenticate();
+        $user = $request->verifyCredentials();
 
-        $request->session()->regenerate();
+        try {
+            $otpService->issue(
+                OtpChallengeService::CHANNEL_EMAIL,
+                OtpChallengeService::PURPOSE_LOGIN_EMAIL,
+                $user->email,
+                $user->id,
+                null,
+                $request->ip(),
+                false
+            );
+        } catch (Throwable $e) {
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors(['email' => $e->getMessage()]);
+        }
 
-        $request->user()?->recordLogin();
+        $request->session()->put('login_otp_pending', [
+            'user_id' => $user->id,
+            'remember' => $request->boolean('remember'),
+        ]);
 
-        $dashboardRoute = $request->user()?->dashboardRoute() ?? 'dashboard';
-
-        return redirect()->intended(route($dashboardRoute, absolute: false));
+        return redirect()
+            ->route('otp.verify.form', ['email' => $user->email])
+            ->with('status', 'We sent a 6-digit verification code to your email. Enter it to finish signing in.');
     }
 
     /**
