@@ -5,11 +5,45 @@ use App\Models\CustomerAddress;
 use App\Models\DeliveryPartnerProfile;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\MerchantPolicyAcceptance;
+use App\Models\PublicPage;
 use App\Models\RestaurantBranch;
 use App\Models\RestaurantProfile;
+use App\Models\RestaurantSubscription;
 use App\Models\Role;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\SiteSettingsAndPagesSeeder;
+use Database\Seeders\SubscriptionPlanSeeder;
+
+function approveMenuForOrderTest(RestaurantProfile $restaurant, MenuItem $item): void
+{
+    test()->seed(SubscriptionPlanSeeder::class);
+    test()->seed(SiteSettingsAndPagesSeeder::class);
+
+    $plan = SubscriptionPlan::where('slug', 'growth')->firstOrFail();
+    RestaurantSubscription::create([
+        'restaurant_profile_id' => $restaurant->id,
+        'subscription_plan_id' => $plan->id,
+        'max_branches_snapshot' => $plan->max_branches,
+        'max_menu_items_snapshot' => $plan->max_menu_items,
+        'status' => 'active',
+        'starts_at' => now()->subDay(),
+        'ends_at' => now()->addMonth(),
+    ]);
+
+    $policy = PublicPage::where('slug', 'merchant-content-policy')->firstOrFail();
+    MerchantPolicyAcceptance::create([
+        'restaurant_profile_id' => $restaurant->id,
+        'user_id' => $restaurant->user_id,
+        'public_page_id' => $policy->id,
+        'policy_version' => $policy->version,
+        'accepted_at' => now(),
+    ]);
+
+    $item->forceFill(['moderation_status' => MenuItem::MODERATION_APPROVED, 'reviewed_at' => now()])->save();
+}
 
 test('complete food ordering lifecycle works end to end across all four roles', function () {
     $this->seed(RolePermissionSeeder::class);
@@ -52,6 +86,7 @@ test('complete food ordering lifecycle works end to end across all four roles', 
         'base_price' => 5000.00,
         'is_available' => true,
     ]);
+    approveMenuForOrderTest($restaurant, $item);
 
     $address = CustomerAddress::create([
         'user_id' => $customer->id,
@@ -203,6 +238,7 @@ test('checkout rejects unavailable items, unpaired coords, and out-of-radius add
         'base_price' => 4000,
         'is_available' => true,
     ]);
+    approveMenuForOrderTest($restaurant, $item);
 
     $this->actingAs($customer)
         ->postJson(route('cart.items.store'), [
@@ -292,6 +328,7 @@ test('non-cod order completes automatically once delivered and paid', function (
         'base_price' => 6000,
         'is_available' => true,
     ]);
+    approveMenuForOrderTest($restaurant, $item);
 
     $partner = DeliveryPartnerProfile::create([
         'user_id' => $bikerUser->id,

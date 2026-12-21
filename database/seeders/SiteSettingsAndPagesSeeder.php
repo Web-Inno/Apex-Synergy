@@ -33,6 +33,19 @@ class SiteSettingsAndPagesSeeder extends Seeder
 
         app(SiteSettingsService::class)->forgetCache();
 
+        PublicPage::firstOrCreate(
+            ['slug' => 'merchant-content-policy'],
+            [
+                'version' => '1.0.0',
+                'title' => 'Merchant Content Policy',
+                'content' => 'Apex Synergy is a food-only marketplace. Merchants may list only lawful prepared food, beverages, and meal-related items. Illegal drugs, controlled substances, weapons, ammunition, explosives, counterfeit goods, and other illegal or dangerous non-food goods are strictly prohibited and will result in item rejection or suspension.',
+                'meta_description' => 'Food-only marketplace rules and prohibited items policy for merchants.',
+                'is_published' => true,
+                'is_demo' => false,
+                'sort_order' => 0,
+            ]
+        );
+
         if (! app()->environment(['local', 'testing'])) {
             return;
         }
@@ -72,6 +85,14 @@ class SiteSettingsAndPagesSeeder extends Seeder
                 'content' => 'Demo cookie policy placeholder. Replace with reviewed legal text before production launch.',
                 'meta_description' => 'Cookie policy for Apex Synergy.',
                 'sort_order' => 4,
+                'faqs' => [],
+            ],
+            [
+                'slug' => 'terms-and-conditions',
+                'title' => 'Terms and Conditions (Demo)',
+                'content' => 'Demo terms and conditions placeholder. Replace with reviewed legal text before production launch.',
+                'meta_description' => 'Terms and conditions for Apex Synergy.',
+                'sort_order' => 5,
                 'faqs' => [],
             ],
         ];

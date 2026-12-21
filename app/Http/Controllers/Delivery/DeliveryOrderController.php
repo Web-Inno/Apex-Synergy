@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Delivery;
 use App\Events\PaymentStatusUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
+use App\Services\DeliveryEarningService;
 use App\Services\OrderStatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -44,8 +45,12 @@ class DeliveryOrderController extends Controller
         return response()->json(['data' => $deliveries]);
     }
 
-    public function updateStatus(Request $request, Delivery $delivery, OrderStatusService $statusService): JsonResponse
-    {
+    public function updateStatus(
+        Request $request,
+        Delivery $delivery,
+        OrderStatusService $statusService,
+        DeliveryEarningService $earningService
+    ): JsonResponse {
         $profile = $request->user()?->deliveryPartnerProfile;
         abort_if(! $profile || $delivery->delivery_partner_id !== $profile->id, 403);
 
@@ -57,7 +62,7 @@ class DeliveryOrderController extends Controller
         $newStatus = $validated['status'];
 
         try {
-            $updated = DB::transaction(function () use ($delivery, $newStatus, $validated, $request, $statusService) {
+            $updated = DB::transaction(function () use ($delivery, $newStatus, $validated, $request, $statusService, $earningService) {
                 $lockedDelivery = Delivery::query()
                     ->whereKey($delivery->id)
                     ->lockForUpdate()
@@ -98,6 +103,16 @@ class DeliveryOrderController extends Controller
                 }
 
                 if ($newStatus === 'delivered') {
+                    if ($lockedDelivery->earning_settled_at === null) {
+                        $settled = $earningService->calculateForCompletedDelivery($lockedDelivery);
+                        $lockedDelivery->forceFill([
+                            'delivery_earning' => $settled['delivery_earning'],
+                            'distance_km' => $settled['distance_km'],
+                            'distance_source' => $settled['distance_source'],
+                            'earning_settled_at' => now(),
+                        ])->save();
+                    }
+
                     $order->refresh();
 
                     if ($order->payment_method === 'cash_on_delivery') {

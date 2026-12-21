@@ -22,10 +22,16 @@ class PublicPageAdminController extends Controller
         return response()->json(['data' => $pages]);
     }
 
+    public function show(PublicPage $publicPage): JsonResponse
+    {
+        return response()->json(['data' => $publicPage->load('faqs')]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'slug' => ['required', 'string', 'max:120', 'alpha_dash', 'unique:public_pages,slug'],
+            'version' => ['sometimes', 'string', 'max:30'],
             'title' => ['required', 'string', 'max:150'],
             'content' => ['nullable', 'string'],
             'meta_description' => ['nullable', 'string', 'max:255'],
@@ -35,6 +41,7 @@ class PublicPageAdminController extends Controller
 
         $page = PublicPage::create([
             ...$validated,
+            'version' => $validated['version'] ?? '1.0.0',
             'is_demo' => false,
             'updated_by' => $request->user()->id,
         ]);
@@ -46,6 +53,7 @@ class PublicPageAdminController extends Controller
     {
         $validated = $request->validate([
             'slug' => ['sometimes', 'required', 'string', 'max:120', 'alpha_dash', Rule::unique('public_pages', 'slug')->ignore($publicPage->id)],
+            'version' => ['sometimes', 'required', 'string', 'max:30'],
             'title' => ['sometimes', 'required', 'string', 'max:150'],
             'content' => ['nullable', 'string'],
             'meta_description' => ['nullable', 'string', 'max:255'],
@@ -55,6 +63,7 @@ class PublicPageAdminController extends Controller
 
         $publicPage->update([
             ...$validated,
+            'is_demo' => false,
             'updated_by' => $request->user()->id,
         ]);
 
