@@ -17,35 +17,39 @@
     >
         <x-restaurant-toast model="toast" />
 
-        <header class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-            <div>
-                <div class="inline-flex items-center gap-2 rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#171717]">
-                    <span>Restaurant Marketing</span>
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div>
+                    <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900]">
+                        <span>Restaurant Marketing</span>
+                    </div>
+                    <h1 class="mt-2.5 font-display font-bold text-2xl sm:text-4xl tracking-tight">Branded Vouchers</h1>
+                    <p class="mt-1.5 max-w-2xl text-sm text-white/75">
+                        Create restaurant-funded vouchers and print coupons carrying your restaurant name and logo. Customers redeem the code at checkout.
+                    </p>
                 </div>
-                <h1 class="mt-2 font-display font-bold text-2xl sm:text-3xl text-[#171717]">Branded Vouchers</h1>
-                <p class="mt-1 max-w-2xl text-sm text-[#777777]">
-                    Create restaurant-funded vouchers and print coupons carrying your restaurant name and logo. Customers redeem the code at checkout.
-                </p>
-            </div>
 
-            <div class="flex flex-wrap items-center gap-2">
-                <label for="print-copies" class="text-xs font-bold text-[#777777]">Copies per print</label>
-                <select id="print-copies" x-model.number="printCopies" class="rounded-xl border border-[#DCD6C8] bg-white px-3 py-2 text-xs font-bold text-[#171717] focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-[#FFD900]">
-                    <option value="1">1 copy</option>
-                    <option value="2">2 copies</option>
-                    <option value="4">4 copies</option>
-                    <option value="6">6 copies</option>
-                    <option value="8">8 copies</option>
-                    <option value="12">12 copies</option>
-                </select>
-                <button
-                    type="button"
-                    @click="load()"
-                    :disabled="loading"
-                    class="rounded-2xl border border-[#ECE8DE] bg-white px-4 py-2.5 text-xs font-bold text-[#171717] hover:bg-[#FFFBE6] focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-2 disabled:opacity-50"
-                >
-                    <span x-text="loading ? 'Refreshing…' : 'Refresh'"></span>
-                </button>
+                <div class="flex flex-wrap items-center gap-2.5 rounded-2xl bg-white/5 border border-white/10 p-2.5 backdrop-blur-sm shrink-0">
+                    <label for="print-copies" class="text-xs font-bold text-white/75 pl-1">Copies per print</label>
+                    <select id="print-copies" x-model.number="printCopies" class="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white focus:border-[#FFD900] focus:outline-none focus:ring-2 focus:ring-[#FFD900]">
+                        <option value="1" class="text-[#171717]">1 copy</option>
+                        <option value="2" class="text-[#171717]">2 copies</option>
+                        <option value="4" class="text-[#171717]">4 copies</option>
+                        <option value="6" class="text-[#171717]">6 copies</option>
+                        <option value="8" class="text-[#171717]">8 copies</option>
+                        <option value="12" class="text-[#171717]">12 copies</option>
+                    </select>
+                    <button
+                        type="button"
+                        @click="load()"
+                        :disabled="loading"
+                        class="rounded-xl bg-gradient-to-b from-[#FFE347] to-[#FFD900] hover:from-[#FFE96B] hover:to-[#FFE033] px-4 py-2 text-xs font-extrabold text-[#171717] shadow-[0_3px_0_#C89F00] active:translate-y-0.5 transition-all disabled:opacity-50"
+                    >
+                        <span x-text="loading ? 'Refreshing…' : 'Refresh'"></span>
+                    </button>
+                </div>
             </div>
         </header>
 
@@ -61,8 +65,8 @@
 
         <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)] gap-6 items-start">
             {{-- Create voucher --}}
-            <section class="rounded-[28px] bg-white border border-[#ECE8DE] shadow-sm overflow-hidden" aria-labelledby="create-voucher-heading">
-                <div class="bg-[#171717] p-5 sm:p-6 text-white">
+            <section class="rounded-[28px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] shadow-[0_6px_0_rgba(232,224,204,0.85),0_16px_32px_rgba(23,23,23,0.06)] overflow-hidden" aria-labelledby="create-voucher-heading">
+                <div class="bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] p-5 sm:p-6 text-white">
                     <div class="flex items-center gap-4">
                         <div class="w-16 h-16 rounded-2xl bg-[#FFD900] text-[#171717] border-2 border-white/20 overflow-hidden flex items-center justify-center font-display font-bold text-2xl shrink-0">
                             @if ($logoUrl)

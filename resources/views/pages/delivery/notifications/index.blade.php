@@ -3,27 +3,30 @@
         <x-delivery-toast model="toast" />
 
         {{-- Header --}}
-        <section class="rounded-[28px] bg-[#171717] text-white p-6 sm:p-7 shadow-huhu-card">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-bold text-[#FFD900]">
+        <section class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#1D1D1D] via-[#151515] to-[#0E0E0E] text-white border border-[#FFD900]/25 p-6 sm:p-8 shadow-[0_7px_0_rgba(255,217,0,0.85),0_24px_48px_-16px_rgba(23,23,23,0.4)]">
+            <div class="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-64 h-64 rounded-full bg-[#FF665F]/10 blur-2xl"></div>
+
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                <div class="space-y-2 max-w-2xl">
+                    <div class="inline-flex items-center gap-2 rounded-full bg-[#FFD900] px-3.5 py-1 text-xs font-extrabold text-[#171717] shadow-xs">
                         <span>Unread:</span>
                         <span x-text="meta.unread_count ?? 0"></span>
                     </div>
-                    <h1 class="mt-2 font-display font-bold text-2xl sm:text-3xl tracking-tight text-white">
-                        Rider Notifications
+                    <h1 class="font-display font-bold text-3xl sm:text-4xl tracking-tight text-white">
+                        Rider <span class="text-[#FFD900]">Notifications</span>
                     </h1>
-                    <p class="mt-1 text-sm text-white/70">
+                    <p class="text-sm text-white/75 leading-relaxed">
                         Account, dispatch, verification, and order alerts delivered to your rider inbox.
                     </p>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2.5">
+                <div class="rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10 p-2.5 flex flex-wrap items-center gap-2 shrink-0">
                     <button
                         type="button"
                         @click="markAllRead()"
                         :disabled="markingAll || (meta.unread_count ?? 0) === 0"
-                        class="inline-flex items-center gap-2 rounded-2xl bg-[#FFD900] hover:bg-[#f2ce00] text-[#171717] px-4 py-2.5 text-xs font-extrabold transition-colors disabled:opacity-50"
+                        class="inline-flex items-center gap-2 rounded-xl bg-[#FFD900] hover:bg-[#FFE64D] text-[#171717] px-4 py-2.5 text-xs font-extrabold shadow-xs transition-all disabled:opacity-45 cursor-pointer"
                     >
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
@@ -35,7 +38,7 @@
                         type="button"
                         @click="load(page, true)"
                         :disabled="loading"
-                        class="inline-flex items-center gap-2 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white px-4 py-2.5 text-xs font-extrabold transition-colors disabled:opacity-60"
+                        class="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white px-4 py-2.5 text-xs font-extrabold transition-all disabled:opacity-60 cursor-pointer"
                     >
                         <span x-text="loading ? 'Refreshing...' : 'Refresh'"></span>
                     </button>
@@ -45,26 +48,26 @@
 
         {{-- Filter Toggle --}}
         <div class="flex items-center justify-between gap-3">
-            <div class="inline-flex items-center gap-1.5 rounded-2xl bg-white border border-[#ECE8DE] p-1.5 shadow-xs">
+            <div class="inline-flex items-center gap-1.5 rounded-2xl bg-white border border-[#EAE0C5] p-1.5 shadow-[0_3px_0_rgba(232,224,204,0.8)]">
                 <button
                     type="button"
                     @click="onlyUnread = false"
-                    :class="!onlyUnread ? 'bg-[#171717] text-[#FFD900]' : 'text-[#555555] hover:text-[#171717]'"
-                    class="rounded-xl px-4 py-2 text-xs font-extrabold transition-colors"
+                    :class="!onlyUnread ? 'bg-[#171717] text-[#FFD900] shadow-xs' : 'text-[#555555] hover:text-[#171717] hover:bg-[#FFFBE6]'"
+                    class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all cursor-pointer"
                 >
                     All Alerts
                 </button>
                 <button
                     type="button"
                     @click="onlyUnread = true"
-                    :class="onlyUnread ? 'bg-[#171717] text-[#FFD900]' : 'text-[#555555] hover:text-[#171717]'"
-                    class="rounded-xl px-4 py-2 text-xs font-extrabold transition-colors"
+                    :class="onlyUnread ? 'bg-[#171717] text-[#FFD900] shadow-xs' : 'text-[#555555] hover:text-[#171717] hover:bg-[#FFFBE6]'"
+                    class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all cursor-pointer"
                 >
                     Unread Only
                 </button>
             </div>
 
-            <span class="text-xs font-semibold text-[#777777]" x-show="meta.total !== undefined" x-cloak>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#ECE8DE] px-3.5 py-1.5 text-xs font-semibold text-[#777777] shadow-xs" x-show="meta.total !== undefined" x-cloak>
                 Total: <strong class="text-[#171717]" x-text="meta.total"></strong>
             </span>
         </div>
@@ -92,8 +95,8 @@
         <div x-show="visibleItems.length > 0" x-cloak class="space-y-3">
             <template x-for="item in visibleItems" :key="item.id">
                 <article
-                    class="rounded-[24px] border p-5 shadow-sm flex flex-col sm:flex-row sm:items-start justify-between gap-4 transition-colors"
-                    :class="item.read_at ? 'bg-white border-[#ECE8DE]' : 'bg-[#FFFBE6]/70 border-[#FFD900]'"
+                    class="rounded-[26px] border p-5 shadow-[0_4px_0_rgba(232,224,204,0.8),0_12px_24px_-12px_rgba(23,23,23,0.08)] flex flex-col sm:flex-row sm:items-start justify-between gap-4 transition-all hover:-translate-y-0.5"
+                    :class="item.read_at ? 'bg-white border-[#EAE0C5]' : 'bg-gradient-to-r from-[#FFFDF2] to-[#FFF6CC] border-[#FFD900]'"
                 >
                     <div class="space-y-1.5 min-w-0">
                         <div class="flex flex-wrap items-center gap-2">

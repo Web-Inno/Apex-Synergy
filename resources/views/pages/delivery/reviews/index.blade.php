@@ -1,13 +1,20 @@
 <x-delivery-layout title="Rider Reviews — HuHu Rider" active-nav="reviews">
-    <div class="space-y-6">
-        <section class="rounded-[28px] bg-[#171717] text-white p-6 sm:p-7 shadow-huhu-card">
-            <p class="text-[11px] font-extrabold uppercase tracking-widest text-[#FFD900]">Performance Feedback</p>
-            <h1 class="mt-1.5 font-display font-bold text-2xl sm:text-3xl tracking-tight text-white">
-                Rider Reviews & Ratings
-            </h1>
-            <p class="mt-1 text-sm text-white/70 max-w-2xl">
-                Customer delivery feedback and rider performance ratings will appear here once rider review endpoints are enabled in the platform.
-            </p>
+    <div class="space-y-7">
+        <section class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#1D1D1D] via-[#151515] to-[#0E0E0E] text-white border border-[#FFD900]/25 p-6 sm:p-8 shadow-[0_7px_0_rgba(255,217,0,0.85),0_24px_48px_-16px_rgba(23,23,23,0.4)]">
+            <div class="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-64 h-64 rounded-full bg-[#FF665F]/10 blur-2xl"></div>
+
+            <div class="relative z-10 space-y-2 max-w-2xl">
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFD900] px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#171717] shadow-xs">
+                    <span>Performance Feedback</span>
+                </span>
+                <h1 class="font-display font-bold text-3xl sm:text-4xl tracking-tight text-white">
+                    Rider Reviews <span class="text-[#FFD900]">&amp; Ratings</span>
+                </h1>
+                <p class="text-sm text-white/75 leading-relaxed">
+                    Customer delivery feedback and rider performance ratings will appear here once rider review endpoints are enabled in the platform.
+                </p>
+            </div>
         </section>
 
         <x-delivery-empty-state
@@ -20,10 +27,10 @@
                 </svg>
             </x-slot:icon>
             <x-slot:actions>
-                <a href="{{ route('delivery.dashboard') }}" class="rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] px-4 py-2.5 text-xs font-extrabold transition-colors">
+                <a href="{{ route('delivery.dashboard') }}" class="rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] px-5 py-2.5 text-xs font-extrabold shadow-huhu-btn transition-all">
                     Back to Rider Hub
                 </a>
-                <a href="{{ route('delivery.deliveries.index') }}" class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] hover:border-[#171717] text-[#171717] px-4 py-2.5 text-xs font-bold transition-colors">
+                <a href="{{ route('delivery.deliveries.index') }}" class="rounded-2xl bg-white border border-[#E6E2D8] hover:border-[#FFD900] text-[#171717] px-5 py-2.5 text-xs font-bold transition-all">
                     View Completed Trips
                 </a>
             </x-slot:actions>
