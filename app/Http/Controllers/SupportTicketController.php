@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Order;
 use App\Models\SupportTicket;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ class SupportTicketController extends Controller
 
         $query = SupportTicket::query()->with(['messages.sender:id,name'])->latest();
 
-        if (! $user->hasRole('admin')) {
+        if (! ($user->hasRole('admin') || $user->hasPermission('support.view'))) {
             $query->where('user_id', $user->id);
         }
 
@@ -31,8 +32,19 @@ class SupportTicketController extends Controller
             'priority' => ['nullable', 'string', Rule::in(['low', 'normal', 'high', 'urgent'])],
         ]);
 
+        $user = $request->user();
+
+        if (! empty($validated['order_id']) && ! ($user->hasRole('admin') || $user->hasPermission('support.manage'))) {
+            $ownsOrder = Order::query()
+                ->whereKey($validated['order_id'])
+                ->where('customer_id', $user->id)
+                ->exists();
+
+            abort_unless($ownsOrder, 403, 'You can only link support tickets to your own orders.');
+        }
+
         $ticket = SupportTicket::create([
-            'user_id' => $request->user()->id,
+            'user_id' => $user->id,
             'order_id' => $validated['order_id'] ?? null,
             'subject' => $validated['subject'],
             'description' => $validated['description'],
@@ -46,7 +58,7 @@ class SupportTicketController extends Controller
     public function reply(Request $request, SupportTicket $supportTicket): JsonResponse
     {
         $user = $request->user();
-        abort_unless($user->hasRole('admin') || $supportTicket->user_id === $user->id, 403);
+        abort_unless($user->hasRole('admin') || $user->hasPermission('support.manage') || $supportTicket->user_id === $user->id, 403);
 
         $validated = $request->validate([
             'message' => ['required', 'string', 'max:2000'],
@@ -62,7 +74,8 @@ class SupportTicketController extends Controller
 
     public function updateStatus(Request $request, SupportTicket $supportTicket): JsonResponse
     {
-        abort_unless($request->user()->hasRole('admin'), 403);
+        $user = $request->user();
+        abort_unless($user->hasRole('admin') || $user->hasPermission('support.manage'), 403);
 
         $validated = $request->validate([
             'status' => ['required', 'string', Rule::in(['open', 'in_progress', 'resolved', 'closed'])],

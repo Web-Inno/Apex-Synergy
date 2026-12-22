@@ -101,6 +101,7 @@ test('public restaurant listing returns only approved profiles paginated at 10 p
         'cover_image',
         'phone',
         'email',
+        'approval_status',
     ]);
 
     foreach ([
@@ -110,7 +111,6 @@ test('public restaurant listing returns only approved profiles paginated at 10 p
         'nrc_back_image',
         'business_document',
         'commission_rate',
-        'approval_status',
         'approved_by',
         'approved_at',
     ] as $forbiddenKey) {

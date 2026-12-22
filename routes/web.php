@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountPhoneController;
 use App\Http\Controllers\Admin\AdminListController;
+use App\Http\Controllers\Admin\AiOperationsController;
 use App\Http\Controllers\Admin\ApprovalController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\BulkActionController;
@@ -35,6 +36,7 @@ use App\Http\Controllers\Admin\SubscriptionPlanController as AdminSubscriptionPl
 use App\Http\Controllers\Admin\SystemSettingController;
 use App\Http\Controllers\Admin\TaxManagementController;
 use App\Http\Controllers\Admin\VoucherController;
+use App\Http\Controllers\AiAssistantController;
 use App\Http\Controllers\BranchMenuController;
 use App\Http\Controllers\Customer\CartController;
 use App\Http\Controllers\Customer\CustomerAddressController;
@@ -184,6 +186,24 @@ Route::get('/terms-and-conditions', function (Request $request, PublicPageContro
 
     return $controller->terms($settingsService);
 })->name('terms');
+
+// HuHu AI Customer Assistant (Guest + Authenticated Customer; strict server-side auth & rate limits)
+Route::prefix('ai')->name('ai.')->group(function () {
+    Route::get('/history', [AiAssistantController::class, 'history'])->name('history');
+    Route::post('/chat', [AiAssistantController::class, 'chat'])
+        ->middleware('throttle:ai-assistant')
+        ->name('chat');
+    Route::delete('/history', [AiAssistantController::class, 'clearHistory'])->name('history.clear');
+
+    Route::middleware(['auth', 'account.active'])->group(function () {
+        Route::post('/actions/cart/prepare', [AiAssistantController::class, 'prepareCartAction'])
+            ->middleware(['role:customer', 'throttle:ai-assistant'])
+            ->name('actions.cart.prepare');
+        Route::post('/actions/confirm', [AiAssistantController::class, 'confirmAction'])
+            ->middleware('throttle:30,1')
+            ->name('actions.confirm');
+    });
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -959,6 +979,17 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
             Route::get('/menu-items/pending', [MenuModerationController::class, 'pending'])->name('menu-items.pending');
             Route::patch('/menu-items/{menuItem}/moderate', [MenuModerationController::class, 'moderate'])->name('menu-items.moderate');
         });
+
+        // Customer Support Queue & AI Security Escalation Center
+        Route::get('/support-tickets', [AiOperationsController::class, 'supportIndex'])
+            ->middleware('permission:support.view')
+            ->name('support-tickets.index');
+        Route::get('/ai-alerts', [AiOperationsController::class, 'alertsIndex'])
+            ->middleware('permission:ai_assistant.view_alerts')
+            ->name('ai-alerts.index');
+        Route::patch('/ai-alerts/{event}', [AiOperationsController::class, 'reviewAlert'])
+            ->middleware('permission:ai_assistant.manage')
+            ->name('ai-alerts.review');
     });
 
 /*

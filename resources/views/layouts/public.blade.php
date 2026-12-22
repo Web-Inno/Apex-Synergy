@@ -67,6 +67,9 @@
 
                 {{-- Mobile Floating Bottom Pill Navigation --}}
                 <x-mobile-navbar />
+
+                {{-- HuHu AI Customer Assistant Drawer --}}
+                <x-ai-assistant-widget />
             </div>
 
             @guest
