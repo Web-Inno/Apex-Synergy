@@ -325,6 +325,8 @@ export function createOrderTrackingMapController() {
     let destMarker = null;
     let riderMarker = null;
     let routeLine = null;
+    let activeLegLine = null;
+    let lastActiveLeg = null;
     let fittedOnce = false;
 
     const ensureMap = (containerEl) => {
@@ -349,6 +351,11 @@ export function createOrderTrackingMapController() {
         }
 
         const boundsPoints = [];
+        const activeLeg = tracking?.delivery_status
+            ? (['picked_up', 'on_the_way', 'delivered'].includes(tracking.delivery_status) ? 'to_dropoff' : 'to_pickup')
+            : (tracking?.active_leg || 'to_pickup');
+        if (lastActiveLeg !== null && lastActiveLeg !== activeLeg) fittedOnce = false;
+        lastActiveLeg = activeLeg;
 
         const bLat = parseCoord(branch?.latitude);
         const bLng = parseCoord(branch?.longitude);
@@ -414,6 +421,27 @@ export function createOrderTrackingMapController() {
             riderMarker = null;
         }
 
+        const target = activeLeg === 'to_dropoff'
+            ? (dLat !== null && dLng !== null ? [dLat, dLng] : null)
+            : (bLat !== null && bLng !== null ? [bLat, bLng] : null);
+        if (rLat !== null && rLng !== null && target) {
+            const legPoints = [[rLat, rLng], target];
+            if (!activeLegLine) {
+                activeLegLine = L.polyline(legPoints, {
+                    color: activeLeg === 'to_dropoff' ? '#10B981' : '#171717',
+                    weight: 3,
+                    opacity: 0.8,
+                    dashArray: '7 8',
+                }).addTo(instance);
+            } else {
+                activeLegLine.setLatLngs(legPoints);
+                activeLegLine.setStyle({ color: activeLeg === 'to_dropoff' ? '#10B981' : '#171717' });
+            }
+        } else if (activeLegLine) {
+            activeLegLine.remove();
+            activeLegLine = null;
+        }
+
         if (!fittedOnce && boundsPoints.length > 0) {
             if (boundsPoints.length === 1) {
                 instance.setView(boundsPoints[0], 15);
@@ -432,7 +460,9 @@ export function createOrderTrackingMapController() {
             destMarker = null;
             riderMarker = null;
             routeLine = null;
+            activeLegLine = null;
             fittedOnce = false;
+            lastActiveLeg = null;
         }
     };
 
@@ -483,7 +513,8 @@ export function huhuRiderTracker(config = {}) {
         },
 
         get shouldTrack() {
-            return this.isApproved && (this.availability === 'available' || this.hasActiveDelivery);
+            const trackingEnabled = window.localStorage?.getItem('huhu-rider-gps-enabled') === '1';
+            return trackingEnabled && this.isApproved && (this.availability === 'available' || this.hasActiveDelivery);
         },
 
         get activeDeliveries() {
@@ -595,7 +626,11 @@ export function huhuRiderTracker(config = {}) {
         },
 
         async handlePosition(position) {
-            if (!this.shouldTrack || this.sendingLocation) {
+            if (!this.shouldTrack) {
+                this.stopWatching();
+                return;
+            }
+            if (this.sendingLocation) {
                 return;
             }
 

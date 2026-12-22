@@ -68,5 +68,7 @@
                 </table>
             </div>
         </div>
+
+        <x-admin.pagination label="users" />
     </div>
 </x-admin-layout>

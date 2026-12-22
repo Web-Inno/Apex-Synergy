@@ -95,10 +95,10 @@
                                 type="button"
                                 x-show="delivery.status === 'accepted'"
                                 @click="updateStatus('picked_up')"
-                                :disabled="submitting"
+                                :disabled="submitting || delivery.order?.order_status !== 'ready_for_pickup'"
                                 class="rounded-2xl bg-[#FFD900] hover:bg-[#f2ce00] text-[#171717] px-5 py-3 text-xs font-extrabold transition-colors disabled:opacity-50"
                             >
-                                <span x-text="submitting ? 'Updating...' : 'Mark Picked Up'"></span>
+                                <span x-text="submitting ? 'Updating...' : (delivery.order?.order_status === 'ready_for_pickup' ? 'Mark Picked Up' : 'Waiting for Ready for Pickup')"></span>
                             </button>
 
                             <button
@@ -114,7 +114,7 @@
                             <button
                                 type="button"
                                 x-show="delivery.status === 'on_the_way'"
-                                @click="deliverModal.open = true; deliverModal.error = ''"
+                                @click="openDeliverModal()"
                                 :disabled="submitting"
                                 class="rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white px-5 py-3 text-xs font-extrabold transition-colors disabled:opacity-50"
                             >
@@ -150,9 +150,17 @@
                     </div>
                 </section>
 
-                <div x-show="delivery.status === 'failed' && delivery.failure_reason" x-cloak class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-xs sm:text-sm">
-                    <p class="font-extrabold uppercase tracking-wider text-[#D9382F]">Failure Remarks</p>
-                    <p class="mt-1 font-semibold text-[#171717]" x-text="delivery.failure_reason"></p>
+                <div x-show="['failed', 'cancelled'].includes(delivery.status)" x-cloak class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-xs sm:text-sm">
+                    <p class="font-extrabold uppercase tracking-wider text-[#D9382F]" x-text="delivery.status === 'cancelled' ? 'Delivery Cancelled' : 'Failure Remarks'"></p>
+                    <p class="mt-1 font-semibold text-[#171717]" x-text="delivery.failure_reason || 'This delivery was cancelled and cannot proceed.'"></p>
+                </div>
+
+                <div
+                    x-show="delivery.status === 'accepted' && !['ready_for_pickup', 'picked_up', 'on_the_way', 'delivered', 'completed', 'cancelled', 'rejected'].includes(delivery.order?.order_status)"
+                    x-cloak
+                    class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900] p-4 text-xs sm:text-sm text-[#171717]"
+                >
+                    <strong>Waiting for Restaurant:</strong> This order is currently <strong class="capitalize" x-text="String(delivery.order?.order_status || 'pending').replace(/_/g, ' ')"></strong>. You can mark it <strong>Picked Up</strong> once the restaurant accepts and marks it <strong>Ready for Pickup</strong>.
                 </div>
 
                 {{-- Map + Stops Grid --}}
@@ -179,11 +187,15 @@
                             </div>
                         </div>
 
-                        <div x-ref="tripMap" class="w-full h-80 sm:h-96 rounded-2xl border border-[#ECE8DE] overflow-hidden bg-[#F7F4EC]"></div>
+                        <div x-ref="tripMap" class="relative z-0 isolate w-full h-80 sm:h-96 rounded-2xl border border-[#ECE8DE] overflow-hidden bg-[#F7F4EC]"></div>
 
                         <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#777777]">
                             <div class="flex flex-wrap items-center gap-3">
                                 <span x-show="tracking?.route?.length">Recorded breadcrumbs: <strong class="text-[#171717]" x-text="tracking.route.length"></strong></span>
+                                <span x-show="tracking?.remaining_distance_km !== null && tracking?.remaining_distance_km !== undefined">
+                                    Estimated to <strong class="text-[#171717]" x-text="tracking?.active_leg === 'to_dropoff' ? 'dropoff' : 'pickup'"></strong>:
+                                    <strong class="text-[#171717]" x-text="Number(tracking.remaining_distance_km).toFixed(2) + ' km (straight line)' "></strong>
+                                </span>
                                 <span x-show="tracking?.partner?.current_latitude">
                                     Last Rider GPS: <code class="font-mono text-[#171717]" x-text="formatCoords(tracking.partner.current_latitude, tracking.partner.current_longitude)"></code>
                                 </span>
@@ -268,6 +280,10 @@
         <x-delivery-modal show="deliverModal.open" title="Confirm Delivery Completion" close-action="deliverModal.open = false">
             <div class="space-y-3">
                 <p class="text-xs text-[#555555]">Confirm that the customer has received the order. This marks the trip as delivered and updates your earnings summary.</p>
+                <div x-show="delivery?.order?.payment_method === 'cash_on_delivery'" x-cloak>
+                    <label for="detail-deliver-cash" class="block text-xs font-bold text-[#171717] mb-1.5">Cash Collected (MMK) *</label>
+                    <input id="detail-deliver-cash" type="number" step="0.01" min="0" x-model="deliverModal.cashCollected" class="w-full rounded-2xl border border-[#ECE8DE] focus:border-[#171717] focus:ring-0 text-sm font-bold text-[#171717]" />
+                </div>
                 <div>
                     <label for="detail-deliver-remarks" class="block text-xs font-bold text-[#171717] mb-1.5">Optional Remarks (max 500 chars)</label>
                     <textarea id="detail-deliver-remarks" x-model="deliverModal.remarks" maxlength="500" rows="3" class="w-full rounded-2xl border border-[#ECE8DE] focus:border-[#171717] focus:ring-0 text-xs"></textarea>
@@ -317,7 +333,7 @@
                 realtimeUnsub: null,
                 toast: { show: false, type: 'success', message: '' },
                 toastTimer: null,
-                deliverModal: { open: false, remarks: '', error: '' },
+                deliverModal: { open: false, remarks: '', cashCollected: '', error: '' },
                 failModal: { open: false, remarks: '', error: '' },
                 steps: [
                     { key: 'assigned', label: 'Assigned', timestampField: 'assigned_at' },
@@ -349,7 +365,7 @@
 
                 stepClass(stepKey, idx) {
                     const current = this.delivery?.status;
-                    if (current === 'failed') {
+                    if (current === 'failed' || current === 'cancelled') {
                         return 'bg-white/5 border-white/10 text-white/50';
                     }
                     const currentIdx = orderMap.indexOf(current);
@@ -376,6 +392,9 @@
                         this.error = err?.response?.data?.message || 'Unable to load delivery details.';
                     } finally {
                         this.loading = false;
+                        if (this.delivery) {
+                            this.$nextTick(() => this.renderMap());
+                        }
                     }
                 },
 
@@ -421,12 +440,12 @@
                     });
                 },
 
-                async updateStatus(status, remarks = '') {
+                async updateStatus(status, remarks = '', extraPayload = {}) {
                     if (!this.delivery || this.submitting) return false;
                     this.submitting = true;
                     this.error = '';
                     try {
-                        const payload = { status };
+                        const payload = { status, ...extraPayload };
                         if (remarks && remarks.trim()) payload.remarks = remarks.trim();
                         await window.axios.patch(
                             `/delivery/deliveries/${encodeURIComponent(this.delivery.id)}/status`,
@@ -446,9 +465,23 @@
                     }
                 },
 
+                openDeliverModal() {
+                    const isCod = this.delivery?.order?.payment_method === 'cash_on_delivery';
+                    this.deliverModal = {
+                        open: true,
+                        remarks: '',
+                        cashCollected: isCod ? String(Number(this.delivery?.order?.total_amount || 0)) : '',
+                        error: '',
+                    };
+                },
+
                 async confirmDelivered() {
                     this.deliverModal.error = '';
-                    const ok = await this.updateStatus('delivered', this.deliverModal.remarks);
+                    const extra = {};
+                    if (this.delivery?.order?.payment_method === 'cash_on_delivery') {
+                        extra.cash_collected = Number(this.deliverModal.cashCollected);
+                    }
+                    const ok = await this.updateStatus('delivered', this.deliverModal.remarks, extra);
                     if (ok) {
                         this.deliverModal.open = false;
                         this.deliverModal.remarks = '';
@@ -489,7 +522,7 @@
                 statusBadgeClass(status) {
                     const s = String(status || '').toLowerCase();
                     if (s === 'delivered') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
-                    if (s === 'failed') return 'bg-[#FFF2F1] text-[#D9382F] border-[#FF665F]/40';
+                    if (s === 'failed' || s === 'cancelled') return 'bg-[#FFF2F1] text-[#D9382F] border-[#FF665F]/40';
                     return 'bg-[#FFFBE6] text-[#171717] border-[#FFD900]';
                 },
 

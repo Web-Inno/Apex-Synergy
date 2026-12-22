@@ -19,7 +19,16 @@ class ServiceZoneController extends Controller
     public function index(Request $request): JsonResponse|View
     {
         if (! $request->expectsJson()) {
-            return view('pages.admin.service-zones.index');
+            return view('pages.admin.service-zones.index', [
+                'mapConfig' => [
+                    'defaultLat' => (float) config('location.default_viewport.lat', 16.805),
+                    'defaultLng' => (float) config('location.default_viewport.lng', 96.15),
+                    'defaultZoom' => (int) config('location.default_viewport.zoom', 13),
+                    'tileUrl' => (string) config('location.tile_provider.url', 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'),
+                    'tileAttribution' => (string) config('location.tile_provider.attribution', '&copy; OpenStreetMap contributors'),
+                    'geocodeUrl' => route('location.geocode.search'),
+                ],
+            ]);
         }
 
         return response()->json([

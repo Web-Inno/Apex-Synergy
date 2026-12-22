@@ -27,7 +27,7 @@
     tabindex="-1"
     x-ref="deliveryModalDialog"
     @keydown.escape.window="if ({{ $show }}) { {{ $closeExpr }} }"
-    class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+    class="fixed inset-0 z-[1100] flex items-end sm:items-center justify-center p-0 sm:p-4"
 >
     <div
         x-show="{{ $show }}"

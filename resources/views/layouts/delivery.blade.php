@@ -339,5 +339,15 @@
                 </nav>
             </div>
         </div>
+
+        @if ($verificationStatus === 'approved' && ! $isTracking)
+            <div
+                x-data="huhuRiderTracker({ isApproved: true, initialAvailability: @js($availabilityStatus) })"
+                @beforeunload.window="cleanup()"
+                @pagehide.window="cleanup()"
+                class="hidden"
+                aria-hidden="true"
+            ></div>
+        @endif
     </body>
 </html>

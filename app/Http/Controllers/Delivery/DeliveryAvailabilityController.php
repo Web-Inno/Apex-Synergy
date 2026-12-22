@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Delivery;
 
 use App\Http\Controllers\Controller;
+use App\Services\DeliveryDispatchService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class DeliveryAvailabilityController extends Controller
 {
-    public function update(Request $request): JsonResponse
+    public function update(Request $request, DeliveryDispatchService $dispatchService): JsonResponse
     {
         $profile = $request->user()?->deliveryPartnerProfile;
         abort_if(! $profile, 404, 'Delivery partner profile not found.');
@@ -28,6 +29,16 @@ class DeliveryAvailabilityController extends Controller
             'availability_status' => $validated['availability_status'],
         ])->save();
 
-        return response()->json(['data' => $profile->refresh()]);
+        $fresh = $profile->refresh();
+
+        if ($fresh->availability_status === 'available') {
+            try {
+                $dispatchService->retrySearchingOrdersForPartner($fresh);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return response()->json(['data' => $fresh]);
     }
 }

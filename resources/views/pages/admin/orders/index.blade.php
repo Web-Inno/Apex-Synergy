@@ -7,16 +7,15 @@
     <div
         x-data="adminOrders(@js([
             'endpoint' => route('admin.orders.index'),
-            'dispatchUrlTemplate' => route('admin.orders.dispatch', ['order' => '__ID__']),
-            'assignUrlTemplate' => route('admin.orders.assign-delivery', ['order' => '__ID__']),
-            'canAssign' => $canAssign,
+            'filters' => ['q' => '', 'order_status' => ''],
+            'perPage' => 15,
         ]))"
         class="space-y-6"
     >
         <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
                 <h2 class="font-display font-bold text-2xl text-[#171717]">Orders</h2>
-                <p class="mt-1 text-sm text-[#777777]">Monitor platform orders and dispatch nearby riders.</p>
+                <p class="mt-1 text-sm text-[#777777]">Monitor platform orders and automatic delivery dispatch status.</p>
             </div>
             <span class="text-xs font-semibold text-[#777777]">Total: <span x-text="meta.total ?? 0"></span></span>
         </header>
@@ -59,9 +58,7 @@
                             <th class="px-4 py-3 font-bold">Customer</th>
                             <th class="px-4 py-3 font-bold">Total</th>
                             <th class="px-4 py-3 font-bold">Status</th>
-                            @if ($canAssign)
-                                <th class="px-4 py-3 font-bold">Dispatch</th>
-                            @endif
+                            <th class="px-4 py-3 font-bold">Delivery</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#ECE8DE]">
@@ -77,17 +74,24 @@
                                 <td class="px-4 py-4">
                                     <span class="rounded-full px-2.5 py-0.5 text-xs font-bold capitalize" :class="adminStatusClass(item.order_status)" x-text="adminLabel(item.order_status)"></span>
                                 </td>
-                                @if ($canAssign)
-                                    <td class="px-4 py-4">
-                                        <button type="button" x-show="!item.delivery && ['accepted','preparing','ready_for_pickup'].includes(item.order_status)" @click="dispatchNearby(item)" class="rounded-lg bg-[#FFD900] px-2.5 py-1 text-xs font-bold text-[#171717]">Dispatch Nearby</button>
-                                        <span x-show="item.delivery" class="text-xs text-[#777777]" x-text="item.delivery?.tracking_token || 'Assigned'"></span>
-                                    </td>
-                                @endif
+                                <td class="px-4 py-4">
+                                    <template x-if="item.delivery">
+                                        <div class="space-y-1">
+                                            <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize" :class="adminStatusClass(item.delivery.status)" x-text="adminLabel(item.delivery.status)"></span>
+                                            <div class="text-[11px] font-mono text-[#777777]" x-text="item.delivery.tracking_token || ''"></div>
+                                        </div>
+                                    </template>
+                                    <template x-if="!item.delivery">
+                                        <span class="text-xs font-semibold text-[#777777]" x-text="['cancelled','rejected','failed','completed'].includes(item.order_status) ? 'No active delivery' : 'Auto-dispatching'"></span>
+                                    </template>
+                                </td>
                             </tr>
                         </template>
                     </tbody>
                 </table>
             </div>
         </div>
+
+        <x-admin.pagination label="orders" />
     </div>
 </x-admin-layout>

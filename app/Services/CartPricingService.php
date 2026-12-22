@@ -53,6 +53,7 @@ class CartPricingService
             'branch.menuOverrides',
             'items.menuItem',
             'items.variant',
+            'items.addons.addon',
         ]);
 
         $overridesByItemId = $cart->branch->menuOverrides->keyBy('menu_item_id');
@@ -63,7 +64,21 @@ class CartPricingService
         $items = $cart->items->map(function (CartItem $cartItem) use ($overridesByItemId, &$subtotal, &$itemCount) {
             $override = $overridesByItemId->get($cartItem->menu_item_id);
             $unitPrice = $this->resolveUnitPrice($cartItem->menuItem, $cartItem->variant, $override);
-            $lineTotal = round($unitPrice * $cartItem->quantity, 2);
+
+            $addons = $cartItem->addons->map(function ($cartAddon) {
+                $addonPrice = round((float) ($cartAddon->addon?->price ?? 0), 2);
+
+                return [
+                    'addon_id' => $cartAddon->addon_id,
+                    'name' => $cartAddon->addon?->name,
+                    'unit_price' => $addonPrice,
+                    'quantity' => $cartAddon->quantity,
+                ];
+            })->values();
+
+            $addonUnitTotal = round((float) $addons->sum(fn ($a) => $a['unit_price'] * $a['quantity']), 2);
+            $addonTotal = round($addonUnitTotal * $cartItem->quantity, 2);
+            $lineTotal = round(($unitPrice + $addonUnitTotal) * $cartItem->quantity, 2);
 
             $subtotal += $lineTotal;
             $itemCount += $cartItem->quantity;
@@ -77,6 +92,8 @@ class CartPricingService
                 'variant_name' => $cartItem->variant?->name,
                 'unit_price' => $unitPrice,
                 'quantity' => $cartItem->quantity,
+                'addon_total' => $addonTotal,
+                'addons' => $addons->all(),
                 'line_total' => $lineTotal,
                 'special_instructions' => $cartItem->special_instructions,
             ];

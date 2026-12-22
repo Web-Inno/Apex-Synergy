@@ -10,11 +10,13 @@ use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderTaxDetail;
 use App\Models\RestaurantBranch;
+use App\Models\ServiceZone;
 use App\Models\VerifiedOrderPhone;
 use App\Notifications\OrderStatusNotification;
 use App\Services\Campaigns\VoucherCheckoutService;
 use App\Services\CartPricingService;
 use App\Services\ContactNormalizer;
+use App\Services\DeliveryDispatchService;
 use App\Services\DeliveryPricingService;
 use App\Services\Finance\CheckoutCalculationService;
 use App\Services\Location\CoverageService;
@@ -46,6 +48,86 @@ class OrderController extends Controller
         return response()->json(['data' => $orders]);
     }
 
+    public function previewDeliveryFee(
+        Request $request,
+        DeliveryPricingService $deliveryPricing
+    ): JsonResponse {
+        $validated = $request->validate([
+            'customer_address_id' => ['nullable', 'integer', 'exists:customer_addresses,id'],
+            'restaurant_branch_id' => ['nullable', 'integer', 'exists:restaurant_branches,id'],
+            'delivery_latitude' => ['nullable', 'required_with:delivery_longitude', 'numeric', 'between:-90,90'],
+            'delivery_longitude' => ['nullable', 'required_with:delivery_latitude', 'numeric', 'between:-180,180'],
+        ]);
+
+        $branchId = $validated['restaurant_branch_id'] ?? null;
+        if (! $branchId) {
+            $cart = Cart::query()
+                ->where('user_id', $request->user()->id)
+                ->latest('id')
+                ->first();
+            $branchId = $cart?->restaurant_branch_id;
+        }
+
+        if (! $branchId) {
+            return response()->json([
+                'data' => [
+                    'deliverable' => false,
+                    'reason' => 'No active restaurant branch in cart.',
+                    'delivery_fee' => null,
+                    'distance_km' => null,
+                    'service_zone_id' => null,
+                    'service_zone_name' => null,
+                ],
+            ]);
+        }
+
+        $branch = RestaurantBranch::query()->findOrFail($branchId);
+
+        $lat = isset($validated['delivery_latitude']) ? (float) $validated['delivery_latitude'] : null;
+        $lng = isset($validated['delivery_longitude']) ? (float) $validated['delivery_longitude'] : null;
+
+        if (! empty($validated['customer_address_id'])) {
+            $address = CustomerAddress::query()
+                ->where('user_id', $request->user()->id)
+                ->findOrFail($validated['customer_address_id']);
+            $lat = $address->latitude !== null ? (float) $address->latitude : null;
+            $lng = $address->longitude !== null ? (float) $address->longitude : null;
+        }
+
+        try {
+            $quote = $deliveryPricing->calculateCustomerDeliveryFee($branch, $lat, $lng);
+            $zoneName = $quote['service_zone_id']
+                ? ServiceZone::query()->whereKey($quote['service_zone_id'])->value('name')
+                : null;
+
+            return response()->json([
+                'data' => [
+                    'deliverable' => true,
+                    'reason' => null,
+                    'delivery_fee' => $quote['fee'],
+                    'distance_km' => $quote['distance_km'],
+                    'service_zone_id' => $quote['service_zone_id'],
+                    'service_zone_name' => $zoneName,
+                    'delivery_fee_rule_id' => $quote['delivery_fee_rule_id'],
+                    'has_coordinates' => $lat !== null && $lng !== null,
+                ],
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'data' => [
+                    'deliverable' => false,
+                    'reason' => $e->getMessage(),
+                    'delivery_fee' => null,
+                    'distance_km' => null,
+                    'service_zone_id' => null,
+                    'service_zone_name' => null,
+                    'delivery_fee_rule_id' => null,
+                    'has_coordinates' => $lat !== null && $lng !== null,
+                ],
+            ]);
+        }
+    }
+
     public function previewVoucher(
         Request $request,
         VoucherCheckoutService $voucherCheckout
@@ -55,6 +137,7 @@ class OrderController extends Controller
             'restaurant_branch_id' => ['required', 'integer', 'exists:restaurant_branches,id'],
             'subtotal' => ['required', 'numeric', 'min:0'],
             'delivery_fee' => ['nullable', 'numeric', 'min:0'],
+            'payment_method' => ['nullable', 'string', Rule::in(['cash_on_delivery', 'kbzpay', 'wavepay', 'ayapay', 'bank_transfer'])],
         ]);
 
         $branch = RestaurantBranch::query()
@@ -67,7 +150,8 @@ class OrderController extends Controller
                 $request->user(),
                 $branch,
                 (float) $validated['subtotal'],
-                (float) ($validated['delivery_fee'] ?? 0)
+                (float) ($validated['delivery_fee'] ?? 0),
+                $validated['payment_method'] ?? null
             );
         } catch (InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
@@ -84,9 +168,15 @@ class OrderController extends Controller
         ]);
     }
 
-    public function show(Request $request, Order $order): JsonResponse
+    public function show(Request $request, Order $order, DeliveryDispatchService $dispatchService): JsonResponse
     {
         abort_unless($order->customer_id === $request->user()->id, 403);
+
+        try {
+            $dispatchService->expireStaleOffersAndCascade($order->id);
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         $order->load([
             'branch:id,name,slug,phone,address,latitude,longitude',
@@ -96,7 +186,10 @@ class OrderController extends Controller
             'payments:id,order_id,payment_method,amount,status,paid_at',
         ]);
 
-        return response()->json(['data' => $order]);
+        return response()->json([
+            'data' => $order,
+            'dispatch' => $dispatchService->getDispatchState($order),
+        ]);
     }
 
     public function store(
@@ -105,7 +198,8 @@ class OrderController extends Controller
         LocationService $locationService,
         MenuPublicationService $publicationService,
         DeliveryPricingService $deliveryPricing,
-        ContactNormalizer $normalizer
+        ContactNormalizer $normalizer,
+        DeliveryDispatchService $dispatchService
     ): JsonResponse {
         $validated = $request->validate([
             'customer_address_id' => ['nullable', 'integer', 'exists:customer_addresses,id'],
@@ -266,7 +360,8 @@ class OrderController extends Controller
                         $user,
                         $branch,
                         (float) $subtotal,
-                        (float) $deliveryFee
+                        (float) $deliveryFee,
+                        $validated['payment_method']
                     );
                 } catch (InvalidArgumentException $e) {
                     return ['error' => $e->getMessage(), 'status' => 422];
@@ -340,17 +435,26 @@ class OrderController extends Controller
             ]);
 
             foreach ($formatted['items'] as $line) {
-                $order->items()->create([
+                $orderItem = $order->items()->create([
                     'menu_item_id' => $line['menu_item_id'],
                     'menu_item_variant_id' => $line['menu_item_variant_id'],
                     'item_name' => $line['menu_item_name'],
                     'variant_name' => $line['variant_name'],
                     'unit_price' => $line['unit_price'],
                     'quantity' => $line['quantity'],
-                    'addon_total' => 0,
+                    'addon_total' => $line['addon_total'] ?? 0,
                     'line_total' => $line['line_total'],
                     'special_instructions' => $line['special_instructions'],
                 ]);
+
+                foreach ($line['addons'] ?? [] as $addon) {
+                    $orderItem->addons()->create([
+                        'addon_id' => $addon['addon_id'],
+                        'addon_name' => $addon['name'] ?? 'Addon',
+                        'unit_price' => $addon['unit_price'],
+                        'quantity' => $addon['quantity'],
+                    ]);
+                }
             }
 
             $order->statusHistories()->create([
@@ -411,28 +515,78 @@ class OrderController extends Controller
             "Order {$order->order_number} has been placed."
         ));
 
-        return response()->json(['data' => $order], 201);
+        try {
+            $dispatchService->dispatchNextForOrder($order);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return response()->json([
+            'data' => $order,
+            'dispatch' => $dispatchService->getDispatchState($order),
+        ], 201);
     }
 
-    public function cancel(Request $request, Order $order, OrderStatusService $statusService): JsonResponse
-    {
+    public function cancel(
+        Request $request,
+        Order $order,
+        OrderStatusService $statusService,
+        DeliveryDispatchService $dispatchService
+    ): JsonResponse {
         abort_unless($order->customer_id === $request->user()->id, 403);
 
         $validated = $request->validate([
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $reason = $validated['reason'] ?? 'Cancelled by customer.';
+
         try {
-            $updated = $statusService->transition(
-                $order,
-                'cancelled',
-                $request->user(),
-                $validated['reason'] ?? 'Cancelled by customer.'
-            );
+            $updated = DB::transaction(function () use ($order, $request, $statusService, $dispatchService, $reason) {
+                $lockedOrder = Order::query()
+                    ->whereKey($order->id)
+                    ->lockForUpdate()
+                    ->with('branch.restaurantProfile.user')
+                    ->firstOrFail();
+
+                if ($lockedOrder->order_status !== 'pending') {
+                    throw new InvalidArgumentException(
+                        'Orders can only be cancelled before the restaurant accepts them.'
+                    );
+                }
+
+                $cancelledOrder = $statusService->transition(
+                    $lockedOrder,
+                    'cancelled',
+                    $request->user(),
+                    $reason
+                );
+
+                $dispatchService->cancelDispatchForOrder(
+                    $cancelledOrder,
+                    $request->user(),
+                    $reason,
+                    false
+                );
+
+                $restaurantOwner = $lockedOrder->branch?->restaurantProfile?->user;
+
+                DB::afterCommit(function () use ($cancelledOrder, $restaurantOwner, $reason, $request) {
+                    if ($restaurantOwner && $restaurantOwner->id !== $request->user()->id) {
+                        $restaurantOwner->notify(new OrderStatusNotification(
+                            $cancelledOrder,
+                            'Order cancelled by customer',
+                            "Order {$cancelledOrder->order_number} was cancelled by the customer ({$reason})."
+                        ));
+                    }
+                });
+
+                return $cancelledOrder;
+            });
         } catch (InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        return response()->json(['data' => $updated]);
+        return response()->json(['data' => $updated->refresh()]);
     }
 }

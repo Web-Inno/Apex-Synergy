@@ -38,8 +38,7 @@ class RestaurantOrderController extends Controller
         Order $order,
         OrderStatusService $statusService,
         DeliveryDispatchService $dispatchService
-    ): JsonResponse
-    {
+    ): JsonResponse {
         $profile = $this->resolveProfile($request);
         $branchBelongsToOwner = $profile->branches()->whereKey($order->restaurant_branch_id)->exists();
 
@@ -65,8 +64,21 @@ class RestaurantOrderController extends Controller
             ? $dispatchService->dispatchForOrder($updated)
             : collect();
 
+        if (in_array($validated['status'], ['rejected', 'cancelled'], true)) {
+            $defaultReason = $validated['status'] === 'rejected'
+                ? 'Rejected by restaurant.'
+                : 'Cancelled by restaurant.';
+
+            $dispatchService->cancelDispatchForOrder(
+                $updated,
+                $request->user(),
+                $validated['remarks'] ?? $defaultReason,
+                true
+            );
+        }
+
         return response()->json([
-            'data' => $updated,
+            'data' => $updated->refresh()->load('delivery:id,order_id,status'),
             'dispatch' => $validated['status'] === 'ready_for_pickup'
                 ? ['offers_sent' => $offers->count()]
                 : null,

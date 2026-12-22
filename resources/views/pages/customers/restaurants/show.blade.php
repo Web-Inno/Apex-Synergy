@@ -192,28 +192,70 @@
             <section class="bg-white rounded-[26px] border border-[#ECE8DE] p-6 sm:p-8 space-y-5">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h2 class="font-display font-bold text-2xl text-[#171717]">Customer Reviews</h2>
+                        <h2 class="font-display font-bold text-2xl text-[#171717]">Ratings &amp; Customer Feedback</h2>
                         <p class="text-xs text-[#777777] mt-0.5" x-text="reviewsMeta.total + ' published review(s)'"></p>
                     </div>
-                    <div x-show="reviewsMeta.average_restaurant_rating !== null" class="inline-flex items-center gap-1.5 rounded-2xl bg-[#FFFBE6] border border-[#FFD900] px-4 py-2 font-display font-bold text-lg text-[#171717]">
-                        <span class="text-[#FF665F]">★</span>
-                        <span x-text="reviewsMeta.average_restaurant_rating"></span>
-                        <span class="text-xs font-sans text-[#777777]">/ 5</span>
+                    <div x-show="reviewsMeta.average_restaurant_rating !== null" x-cloak class="inline-flex items-center gap-2 rounded-2xl bg-[#FFFBE6] border border-[#FFD900] px-4 py-2">
+                        <svg class="w-5 h-5 text-[#FFC400]" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                        </svg>
+                        <span class="font-display font-bold text-xl text-[#171717]" x-text="reviewsMeta.average_restaurant_rating"></span>
+                        <span class="text-xs font-semibold text-[#777777]">/ 5</span>
                     </div>
                 </div>
 
-                <div x-show="reviews.length === 0" class="text-sm text-[#777777]">No reviews published for this restaurant yet.</div>
+                <div x-show="loadingReviews" class="grid grid-cols-1 md:grid-cols-2 gap-4 animate-pulse">
+                    <div class="h-24 rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE]"></div>
+                    <div class="h-24 rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE]"></div>
+                </div>
 
-                <div x-show="reviews.length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div x-show="!loadingReviews && reviews.length === 0" class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-6 text-center text-sm text-[#777777]">
+                    No reviews published for this restaurant yet. Complete an order to be the first to share feedback!
+                </div>
+
+                <div x-show="!loadingReviews && reviews.length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <template x-for="rev in reviews" :key="rev.id">
-                        <article class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 space-y-1.5">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="font-bold text-sm text-[#171717]" x-text="rev.customer?.name || 'HuHu Customer'"></span>
-                                <span class="rounded-full bg-[#171717] text-[#FFD900] text-xs font-bold px-2.5 py-0.5" x-text="'★ ' + rev.restaurant_rating"></span>
+                        <article class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 sm:p-5 space-y-2.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="font-bold text-sm text-[#171717] truncate" x-text="rev.customer?.name || 'HuHu Customer'"></div>
+                                    <div class="text-[11px] font-semibold text-[#777777]" x-show="rev.created_at" x-text="formatReviewDate(rev.created_at)"></div>
+                                </div>
+                                <div class="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-[#171717] text-[#FFD900] text-xs font-bold px-2.5 py-0.5">
+                                        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                                        </svg>
+                                        <span x-text="rev.restaurant_rating + '/5'"></span>
+                                    </span>
+                                    <span x-show="rev.delivery_rating" class="rounded-full bg-[#FFFBE6] border border-[#FFD900] text-[#171717] text-[11px] font-bold px-2 py-0.5" x-text="'Delivery ' + rev.delivery_rating + '/5'"></span>
+                                </div>
                             </div>
-                            <p x-show="rev.comment" class="text-xs sm:text-sm text-[#777777] leading-relaxed" x-text="rev.comment"></p>
+                            <p x-show="rev.comment" class="text-xs sm:text-sm text-[#555555] leading-relaxed" x-text="rev.comment"></p>
+                            <p x-show="!rev.comment" class="text-xs italic text-[#999999]">Rated without written comment.</p>
                         </article>
                     </template>
+                </div>
+
+                {{-- Reviews Pagination --}}
+                <div x-show="!loadingReviews && reviewsMeta.total > 10" x-cloak class="flex items-center justify-between pt-2 border-t border-[#F2EFE7]">
+                    <button
+                        type="button"
+                        @click="loadReviews((reviewsMeta.current_page || 1) - 1)"
+                        :disabled="(reviewsMeta.current_page || 1) <= 1"
+                        class="rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] hover:border-[#171717] disabled:opacity-40 px-4 py-2 text-xs font-bold text-[#171717]"
+                    >
+                        &larr; Previous
+                    </button>
+                    <span class="text-xs font-bold text-[#777777]" x-text="'Page ' + (reviewsMeta.current_page || 1) + ' of ' + Math.ceil((reviewsMeta.total || 1) / 10)"></span>
+                    <button
+                        type="button"
+                        @click="loadReviews((reviewsMeta.current_page || 1) + 1)"
+                        :disabled="(reviewsMeta.current_page || 1) * 10 >= (reviewsMeta.total || 0)"
+                        class="rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] hover:border-[#171717] disabled:opacity-40 px-4 py-2 text-xs font-bold text-[#171717]"
+                    >
+                        Next &rarr;
+                    </button>
                 </div>
             </section>
         </div>
@@ -348,8 +390,9 @@
                 menuError: '',
                 menuCategories: [],
 
+                loadingReviews: false,
                 reviews: [],
-                reviewsMeta: { average_restaurant_rating: null, total: 0 },
+                reviewsMeta: { average_restaurant_rating: null, total: 0, current_page: 1 },
 
                 cartSummary: { item_count: 0, subtotal: 0 },
                 cartBranchName: '',
@@ -432,13 +475,29 @@
                     }
                 },
 
-                async loadReviews() {
-                    if (!this.restaurant?.id) return;
+                formatReviewDate(iso) {
+                    if (!iso) return '';
                     try {
-                        const res = await window.axios.get(`/restaurants/${this.restaurant.id}/reviews`, { headers });
+                        return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+                    } catch (e) {
+                        return '';
+                    }
+                },
+
+                async loadReviews(page = 1) {
+                    if (!this.restaurant?.id) return;
+                    this.loadingReviews = true;
+                    try {
+                        const res = await window.axios.get(`/restaurants/${this.restaurant.id}/reviews`, {
+                            params: { page: Math.max(1, page) },
+                            headers,
+                        });
                         this.reviews = res.data?.data || [];
                         this.reviewsMeta = res.data?.meta || this.reviewsMeta;
-                    } catch (e) {}
+                    } catch (e) {
+                    } finally {
+                        this.loadingReviews = false;
+                    }
                 },
 
                 async checkFavourite() {

@@ -129,6 +129,7 @@ test('eligible nearby fresh partners receive offers without customer pii, and ac
         'total_amount' => 7000,
         'commission_rate' => 15,
         'commission_amount' => 750,
+        'order_status' => 'accepted',
         'recipient_name' => 'Secret Customer',
         'recipient_phone' => '09999888777',
         'delivery_address' => 'Secret Apartment 4B',
@@ -139,9 +140,10 @@ test('eligible nearby fresh partners receive offers without customer pii, and ac
     $dispatchRes = $this->actingAs($admin)
         ->postJson(route('admin.orders.dispatch', $order))
         ->assertCreated()
-        ->assertJsonPath('meta.offers_sent', 2);
+        ->assertJsonPath('meta.offers_sent', 1)
+        ->assertJsonPath('data.0.delivery_partner_id', $eligible1->id);
 
-    Event::assertDispatchedTimes(DeliveryOfferCreated::class, 2);
+    Event::assertDispatchedTimes(DeliveryOfferCreated::class, 1);
 
     // Pending offers must NOT expose customer phone or full address
     $offersList = $this->actingAs($eligible1User)
@@ -152,8 +154,15 @@ test('eligible nearby fresh partners receive offers without customer pii, and ac
     expect($offersList->json('data.0.order'))->not->toHaveKey('delivery_address')
         ->and($offersList->json('data.0.order'))->not->toHaveKey('recipient_phone');
 
-    $offer1Id = collect($dispatchRes->json('data'))->firstWhere('delivery_partner_id', $eligible1->id)['id'];
-    $offer2Id = collect($dispatchRes->json('data'))->firstWhere('delivery_partner_id', $eligible2->id)['id'];
+    $offer1Id = $dispatchRes->json('data.0.id');
+
+    // Create a competing offer for eligible2 to verify accept locks out competitors
+    $offer2Id = $this->actingAs($admin)
+        ->postJson(route('admin.orders.offer-delivery', $order), [
+            'delivery_partner_id' => $eligible2->id,
+        ])
+        ->assertCreated()
+        ->json('data.id');
 
     // First partner accepts -> wins assignment, cancels competing offer
     $acceptRes = $this->actingAs($eligible1User)

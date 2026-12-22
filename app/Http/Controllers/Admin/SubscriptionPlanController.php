@@ -19,7 +19,11 @@ class SubscriptionPlanController extends Controller
     public function index(): JsonResponse
     {
         return response()->json([
-            'data' => SubscriptionPlan::query()->orderBy('price')->get(),
+            'data' => SubscriptionPlan::query()
+                ->withCount('subscriptions')
+                ->orderBy('price')
+                ->orderBy('id')
+                ->get(),
         ]);
     }
 

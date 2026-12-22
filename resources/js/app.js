@@ -43,6 +43,8 @@ import {
     adminPublicPageEdit,
     adminPublicPages,
     adminRefunds,
+    adminRestaurantShow,
+    adminRestaurants,
     adminRoles,
     adminServiceZones,
     adminSettlementShow,
@@ -76,6 +78,8 @@ window.adminOrders = adminOrders;
 window.adminPublicPageEdit = adminPublicPageEdit;
 window.adminPublicPages = adminPublicPages;
 window.adminRefunds = adminRefunds;
+window.adminRestaurants = adminRestaurants;
+window.adminRestaurantShow = adminRestaurantShow;
 window.adminRoles = adminRoles;
 window.adminServiceZones = adminServiceZones;
 window.adminSettlementShow = adminSettlementShow;

@@ -10,9 +10,12 @@ use App\Models\Delivery;
 use App\Models\DeliveryPartnerProfile;
 use App\Models\DeliveryRequest;
 use App\Models\Order;
+use App\Models\ServiceZone;
 use App\Notifications\OrderStatusNotification;
 use App\Services\AuditLogService;
 use App\Services\DeliveryDispatchService;
+use App\Services\DeliveryPricingService;
+use App\Services\LocationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -73,11 +76,41 @@ class DeliveryRequestController extends Controller
             'expires_in_seconds' => ['nullable', 'integer', 'min:15', 'max:600'],
         ]);
 
+        if (! in_array($order->order_status, ['accepted', 'preparing', 'ready_for_pickup'], true)) {
+            return response()->json([
+                'message' => 'This order is not in a dispatchable status.',
+            ], 422);
+        }
+
+        if ($order->delivery()->exists()) {
+            return response()->json([
+                'message' => 'This order already has an assigned delivery partner.',
+            ], 409);
+        }
+
         $partner = DeliveryPartnerProfile::query()->findOrFail($validated['delivery_partner_id']);
 
         if (! $partner->isApproved()) {
             return response()->json([
                 'message' => 'Delivery partner is not approved.',
+            ], 422);
+        }
+
+        if (! $partner->isAvailable()) {
+            return response()->json([
+                'message' => 'Delivery partner is currently offline or unavailable.',
+            ], 422);
+        }
+
+        $hasPendingOffer = DeliveryRequest::query()
+            ->where('order_id', $order->id)
+            ->where('delivery_partner_id', $partner->id)
+            ->where('status', 'pending')
+            ->exists();
+
+        if ($hasPendingOffer) {
+            return response()->json([
+                'message' => 'A pending delivery offer already exists for this partner.',
             ], 422);
         }
 
@@ -121,8 +154,12 @@ class DeliveryRequestController extends Controller
      * List pending offers for the authenticated partner.
      * Deliberately omits customer full address and phone prior to assignment.
      */
-    public function index(Request $request): JsonResponse|View
-    {
+    public function index(
+        Request $request,
+        LocationService $locationService,
+        DeliveryPricingService $deliveryPricing,
+        DeliveryDispatchService $dispatchService
+    ): JsonResponse|View {
         if (! $request->expectsJson()) {
             return view('pages.delivery.requests.index');
         }
@@ -130,33 +167,110 @@ class DeliveryRequestController extends Controller
         $profile = $request->user()?->deliveryPartnerProfile;
         abort_if(! $profile, 404, 'Delivery partner profile not found.');
 
+        try {
+            $dispatchService->expireStaleOffersAndCascade(null, $profile->id);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        $activeZones = ServiceZone::query()
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->get(['id', 'name', 'boundary']);
+
+        $baseEarning = (float) config('delivery.partner_compensation.base_earning', 1200.0);
+        $perKmRate = (float) config('delivery.partner_compensation.per_km_rate', 350.0);
+        $minPayout = (float) config('delivery.partner_compensation.minimum_payout', 1500.0);
+
         $requests = DeliveryRequest::query()
             ->where('delivery_partner_id', $profile->id)
             ->with([
-                'order:id,order_number,restaurant_branch_id,delivery_fee,order_status',
+                'order:id,order_number,restaurant_branch_id,delivery_fee,delivery_latitude,delivery_longitude,order_status',
                 'order.branch:id,name,address,city,township,latitude,longitude',
             ])
             ->latest('offered_at')
             ->get()
-            ->map(fn (DeliveryRequest $req) => [
-                'id' => $req->id,
-                'status' => $req->status,
-                'offered_at' => $req->offered_at?->toIso8601String(),
-                'expires_at' => $req->expires_at?->toIso8601String(),
-                'order' => [
-                    'id' => $req->order->id,
-                    'order_number' => $req->order->order_number,
-                    'delivery_fee' => (float) $req->order->delivery_fee,
-                    'order_status' => $req->order->order_status,
-                    'branch' => $req->order->branch,
-                ],
-            ]);
+            ->map(function (DeliveryRequest $req) use ($locationService, $deliveryPricing, $activeZones, $baseEarning, $perKmRate, $minPayout): array {
+                $branch = $req->order?->branch;
+                $orderLat = $req->order?->delivery_latitude;
+                $orderLng = $req->order?->delivery_longitude;
+
+                $distanceKm = null;
+                $zoneName = null;
+
+                if ($branch && $branch->latitude !== null && $branch->longitude !== null && $orderLat !== null && $orderLng !== null) {
+                    $distanceKm = round($locationService->distanceKm(
+                        (float) $branch->latitude,
+                        (float) $branch->longitude,
+                        (float) $orderLat,
+                        (float) $orderLng
+                    ), 2);
+
+                    $matchedZone = $activeZones->first(
+                        fn (ServiceZone $z) => $deliveryPricing->zoneContainsPoint($z->boundary ?? [], (float) $orderLat, (float) $orderLng)
+                    );
+                    $zoneName = $matchedZone?->name;
+                }
+
+                $estimatedEarning = $distanceKm !== null
+                    ? round(max($minPayout, $baseEarning + ($distanceKm * $perKmRate)), 2)
+                    : round($minPayout, 2);
+
+                return [
+                    'id' => $req->id,
+                    'status' => $req->status,
+                    'offered_at' => $req->offered_at?->toIso8601String(),
+                    'expires_at' => $req->expires_at?->toIso8601String(),
+                    'responded_at' => $req->responded_at?->toIso8601String(),
+                    'estimated_distance_km' => $distanceKm,
+                    'estimated_earning' => $estimatedEarning,
+                    'service_zone_name' => $zoneName,
+                    'order' => [
+                        'id' => $req->order->id,
+                        'order_number' => $req->order->order_number,
+                        'delivery_fee' => (float) $req->order->delivery_fee,
+                        'order_status' => $req->order->order_status,
+                        'branch' => $req->order->branch,
+                    ],
+                ];
+            });
 
         return response()->json(['data' => $requests]);
     }
 
-    public function respond(Request $request, DeliveryRequest $deliveryRequest): JsonResponse
+    /**
+     * Read-only active service zones and rider compensation schedule for authenticated delivery partners.
+     */
+    public function serviceZones(): JsonResponse
     {
+        $zones = ServiceZone::query()
+            ->where('is_active', true)
+            ->with([
+                'feeRules' => fn ($q) => $q
+                    ->where('is_active', true)
+                    ->orderBy('minimum_distance_km')
+                    ->orderBy('id'),
+            ])
+            ->orderBy('name')
+            ->get(['id', 'name', 'base_delivery_fee', 'is_active']);
+
+        return response()->json([
+            'data' => [
+                'compensation' => [
+                    'base_earning' => (float) config('delivery.partner_compensation.base_earning', 1200.0),
+                    'per_km_rate' => (float) config('delivery.partner_compensation.per_km_rate', 350.0),
+                    'minimum_payout' => (float) config('delivery.partner_compensation.minimum_payout', 1500.0),
+                ],
+                'zones' => $zones,
+            ],
+        ]);
+    }
+
+    public function respond(
+        Request $request,
+        DeliveryRequest $deliveryRequest,
+        DeliveryDispatchService $dispatchService
+    ): JsonResponse {
         $profile = $request->user()?->deliveryPartnerProfile;
         abort_if(! $profile || $deliveryRequest->delivery_partner_id !== $profile->id, 403);
 
@@ -164,7 +278,9 @@ class DeliveryRequestController extends Controller
             'action' => ['required', 'string', Rule::in(['accepted', 'rejected'])],
         ]);
 
-        $result = DB::transaction(function () use ($deliveryRequest, $profile, $validated) {
+        $cascadeOrder = null;
+
+        $result = DB::transaction(function () use ($deliveryRequest, $profile, $validated, &$cascadeOrder) {
             $locked = DeliveryRequest::query()
                 ->whereKey($deliveryRequest->id)
                 ->lockForUpdate()
@@ -186,6 +302,8 @@ class DeliveryRequestController extends Controller
                     $now->toIso8601String()
                 );
 
+                $cascadeOrder = Order::query()->find($locked->order_id);
+
                 return ['error' => 'This delivery request has expired.', 'status' => 422];
             }
 
@@ -199,7 +317,13 @@ class DeliveryRequestController extends Controller
                     $now->toIso8601String()
                 );
 
+                $cascadeOrder = Order::query()->find($locked->order_id);
+
                 return ['data' => $locked->refresh()];
+            }
+
+            if (! $profile->isApproved() || ! $profile->isAvailable()) {
+                return ['error' => 'Your delivery partner profile must be approved and online to accept offers.', 'status' => 422];
             }
 
             // Lock the parent order row so concurrent accepts can assign at most one partner.
@@ -208,6 +332,19 @@ class DeliveryRequestController extends Controller
                 ->lockForUpdate()
                 ->with(['branch.restaurantProfile.user', 'customer'])
                 ->firstOrFail();
+
+            if (! in_array($lockedOrder->order_status, ['pending', 'accepted', 'preparing', 'ready_for_pickup'], true)) {
+                $locked->forceFill(['status' => 'cancelled', 'responded_at' => $now])->save();
+
+                DeliveryOfferUpdated::dispatch(
+                    $locked,
+                    'pending',
+                    'cancelled',
+                    $now->toIso8601String()
+                );
+
+                return ['error' => 'This order is no longer active for delivery.', 'status' => 422];
+            }
 
             if ($lockedOrder->delivery()->exists()) {
                 $locked->forceFill(['status' => 'cancelled', 'responded_at' => $now])->save();
@@ -289,6 +426,14 @@ class DeliveryRequestController extends Controller
 
             return ['data' => $locked->refresh(), 'delivery' => $delivery];
         });
+
+        if ($cascadeOrder !== null) {
+            try {
+                $dispatchService->dispatchNextForOrder($cascadeOrder);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         if (isset($result['error'])) {
             return response()->json(['message' => $result['error']], $result['status']);
