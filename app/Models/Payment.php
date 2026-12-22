@@ -14,6 +14,8 @@ class Payment extends Model
         'order_id',
         'payment_method',
         'transaction_reference',
+        'receipt_path',
+        'receipt_original_name',
         'amount',
         'status',
         'verified_by',

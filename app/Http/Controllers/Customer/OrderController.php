@@ -27,6 +27,7 @@ use App\Services\RestaurantMarketplaceEligibilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
@@ -209,11 +210,15 @@ class OrderController extends Controller
             'delivery_latitude' => ['nullable', 'required_with:delivery_longitude', 'numeric', 'between:-90,90'],
             'delivery_longitude' => ['nullable', 'required_with:delivery_latitude', 'numeric', 'between:-180,180'],
             'payment_method' => ['required', 'string', Rule::in(['cash_on_delivery', 'kbzpay', 'wavepay', 'ayapay', 'bank_transfer'])],
+            'payment_transaction_id' => ['required_unless:payment_method,cash_on_delivery', 'nullable', 'string', 'max:150'],
+            'payment_receipt' => ['required_unless:payment_method,cash_on_delivery', 'prohibited_if:payment_method,cash_on_delivery', 'nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
             'voucher_code' => ['nullable', 'string', 'max:50'],
             'customer_note' => ['nullable', 'string', 'max:500'],
         ]);
 
         $user = $request->user();
+        $receiptPath = $request->file('payment_receipt')?->store('order-payment-receipts', 'local');
+        $receiptOriginalName = $request->file('payment_receipt')?->getClientOriginalName();
 
         $address = null;
         if (! empty($validated['customer_address_id'])) {
@@ -222,7 +227,7 @@ class OrderController extends Controller
                 ->findOrFail($validated['customer_address_id']);
         }
 
-        $result = DB::transaction(function () use ($user, $address, $validated, $pricing, $publicationService, $deliveryPricing, $normalizer) {
+        $result = DB::transaction(function () use ($user, $address, $validated, $pricing, $publicationService, $deliveryPricing, $normalizer, $receiptPath, $receiptOriginalName) {
             $cart = Cart::query()
                 ->where('user_id', $user->id)
                 ->lockForUpdate()
@@ -416,7 +421,7 @@ class OrderController extends Controller
                 'rider_earning' => 0,
                 'delivery_margin' => $checkoutCalc['delivery_margin'],
                 'order_status' => 'pending',
-                'payment_status' => 'unpaid',
+                'payment_status' => $validated['payment_method'] === 'cash_on_delivery' ? 'unpaid' : 'pending',
                 'payment_method' => $validated['payment_method'],
                 'recipient_name' => $address?->recipient_name ?? $validated['recipient_name'],
                 'recipient_phone' => $recipientPhone,
@@ -467,6 +472,9 @@ class OrderController extends Controller
 
             $order->payments()->create([
                 'payment_method' => $validated['payment_method'],
+                'transaction_reference' => $validated['payment_transaction_id'] ?? null,
+                'receipt_path' => $receiptPath,
+                'receipt_original_name' => $receiptOriginalName,
                 'amount' => $totalAmount,
                 'status' => 'pending',
             ]);
@@ -497,6 +505,7 @@ class OrderController extends Controller
         });
 
         if (isset($result['error'])) {
+            if ($receiptPath) Storage::disk('local')->delete($receiptPath);
             return response()->json([
                 'message' => $result['error'],
                 ...($result['extra'] ?? []),

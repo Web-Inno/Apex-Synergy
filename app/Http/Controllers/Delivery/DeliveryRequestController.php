@@ -116,9 +116,34 @@ class DeliveryRequestController extends Controller
 
         $ttl = $validated['expires_in_seconds'] ?? (int) config('location.offer_ttl_seconds', 60);
 
-        $deliveryRequest = DB::transaction(function () use ($request, $order, $partner, $ttl) {
+        $offerResult = DB::transaction(function () use ($request, $order, $partner, $ttl) {
+            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($lockedOrder->order_status, ['accepted', 'preparing', 'ready_for_pickup'], true)) {
+                return ['error' => 'This order is not in a dispatchable status.', 'status' => 422];
+            }
+
+            if (! $lockedOrder->isPaymentClearedForDispatch()) {
+                return ['error' => 'Online payment must be approved before this order can be offered to a rider.', 'status' => 422];
+            }
+
+            if ($lockedOrder->delivery()->exists()) {
+                return ['error' => 'This order already has an assigned delivery partner.', 'status' => 409];
+            }
+
+            $pendingOfferExists = DeliveryRequest::query()
+                ->where('order_id', $lockedOrder->id)
+                ->where('delivery_partner_id', $partner->id)
+                ->where('status', 'pending')
+                ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                ->exists();
+
+            if ($pendingOfferExists) {
+                return ['error' => 'A pending delivery offer already exists for this partner.', 'status' => 422];
+            }
+
             $deliveryRequest = DeliveryRequest::create([
-                'order_id' => $order->id,
+                'order_id' => $lockedOrder->id,
                 'delivery_partner_id' => $partner->id,
                 'status' => 'pending',
                 'offered_at' => now(),
@@ -139,8 +164,14 @@ class DeliveryRequestController extends Controller
                 ]
             );
 
-            return $deliveryRequest;
+            return ['data' => $deliveryRequest];
         });
+
+        if (isset($offerResult['error'])) {
+            return response()->json(['message' => $offerResult['error']], $offerResult['status']);
+        }
+
+        $deliveryRequest = $offerResult['data'];
 
         $order->loadMissing('branch');
         $deliveryRequest->setRelation('order', $order);
@@ -281,12 +312,34 @@ class DeliveryRequestController extends Controller
         $cascadeOrder = null;
 
         $result = DB::transaction(function () use ($deliveryRequest, $profile, $validated, &$cascadeOrder) {
+            // Keep the order-first lock order used by dispatch/cancellation flows to avoid deadlocks.
+            $lockedOrder = null;
+            if ($validated['action'] === 'accepted') {
+                $lockedOrder = Order::query()
+                    ->whereKey($deliveryRequest->order_id)
+                    ->lockForUpdate()
+                    ->with(['branch.restaurantProfile.user', 'customer'])
+                    ->firstOrFail();
+            }
+
             $locked = DeliveryRequest::query()
                 ->whereKey($deliveryRequest->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             if ($locked->status !== 'pending') {
+                // A client retry after a committed acceptance should resolve to the same assignment.
+                if ($validated['action'] === 'accepted' && $locked->status === 'accepted') {
+                    $existingDelivery = Delivery::query()
+                        ->where('order_id', $locked->order_id)
+                        ->where('delivery_partner_id', $profile->id)
+                        ->first();
+
+                    if ($existingDelivery !== null) {
+                        return ['data' => $locked, 'delivery' => $existingDelivery, 'idempotent_replay' => true];
+                    }
+                }
+
                 return ['error' => 'This delivery request is no longer pending.', 'status' => 422];
             }
 
@@ -295,12 +348,8 @@ class DeliveryRequestController extends Controller
             if ($locked->expires_at !== null && $locked->expires_at->isPast()) {
                 $locked->forceFill(['status' => 'expired', 'responded_at' => $now])->save();
 
-                DeliveryOfferUpdated::dispatch(
-                    $locked,
-                    'pending',
-                    'expired',
-                    $now->toIso8601String()
-                );
+                $expiredIso = $now->toIso8601String();
+                DB::afterCommit(fn () => DeliveryOfferUpdated::dispatch($locked, 'pending', 'expired', $expiredIso));
 
                 $cascadeOrder = Order::query()->find($locked->order_id);
 
@@ -310,12 +359,8 @@ class DeliveryRequestController extends Controller
             if ($validated['action'] === 'rejected') {
                 $locked->forceFill(['status' => 'rejected', 'responded_at' => $now])->save();
 
-                DeliveryOfferUpdated::dispatch(
-                    $locked,
-                    'pending',
-                    'rejected',
-                    $now->toIso8601String()
-                );
+                $rejectedIso = $now->toIso8601String();
+                DB::afterCommit(fn () => DeliveryOfferUpdated::dispatch($locked, 'pending', 'rejected', $rejectedIso));
 
                 $cascadeOrder = Order::query()->find($locked->order_id);
 
@@ -326,47 +371,34 @@ class DeliveryRequestController extends Controller
                 return ['error' => 'Your delivery partner profile must be approved and online to accept offers.', 'status' => 422];
             }
 
-            // Lock the parent order row so concurrent accepts can assign at most one partner.
-            $lockedOrder = Order::query()
-                ->whereKey($locked->order_id)
-                ->lockForUpdate()
-                ->with(['branch.restaurantProfile.user', 'customer'])
-                ->firstOrFail();
-
             if (! in_array($lockedOrder->order_status, ['pending', 'accepted', 'preparing', 'ready_for_pickup'], true)) {
                 $locked->forceFill(['status' => 'cancelled', 'responded_at' => $now])->save();
-
-                DeliveryOfferUpdated::dispatch(
-                    $locked,
-                    'pending',
-                    'cancelled',
-                    $now->toIso8601String()
-                );
+                $cancelledIso = $now->toIso8601String();
+                DB::afterCommit(fn () => DeliveryOfferUpdated::dispatch($locked, 'pending', 'cancelled', $cancelledIso));
 
                 return ['error' => 'This order is no longer active for delivery.', 'status' => 422];
             }
 
+            if (! $lockedOrder->isPaymentClearedForDispatch()) {
+                $locked->forceFill(['status' => 'cancelled', 'responded_at' => $now])->save();
+                $cancelledIso = $now->toIso8601String();
+                DB::afterCommit(fn () => DeliveryOfferUpdated::dispatch($locked, 'pending', 'cancelled', $cancelledIso));
+
+                return ['error' => 'Online payment has not been approved yet.', 'status' => 422];
+            }
+
             if ($lockedOrder->delivery()->exists()) {
                 $locked->forceFill(['status' => 'cancelled', 'responded_at' => $now])->save();
-
-                DeliveryOfferUpdated::dispatch(
-                    $locked,
-                    'pending',
-                    'cancelled',
-                    $now->toIso8601String()
-                );
+                $cancelledIso = $now->toIso8601String();
+                DB::afterCommit(fn () => DeliveryOfferUpdated::dispatch($locked, 'pending', 'cancelled', $cancelledIso));
 
                 return ['error' => 'This order has already been assigned.', 'status' => 409];
             }
 
             $locked->forceFill(['status' => 'accepted', 'responded_at' => $now])->save();
 
-            DeliveryOfferUpdated::dispatch(
-                $locked,
-                'pending',
-                'accepted',
-                $now->toIso8601String()
-            );
+            $acceptedIso = $now->toIso8601String();
+            DB::afterCommit(fn () => DeliveryOfferUpdated::dispatch($locked, 'pending', 'accepted', $acceptedIso));
 
             $competingOffers = DeliveryRequest::query()
                 ->where('order_id', $lockedOrder->id)
@@ -381,12 +413,8 @@ class DeliveryRequestController extends Controller
 
                 foreach ($competingOffers as $competing) {
                     $competing->status = 'cancelled';
-                    DeliveryOfferUpdated::dispatch(
-                        $competing,
-                        'pending',
-                        'cancelled',
-                        $now->toIso8601String()
-                    );
+                    $cancelledIso = $now->toIso8601String();
+                    DB::afterCommit(fn () => DeliveryOfferUpdated::dispatch($competing, 'pending', 'cancelled', $cancelledIso));
                 }
             }
 

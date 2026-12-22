@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Backend / Frontend Integration Gap Report</title>
+    <style>
+        :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #171717; background: #fffdf8; }
+        body { margin: 0; line-height: 1.55; }
+        main { max-width: 1120px; margin: 0 auto; padding: 48px 24px 72px; }
+        h1 { margin: 0; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.1; letter-spacing: -.035em; }
+        h2 { margin: 40px 0 12px; font-size: 1.4rem; }
+        .meta { margin: 12px 0 24px; color: #666; font-size: .92rem; }
+        .intro { max-width: 760px; color: #555; }
+        .table-wrap { overflow-x: auto; border: 1px solid #e8e3d9; border-radius: 18px; background: white; box-shadow: 0 8px 28px #1717170a; }
+        table { width: 100%; min-width: 850px; border-collapse: collapse; }
+        th, td { padding: 15px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid #eeeae2; }
+        th { background: #f8f5ed; color: #555; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
+        tr:last-child td { border-bottom: 0; }
+        td:first-child { width: 19%; font-weight: 750; }
+        td:nth-child(2) { width: 34%; }
+        .priority { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 800; }
+        .high { color: #a12620; background: #fff0ee; border: 1px solid #ffc6c0; }
+        .medium { color: #805600; background: #fff8dc; border: 1px solid #f0d77d; }
+        code { padding: 1px 5px; border-radius: 5px; background: #f2f0eb; font-size: .9em; overflow-wrap: anywhere; }
+        ul, ol { padding-left: 22px; }
+        li { margin: 8px 0; }
+        .note { padding: 16px 18px; border: 1px solid #e8e3d9; border-radius: 14px; background: #fff; color: #555; }
+        footer { margin-top: 36px; padding-top: 18px; border-top: 1px solid #e8e3d9; color: #777; font-size: .85rem; }
+        @media (max-width: 640px) { main { padding: 30px 16px 48px; } h2 { margin-top: 32px; } }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <h1>Backend / Frontend Integration Gap Report</h1>
+        <p class="meta"><strong>Reviewed:</strong> 2026-12-22 · <strong>Scope:</strong> Laravel routes, controllers, Blade views, and frontend JavaScript</p>
+        <p class="intro">A gap means backend behavior or JSON endpoints exist but no matching user-facing page or frontend request/action was found in this repository.</p>
+    </header>
+
+    <section aria-labelledby="confirmed-gaps">
+        <h2 id="confirmed-gaps">Confirmed gaps</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Priority</th><th>Feature</th><th>Backend present</th><th>Frontend gap</th></tr></thead>
+                <tbody>
+                    <tr>
+                        <td><span class="priority high">High</span></td>
+                        <td>Admin finance reporting and reconciliation</td>
+                        <td><code>FinancialReportController</code> exposes platform summary, ledger, reconciliation, and commission override endpoints (<code>routes/web.php:658–686</code>).</td>
+                        <td><code>resources/views/pages/admin/reports/index.blade.php</code> is only a comment. No page calls summary, ledger, or reconciliation routes, and there is no reports entry in admin navigation.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="priority high">High</span></td>
+                        <td>Admin tax setup and remittance</td>
+                        <td><code>TaxManagementController</code> supports tax-rule list/create/update, tax summary, and remittance (<code>routes/web.php:669–685</code>).</td>
+                        <td>No tax page or frontend calls were found. Admin navigation has no tax entry.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="priority high">High</span></td>
+                        <td>Admin branch location and coverage operations</td>
+                        <td><code>LocationManagementController</code> supports location verification, service-area editing, zone assignment, and area analytics (<code>routes/web.php:689–700</code>).</td>
+                        <td>No UI calls these endpoints. Admin branch <code>show</code> and <code>edit</code> Blade files are placeholders; the branch list only reviews registration approval.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="priority high">High</span></td>
+                        <td>Business Growth operations</td>
+                        <td>Restaurant APIs support ad creation, collaboration proposals and responses, agreement acceptance, sponsorship requests, and campaign responses. Admin APIs support managing ads, invoices, business partners, collaborations, sponsorships, and campaigns (<code>routes/web.php:703–817</code>).</td>
+                        <td>Both growth pages only fetch an overview or analytics endpoint. The restaurant page has no action calls; the admin page has summary cards only. Admin navigation has no Growth entry.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="priority medium">Medium</span></td>
+                        <td>Restaurant billing history</td>
+                        <td>Restaurant API provides subscription invoices (<code>routes/web.php:389</code>) and settlement history (<code>routes/web.php:405</code>).</td>
+                        <td>The subscription UI loads plans and the active subscription only; it does not call the invoice endpoint. No restaurant page calls the settlement-history endpoint.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section aria-labelledby="partial-coverage">
+        <h2 id="partial-coverage">Partial coverage</h2>
+        <ul>
+            <li>Admin subscriptions includes invoice list and payment integration, while the restaurant subscription page omits its own invoice history.</li>
+            <li>Public campaign and offer browsing exists. Admin and restaurant workflows for creating and managing those records are only represented by aggregate overview pages.</li>
+            <li>Admin branch approval and service-zone pages exist, but they do not expose branch pin verification, polygon/radius coverage, branch-zone assignment, or coverage analytics endpoints.</li>
+        </ul>
+    </section>
+
+    <section aria-labelledby="covered-features">
+        <h2 id="covered-features">Items checked and not counted as gaps</h2>
+        <p>Customer ordering, checkout phone verification, saved addresses, favourites, voucher claiming, restaurant menu/add-on management, content-policy acceptance, rider location tracking, rider payout details/history, COD workflows, and admin settlement processing have corresponding UI calls or forms in the inspected frontend.</p>
+    </section>
+
+    <section aria-labelledby="suggested-order">
+        <h2 id="suggested-order">Suggested implementation order</h2>
+        <ol>
+            <li>Build admin finance and tax pages.</li>
+            <li>Add branch location and coverage controls to an admin branch detail/edit page.</li>
+            <li>Add action flows to the restaurant and admin Business Growth pages.</li>
+            <li>Add restaurant invoice and settlement history to the partner billing/earnings area.</li>
+        </ol>
+    </section>
+
+    <p class="note">This is a source-code coverage review, not an execution-level check. Routes may also be consumed by clients outside this repository; those integrations were not counted as local frontend pages.</p>
+    <footer>Generated from the Apex Synergy application source review.</footer>
+</main>
+</body>
+</html>
