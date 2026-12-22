@@ -208,6 +208,47 @@
                             </dd>
                         </div>
                     </dl>
+
+                    @if ($canApprove && Route::has('admin.restaurants.commission-override'))
+                        <div
+                            x-data="adminRestaurantCommissionOverride(@js([
+                                'url' => route('admin.restaurants.commission-override', ['restaurant' => $restaurantId]),
+                                'restaurantName' => $restaurantData['name'] ?? 'this restaurant',
+                                'initialOverride' => $restaurantData['commission_rate_override'] ?? null,
+                            ]))"
+                            @commission-override-updated="if (restaurant) restaurant.commission_rate_override = $event.detail.override"
+                            class="border-t border-[#ECE8DE] pt-4 space-y-2.5"
+                        >
+                            <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Commission Rate Override</div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
+                                    x-model="value"
+                                    placeholder="0 - 100 (%)"
+                                    aria-label="Commission rate override percentage"
+                                    class="w-32 rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-1.5 text-xs"
+                                />
+                                <button
+                                    type="button"
+                                    @click="submit(false)"
+                                    :disabled="busy"
+                                    class="rounded-xl bg-[#171717] px-3.5 py-1.5 text-xs font-bold text-[#FFD900] disabled:opacity-50"
+                                >Save Override</button>
+                                <button
+                                    type="button"
+                                    x-show="currentOverride !== null && currentOverride !== ''"
+                                    @click="submit(true)"
+                                    :disabled="busy"
+                                    class="rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 disabled:opacity-50"
+                                >Clear</button>
+                            </div>
+                            <p x-show="feedback" x-cloak class="text-xs font-bold text-emerald-700" x-text="feedback"></p>
+                            <p x-show="error" x-cloak class="text-xs font-bold text-red-700" x-text="error"></p>
+                        </div>
+                    @endif
                 </section>
             </div>
 

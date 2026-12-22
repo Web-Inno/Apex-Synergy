@@ -22,6 +22,8 @@
             $branchesUrl = Route::has('restaurant.pages.branches.index') ? route('restaurant.pages.branches.index') : url('/partner/branches');
             $vouchersUrl = Route::has('restaurant.pages.vouchers.index') ? route('restaurant.pages.vouchers.index') : url('/partner/vouchers');
             $earningsUrl = Route::has('restaurant.pages.earnings.index') ? route('restaurant.pages.earnings.index') : url('/partner/earnings');
+            $growthUrl = Route::has('restaurant.growth.overview') ? route('restaurant.growth.overview') : url('/restaurant/growth/overview');
+            $coverageUrl = Route::has('restaurant.coverage.show') ? route('restaurant.coverage.show') : url('/restaurant/coverage');
             $reviewsUrl = Route::has('restaurant.pages.reviews.index') ? route('restaurant.pages.reviews.index') : url('/partner/reviews');
             $subscriptionsUrl = Route::has('restaurant.pages.subscriptions.index') ? route('restaurant.pages.subscriptions.index') : url('/partner/subscriptions');
             $profileUrl = Route::has('restaurant.pages.profile.show')
@@ -34,7 +36,9 @@
             $isOrders = $activeNav === 'orders' || request()->routeIs('restaurant.pages.orders.*');
             $isMenu = $activeNav === 'menu' || request()->routeIs('restaurant.pages.menu.*');
             $isBranches = $activeNav === 'branches' || request()->routeIs('restaurant.pages.branches.*');
+            $isCoverage = $activeNav === 'coverage' || request()->routeIs('restaurant.coverage.*');
             $isVouchers = $activeNav === 'vouchers' || request()->routeIs('restaurant.pages.vouchers.*');
+            $isGrowth = $activeNav === 'growth' || request()->routeIs('restaurant.growth.*');
             $isEarnings = $activeNav === 'earnings' || request()->routeIs('restaurant.pages.earnings.*');
             $isReviews = $activeNav === 'reviews' || request()->routeIs('restaurant.pages.reviews.*');
             $isSubscriptions = $activeNav === 'subscriptions' || request()->routeIs('restaurant.pages.subscriptions.*');
@@ -138,10 +142,36 @@
                             </svg>
                             <span>Branches</span>
                         </a>
+
+                        @if (Route::has('restaurant.coverage.show'))
+                            <a
+                                href="{{ $coverageUrl }}"
+                                @click="sidebarOpen = false"
+                                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isCoverage ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                            >
+                                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+                                </svg>
+                                <span>Delivery Coverage</span>
+                            </a>
+                        @endif
                     </div>
 
                     <div class="space-y-1">
                         <div class="px-3 text-[10px] font-bold uppercase tracking-widest text-white/40 mb-2">Business &amp; Store</div>
+
+                        @if (Route::has('restaurant.growth.overview'))
+                            <a
+                                href="{{ $growthUrl }}"
+                                @click="sidebarOpen = false"
+                                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isGrowth ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                            >
+                                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                                </svg>
+                                <span>Business Growth</span>
+                            </a>
+                        @endif
 
                         <a
                             href="{{ $vouchersUrl }}"

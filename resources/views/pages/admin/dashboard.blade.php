@@ -17,10 +17,56 @@
         $pendingQueues,
         fn (array $queue): bool => Route::has('admin.dashboard') && $can($queue['permission'])
     );
+
+    $requestedTab = request()->query('tab', 'overview');
+    $initialTab = in_array($requestedTab, ['overview', 'finance', 'tax'], true) ? $requestedTab : 'overview';
 @endphp
 
 <x-admin-layout title="Admin Dashboard — HuHu">
-    <div x-data="adminDashboard(@js(['endpoint' => route('admin.dashboard')]))" class="space-y-8">
+    <div
+        x-data="{
+            activeTab: @js($initialTab),
+            selectTab(tab) {
+                this.activeTab = tab;
+                const url = new URL(window.location.href);
+                if (tab === 'overview') url.searchParams.delete('tab');
+                else url.searchParams.set('tab', tab);
+                window.history.replaceState({}, '', url);
+                if (tab === 'finance') window.dispatchEvent(new CustomEvent('admin-finance-activate'));
+                if (tab === 'tax') window.dispatchEvent(new CustomEvent('admin-tax-activate'));
+            }
+        }"
+        class="space-y-6"
+    >
+        {{-- Top Workspace Tab Switcher --}}
+        <nav aria-label="Admin Dashboard Sections" class="flex flex-wrap items-center gap-2 border-b border-[#ECE8DE] pb-3">
+            <button
+                type="button"
+                @click="selectTab('overview')"
+                :class="activeTab === 'overview' ? 'bg-[#FFD900] text-[#171717] shadow-xs' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'"
+                class="rounded-xl px-4 py-2 text-xs font-extrabold transition-colors"
+            >
+                Overview
+            </button>
+            <button
+                type="button"
+                @click="selectTab('finance')"
+                :class="activeTab === 'finance' ? 'bg-[#FFD900] text-[#171717] shadow-xs' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'"
+                class="rounded-xl px-4 py-2 text-xs font-extrabold transition-colors"
+            >
+                Finance &amp; Reconciliation
+            </button>
+            <button
+                type="button"
+                @click="selectTab('tax')"
+                :class="activeTab === 'tax' ? 'bg-[#FFD900] text-[#171717] shadow-xs' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'"
+                class="rounded-xl px-4 py-2 text-xs font-extrabold transition-colors"
+            >
+                Tax Management
+            </button>
+        </nav>
+
+    <div x-show="activeTab === 'overview'" x-data="adminDashboard(@js(['endpoint' => route('admin.dashboard')]))" class="space-y-8">
         <section class="rounded-[28px] bg-[#171717] text-white p-6 sm:p-8 shadow-huhu-soft">
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div class="space-y-2">
@@ -276,5 +322,14 @@
                 </div>
             </section>
         </div>
+    </div>
+
+    <div x-show="activeTab === 'finance'" x-cloak>
+        <x-admin.finance-panel :auto-load="$initialTab === 'finance'" />
+    </div>
+
+    <div x-show="activeTab === 'tax'" x-cloak>
+        <x-admin.tax-panel :auto-load="$initialTab === 'tax'" />
+    </div>
     </div>
 </x-admin-layout>
