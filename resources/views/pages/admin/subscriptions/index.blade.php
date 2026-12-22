@@ -29,38 +29,45 @@
         class="space-y-6"
     >
         {{-- Header --}}
-        <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-                <h2 class="font-display font-bold text-2xl text-[#171717]">Subscriptions, Plans &amp; Billing</h2>
-                <p class="mt-1 text-sm text-[#777777]">Manage restaurant subscriptions, plan pricing, commission rates, benefits/offers, and invoice payments.</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                @if ($canViewInvoices)
-                    <a
-                        x-show="activeTab === 'invoices'"
-                        x-cloak
-                        href="{{ route('admin.subscription-invoices.export') }}"
-                        class="admin-btn border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                    >
-                        Export Excel (.xlsx)
-                    </a>
-                @endif
-                @if ($canManagePlans)
-                    <button
-                        type="button"
-                        x-show="activeTab === 'plans'"
-                        x-cloak
-                        @click="openCreatePlan()"
-                        class="admin-btn admin-btn-primary"
-                    >
-                        + New Plan
-                    </button>
-                @endif
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900] mb-2">
+                        Plans &amp; Billing
+                    </div>
+                    <h2 class="font-display font-bold text-2xl sm:text-4xl text-white tracking-tight">Subscriptions, Plans &amp; Billing</h2>
+                    <p class="mt-1.5 text-sm text-white/75 max-w-2xl">Manage restaurant subscriptions, plan pricing, commission rates, benefits/offers, and invoice payments.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                    @if ($canViewInvoices)
+                        <a
+                            x-show="activeTab === 'invoices'"
+                            x-cloak
+                            href="{{ route('admin.subscription-invoices.export') }}"
+                            class="admin-btn border border-emerald-400/40 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
+                        >
+                            Export Excel (.xlsx)
+                        </a>
+                    @endif
+                    @if ($canManagePlans)
+                        <button
+                            type="button"
+                            x-show="activeTab === 'plans'"
+                            x-cloak
+                            @click="openCreatePlan()"
+                            class="admin-btn admin-btn-accent"
+                        >
+                            + New Plan
+                        </button>
+                    @endif
+                </div>
             </div>
         </header>
 
         {{-- Navigation Tabs --}}
-        <div class="flex flex-wrap items-center gap-2 border-b border-[#ECE8DE] pb-3" role="tablist" aria-label="Subscription management sections">
+        <div class="inline-flex flex-wrap items-center gap-2 rounded-[22px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-2 shadow-[0_4px_0_rgba(232,224,204,0.85),0_10px_20px_rgba(23,23,23,0.05)]" role="tablist" aria-label="Subscription management sections">
             <button
                 type="button"
                 role="tab"
@@ -300,13 +307,13 @@
                                     <td>
                                         <span class="admin-badge" :class="adminStatusClass(item.status)" x-text="adminLabel(item.status)"></span>
                                     </td>
-                                    <td>
-                                        <div class="flex flex-wrap items-center justify-end gap-1.5">
-                                            <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary">View</a>
+                                    <td class="align-middle">
+                                        <div class="grid grid-cols-2 gap-1.5 min-w-[184px] [&_button]:w-full [&_a]:w-full lg:flex lg:flex-nowrap lg:items-center lg:justify-end lg:[&_button]:w-auto lg:[&_a]:w-auto">
+                                            <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary whitespace-nowrap">View</a>
                                             @if ($canManage)
-                                                <button type="button" x-show="item.status !== 'active'" @click="openActivateModal(item)" :disabled="busyKey === 'subscription-' + item.id" class="admin-btn admin-btn-sm admin-btn-success">Activate</button>
-                                                <button type="button" x-show="item.status === 'active'" @click="setStatus(item, 'suspended')" :disabled="busyKey === 'subscription-' + item.id" class="admin-btn admin-btn-sm admin-btn-secondary">Suspend</button>
-                                                <button type="button" x-show="item.status === 'active' || item.status === 'pending'" @click="setStatus(item, 'cancelled')" :disabled="busyKey === 'subscription-' + item.id" class="admin-btn admin-btn-sm admin-btn-danger">Cancel</button>
+                                                <button type="button" x-show="item.status !== 'active'" @click="openActivateModal(item)" :disabled="busyKey === 'subscription-' + item.id" class="admin-btn admin-btn-sm admin-btn-success whitespace-nowrap">Activate</button>
+                                                <button type="button" x-show="item.status === 'active'" @click="setStatus(item, 'suspended')" :disabled="busyKey === 'subscription-' + item.id" class="admin-btn admin-btn-sm admin-btn-secondary whitespace-nowrap">Suspend</button>
+                                                <button type="button" x-show="item.status === 'active' || item.status === 'pending'" @click="setStatus(item, 'cancelled')" :disabled="busyKey === 'subscription-' + item.id" class="admin-btn admin-btn-sm admin-btn-danger whitespace-nowrap">Cancel</button>
                                             @endif
                                         </div>
                                     </td>
@@ -343,12 +350,12 @@
                                     <div class="font-semibold text-[#171717]" x-text="`Plan Reach: ${item.plan?.max_delivery_radius_km ?? 5} km max radius`"></div>
                                 </div>
                             </div>
-                            <div class="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-[#ECE8DE]">
-                                <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary">View</a>
+                            <div class="grid grid-cols-2 gap-2 [&_button]:w-full [&_a]:w-full sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:[&_button]:w-auto sm:[&_a]:w-auto pt-3 border-t border-[#ECE8DE]">
+                                <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary whitespace-nowrap">View</a>
                                 @if ($canManage)
-                                    <button type="button" x-show="item.status !== 'active'" @click="setStatus(item, 'active')" :disabled="busyKey === 'subscription-' + item.id" class="admin-btn admin-btn-sm admin-btn-success">Activate</button>
-                                    <button type="button" x-show="item.status === 'active'" @click="setStatus(item, 'suspended')" :disabled="busyKey === 'subscription-' + item.id" class="admin-btn admin-btn-sm admin-btn-warning">Suspend</button>
-                                    <button type="button" x-show="item.status !== 'cancelled'" @click="setStatus(item, 'cancelled')" :disabled="busyKey === 'subscription-' + item.id" class="admin-btn admin-btn-sm admin-btn-danger">Cancel</button>
+                                    <button type="button" x-show="item.status !== 'active'" @click="setStatus(item, 'active')" :disabled="busyKey === 'subscription-' + item.id" class="admin-btn admin-btn-sm admin-btn-success whitespace-nowrap">Activate</button>
+                                    <button type="button" x-show="item.status === 'active'" @click="setStatus(item, 'suspended')" :disabled="busyKey === 'subscription-' + item.id" class="admin-btn admin-btn-sm admin-btn-warning whitespace-nowrap">Suspend</button>
+                                    <button type="button" x-show="item.status !== 'cancelled'" @click="setStatus(item, 'cancelled')" :disabled="busyKey === 'subscription-' + item.id" class="admin-btn admin-btn-sm admin-btn-danger whitespace-nowrap">Cancel</button>
                                 @endif
                             </div>
                         </article>

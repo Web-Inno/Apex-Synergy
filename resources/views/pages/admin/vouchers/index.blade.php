@@ -15,39 +15,47 @@
         @keydown.escape.window="if (reportModalOpen) closeReport(); else if (editModalOpen) closeEdit();"
         class="space-y-6"
     >
-        <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-                <h2 class="font-display font-bold text-2xl text-[#171717]">Promotional Vouchers</h2>
-                <p class="mt-1 text-sm text-[#777777]">Configure multi-customer claim limits, redemption limits, and monitor claim vs. redemption performance.</p>
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#272012] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.3),0_18px_36px_rgba(23,23,23,0.18)] border border-[#FFD900]/20">
+            <div class="pointer-events-none absolute top-1/2 -left-4 -translate-y-1/2 w-8 h-8 rounded-full bg-[#FFFDF8]"></div>
+            <div class="pointer-events-none absolute top-1/2 -right-4 -translate-y-1/2 w-8 h-8 rounded-full bg-[#FFFDF8]"></div>
+            <div class="pointer-events-none absolute inset-3 rounded-[22px] border border-dashed border-[#FFD900]/25"></div>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-2">
+                <div>
+                    <div class="inline-flex items-center gap-2 rounded-full bg-[#FFD900]/15 border border-[#FFD900]/35 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900] mb-2">
+                        Coupon Vault &amp; Campaigns
+                    </div>
+                    <h2 class="font-display font-bold text-2xl sm:text-4xl text-white tracking-tight">Promotional Vouchers</h2>
+                    <p class="mt-1.5 text-sm text-white/75 max-w-2xl">Configure multi-customer claim limits, redemption limits, and monitor claim vs. redemption performance.</p>
+                </div>
+                @if ($canManage)
+                    <button type="button" @click="createOpen = !createOpen" class="self-start sm:self-center rounded-2xl bg-gradient-to-b from-[#FFE347] to-[#FFD900] hover:from-[#FFE96B] hover:to-[#FFE033] text-[#171717] px-5 py-3 text-xs font-extrabold shadow-[0_4px_0_#C89F00] active:translate-y-0.5 transition-all shrink-0">
+                        <span x-text="createOpen ? 'Close Form' : '+ New Voucher'"></span>
+                    </button>
+                @endif
             </div>
-            @if ($canManage)
-                <button type="button" @click="createOpen = !createOpen" class="self-start rounded-2xl bg-[#171717] text-[#FFD900] px-4 py-2.5 text-xs font-bold hover:bg-[#2a2a2a]">
-                    <span x-text="createOpen ? 'Close Form' : '+ New Voucher'"></span>
-                </button>
-            @endif
         </header>
 
         {{-- Summary Analytics Cards --}}
-        <div x-show="analytics" x-cloak class="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            <div class="rounded-2xl bg-white border border-[#ECE8DE] p-4 shadow-sm">
-                <div class="text-[11px] font-bold uppercase text-[#777777]">Active Vouchers</div>
-                <div class="mt-1 font-display font-bold text-2xl text-[#171717]" x-text="`${analytics?.active_vouchers ?? 0} / ${analytics?.total_vouchers ?? 0}`"></div>
+        <div x-show="analytics" x-cloak class="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <div class="rounded-[24px] bg-gradient-to-b from-[#FFFDF2] to-[#FFF7CC] border border-[#FFD900]/70 p-4 sm:p-5 shadow-[0_5px_0_rgba(232,208,110,0.65),0_10px_20px_rgba(23,23,23,0.05)] hover:-translate-y-0.5 transition-all">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#7A6400]">Active Vouchers</div>
+                <div class="mt-1.5 font-display font-bold text-2xl text-[#171717]" x-text="`${analytics?.active_vouchers ?? 0} / ${analytics?.total_vouchers ?? 0}`"></div>
             </div>
-            <div class="rounded-2xl bg-white border border-[#ECE8DE] p-4 shadow-sm">
-                <div class="text-[11px] font-bold uppercase text-[#777777]">Total Claims</div>
-                <div class="mt-1 font-display font-bold text-2xl text-[#171717]" x-text="analytics?.total_claims ?? 0"></div>
+            <div class="rounded-[24px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-4 sm:p-5 shadow-[0_5px_0_rgba(232,224,204,0.85),0_10px_20px_rgba(23,23,23,0.05)] hover:-translate-y-0.5 transition-all">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#7A746B]">Total Claims</div>
+                <div class="mt-1.5 font-display font-bold text-2xl text-[#171717]" x-text="analytics?.total_claims ?? 0"></div>
             </div>
-            <div class="rounded-2xl bg-white border border-[#ECE8DE] p-4 shadow-sm">
-                <div class="text-[11px] font-bold uppercase text-[#777777]">Reserved Usages</div>
-                <div class="mt-1 font-display font-bold text-2xl text-amber-700" x-text="analytics?.reserved_usages ?? 0"></div>
+            <div class="rounded-[24px] bg-gradient-to-b from-amber-50/70 to-white border border-amber-200 p-4 sm:p-5 shadow-[0_5px_0_rgba(253,230,138,0.85),0_10px_20px_rgba(23,23,23,0.05)] hover:-translate-y-0.5 transition-all">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">Reserved Usages</div>
+                <div class="mt-1.5 font-display font-bold text-2xl text-amber-700" x-text="analytics?.reserved_usages ?? 0"></div>
             </div>
-            <div class="rounded-2xl bg-white border border-[#ECE8DE] p-4 shadow-sm">
-                <div class="text-[11px] font-bold uppercase text-[#777777]">Redeemed Usages</div>
-                <div class="mt-1 font-display font-bold text-2xl text-emerald-700" x-text="analytics?.redeemed_usages ?? 0"></div>
+            <div class="rounded-[24px] bg-gradient-to-b from-emerald-50/70 to-white border border-emerald-200 p-4 sm:p-5 shadow-[0_5px_0_rgba(167,243,208,0.85),0_10px_20px_rgba(23,23,23,0.05)] hover:-translate-y-0.5 transition-all">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">Redeemed Usages</div>
+                <div class="mt-1.5 font-display font-bold text-2xl text-emerald-700" x-text="analytics?.redeemed_usages ?? 0"></div>
             </div>
-            <div class="rounded-2xl bg-white border border-[#ECE8DE] p-4 shadow-sm">
-                <div class="text-[11px] font-bold uppercase text-[#777777]">Released Usages</div>
-                <div class="mt-1 font-display font-bold text-2xl text-[#777777]" x-text="analytics?.released_usages ?? 0"></div>
+            <div class="rounded-[24px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-4 sm:p-5 shadow-[0_5px_0_rgba(232,224,204,0.85),0_10px_20px_rgba(23,23,23,0.05)] hover:-translate-y-0.5 transition-all">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#7A746B]">Released Usages</div>
+                <div class="mt-1.5 font-display font-bold text-2xl text-[#777777]" x-text="analytics?.released_usages ?? 0"></div>
             </div>
         </div>
 

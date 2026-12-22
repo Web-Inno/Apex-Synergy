@@ -86,36 +86,43 @@
         }"
         class="space-y-6"
     >
-        <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-                <h1 class="font-display font-bold text-2xl sm:text-3xl text-[#171717]">Customer Support Queue</h1>
-                <p class="mt-1 text-sm text-[#777777]">Review customer complaints and AI-escalated support tickets, reply directly, and track resolution status.</p>
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900] mb-2">
+                        Helpdesk &amp; Escalations
+                    </div>
+                    <h1 class="font-display font-bold text-2xl sm:text-4xl text-white tracking-tight">Customer Support Queue</h1>
+                    <p class="mt-1.5 text-sm text-white/75 max-w-2xl">Review customer complaints and AI-escalated support tickets, reply directly, and track resolution status.</p>
+                </div>
+                <button type="button" @click="load(meta.current_page || 1)" class="self-start sm:self-center rounded-2xl bg-gradient-to-b from-[#FFE347] to-[#FFD900] hover:from-[#FFE96B] hover:to-[#FFE033] px-5 py-3 text-xs font-extrabold text-[#171717] shadow-[0_4px_0_#C89F00] active:translate-y-0.5 transition-all shrink-0">Refresh Queue</button>
             </div>
-            <button type="button" @click="load(meta.current_page || 1)" class="self-start rounded-xl bg-[#171717] px-4 py-2 text-xs font-bold text-[#FFD900]">Refresh Queue</button>
         </header>
 
         {{-- Summary Counters --}}
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
-                <div class="text-xs font-bold uppercase text-[#777777]">Open Tickets</div>
-                <div class="mt-1 font-display font-bold text-3xl text-amber-800" x-text="counts.open ?? 0"></div>
+            <div class="rounded-[26px] bg-gradient-to-b from-amber-50/70 to-white border border-amber-200 p-5 shadow-[0_5px_0_rgba(253,230,138,0.85),0_12px_24px_rgba(23,23,23,0.05)] hover:-translate-y-0.5 transition-all">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-amber-800">Open Tickets</div>
+                <div class="mt-1.5 font-display font-bold text-3xl text-amber-800" x-text="counts.open ?? 0"></div>
             </div>
-            <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
-                <div class="text-xs font-bold uppercase text-[#777777]">In Progress</div>
-                <div class="mt-1 font-display font-bold text-3xl text-[#171717]" x-text="counts.in_progress ?? 0"></div>
+            <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-5 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.05)] hover:-translate-y-0.5 transition-all">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-[#7A746B]">In Progress</div>
+                <div class="mt-1.5 font-display font-bold text-3xl text-[#171717]" x-text="counts.in_progress ?? 0"></div>
             </div>
-            <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
-                <div class="text-xs font-bold uppercase text-[#777777]">Resolved</div>
-                <div class="mt-1 font-display font-bold text-3xl text-emerald-700" x-text="counts.resolved ?? 0"></div>
+            <div class="rounded-[26px] bg-gradient-to-b from-emerald-50/70 to-white border border-emerald-200 p-5 shadow-[0_5px_0_rgba(167,243,208,0.85),0_12px_24px_rgba(23,23,23,0.05)] hover:-translate-y-0.5 transition-all">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-700">Resolved</div>
+                <div class="mt-1.5 font-display font-bold text-3xl text-emerald-700" x-text="counts.resolved ?? 0"></div>
             </div>
-            <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
-                <div class="text-xs font-bold uppercase text-[#777777]">Closed</div>
-                <div class="mt-1 font-display font-bold text-3xl text-[#777777]" x-text="counts.closed ?? 0"></div>
+            <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-5 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.05)] hover:-translate-y-0.5 transition-all">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-[#7A746B]">Closed</div>
+                <div class="mt-1.5 font-display font-bold text-3xl text-[#777777]" x-text="counts.closed ?? 0"></div>
             </div>
         </div>
 
         {{-- Filters --}}
-        <form @submit.prevent="load(1)" class="rounded-[24px] bg-white border border-[#ECE8DE] p-4 shadow-sm grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        <form @submit.prevent="load(1)" class="admin-filter-panel !space-y-0 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
             <div>
                 <label class="block text-xs font-bold uppercase text-[#777777] mb-1">Search</label>
                 <input type="search" x-model="filters.q" placeholder="Subject or summary" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-2 text-xs" />

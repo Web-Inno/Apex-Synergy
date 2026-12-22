@@ -7,12 +7,22 @@
         ]))"
         class="space-y-6"
     >
-        <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-                <h2 class="font-display font-bold text-2xl text-[#171717]">Users</h2>
-                <p class="mt-1 text-sm text-[#777777]">Platform accounts across all roles.</p>
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#1C1612] via-[#2B2219] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.25),0_18px_36px_rgba(23,23,23,0.18)]">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-amber-500/15 blur-2xl"></div>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900] mb-2">
+                        Identity Directory
+                    </div>
+                    <h2 class="font-display font-bold text-2xl sm:text-4xl text-white tracking-tight">Users</h2>
+                    <p class="mt-1.5 text-sm text-white/75">Platform accounts across all roles — customers, kitchen owners, riders, and admins.</p>
+                </div>
+                <div class="self-start sm:self-center rounded-2xl bg-white/10 border border-white/15 px-5 py-3 text-center backdrop-blur-sm">
+                    <div class="text-[10px] font-extrabold uppercase tracking-widest text-white/65">Total Accounts</div>
+                    <div class="font-display font-bold text-2xl text-[#FFD900]" x-text="meta.total ?? 0"></div>
+                </div>
             </div>
-            <span class="text-xs font-semibold text-[#777777]">Total: <span x-text="meta.total ?? 0"></span></span>
         </header>
 
         <section class="admin-filter-panel" aria-label="User filters">

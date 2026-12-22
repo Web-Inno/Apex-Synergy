@@ -22,23 +22,30 @@
     @admin-tax-activate.window="ensureLoaded()"
     class="space-y-6"
 >
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-            <h2 class="font-display font-bold text-2xl text-[#171717]">Tax Setup &amp; Remittance</h2>
-            <p class="mt-1 text-sm text-[#777777]">Configure tax rules &amp; transaction scopes, monitor accrued tax liabilities, and record tax remittances.</p>
-        </div>
+    <div class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+        <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+        <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+        <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900] mb-2.5">
+                    Compliance &amp; Tax Rules
+                </div>
+                <h2 class="font-display font-bold text-2xl sm:text-3xl tracking-tight">Tax Setup &amp; Remittance</h2>
+                <p class="mt-1.5 text-sm text-white/75 max-w-2xl">Configure tax rules &amp; transaction scopes, monitor accrued tax liabilities, and record tax remittances.</p>
+            </div>
 
-        <div class="flex flex-wrap gap-2">
-            @if ($canViewReports)
-                <button type="button" @click="loadSummary()" :disabled="loadingSummary" class="rounded-xl border border-[#DCD6C8] bg-white px-4 py-2.5 text-xs font-bold text-[#171717] hover:bg-[#FFFBE6]">
-                    Refresh Summary
-                </button>
-            @endif
-            @if ($canManageRules)
-                <button type="button" @click="openCreateRule()" class="rounded-xl bg-[#171717] px-4 py-2.5 text-xs font-bold text-[#FFD900] hover:bg-[#2a2a2a]">
-                    + Create Tax Rule
-                </button>
-            @endif
+            <div class="flex flex-wrap gap-2.5 rounded-2xl bg-white/5 border border-white/10 p-2 backdrop-blur-sm shrink-0">
+                @if ($canViewReports)
+                    <button type="button" @click="loadSummary()" :disabled="loadingSummary" class="rounded-xl border border-white/15 bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-bold text-white transition-colors">
+                        Refresh Summary
+                    </button>
+                @endif
+                @if ($canManageRules)
+                    <button type="button" @click="openCreateRule()" class="rounded-xl bg-gradient-to-b from-[#FFE347] to-[#FFD900] hover:from-[#FFE96B] hover:to-[#FFE033] px-4 py-2.5 text-xs font-extrabold text-[#171717] shadow-[0_3px_0_#C89F00] active:translate-y-0.5 transition-all">
+                        + Create Tax Rule
+                    </button>
+                @endif
+            </div>
         </div>
     </div>
 
@@ -51,24 +58,24 @@
             <div x-show="summaryError" x-cloak role="alert" class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-700" x-text="summaryError"></div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
-                    <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Accrued Tax Liability</div>
+                <div class="rounded-[26px] bg-gradient-to-b from-amber-50/70 to-white border border-amber-200 p-5 sm:p-6 shadow-[0_5px_0_rgba(253,230,138,0.85),0_12px_24px_rgba(23,23,23,0.05)] hover:-translate-y-0.5 transition-all">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-amber-800">Accrued Tax Liability</div>
                     <div class="mt-2 font-display font-bold text-3xl text-amber-800" x-text="formatMoney(summary?.accrued_liability ?? 0)"></div>
                     <div class="mt-1 text-xs text-[#777777]">Pending remittance to authority</div>
                 </div>
-                <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
-                    <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Total Remitted</div>
+                <div class="rounded-[26px] bg-gradient-to-b from-emerald-50/70 to-white border border-emerald-200 p-5 sm:p-6 shadow-[0_5px_0_rgba(167,243,208,0.85),0_12px_24px_rgba(23,23,23,0.05)] hover:-translate-y-0.5 transition-all">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-700">Total Remitted</div>
                     <div class="mt-2 font-display font-bold text-3xl text-emerald-700" x-text="formatMoney(summary?.remitted_total ?? 0)"></div>
                     <div class="mt-1 text-xs text-[#777777]">Recorded tax remittances</div>
                 </div>
-                <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
-                    <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Taxable Transaction Buckets</div>
+                <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.05)] hover:-translate-y-0.5 transition-all">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-[#7A746B]">Taxable Transaction Buckets</div>
                     <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="summary?.by_transaction_type?.length ?? 0"></div>
                     <div class="mt-1 text-xs text-[#777777]">Active categories in tax summary</div>
                 </div>
             </div>
 
-            <div class="rounded-[24px] bg-white border border-[#ECE8DE] shadow-sm overflow-hidden">
+            <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] shadow-[0_6px_0_rgba(232,224,204,0.85),0_14px_28px_rgba(23,23,23,0.06)] overflow-hidden">
                 <div class="px-5 py-4 border-b border-[#ECE8DE]">
                     <h3 class="font-display font-bold text-base text-[#171717]">Tax Breakdown by Transaction Type</h3>
                 </div>

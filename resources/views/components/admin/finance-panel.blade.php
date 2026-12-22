@@ -22,60 +22,67 @@
     class="space-y-6"
 >
     {{-- Header & Sub-Navigation --}}
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-            <h2 class="font-display font-bold text-2xl text-[#171717]">Finance Reporting &amp; Reconciliation</h2>
-            <p class="mt-1 text-sm text-[#777777]">Live platform revenue summary, trial balance, double-entry ledger, reconciliation checks, and restaurant commission overrides.</p>
-        </div>
+    <div class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+        <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+        <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div>
+                <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900] mb-2.5">
+                    Ledger &amp; Accounting
+                </div>
+                <h2 class="font-display font-bold text-2xl sm:text-3xl tracking-tight">Finance Reporting &amp; Reconciliation</h2>
+                <p class="mt-1.5 text-sm text-white/75 max-w-2xl">Live platform revenue summary, trial balance, double-entry ledger, reconciliation checks, and restaurant commission overrides.</p>
+            </div>
 
-        <div class="flex flex-wrap gap-2" role="tablist" aria-label="Finance Sections">
-            <button
-                type="button"
-                role="tab"
-                :aria-selected="section === 'summary'"
-                @click="switchSection('summary')"
-                :class="section === 'summary' ? 'bg-[#171717] text-[#FFD900]' : 'bg-white border border-[#DCD6C8] text-[#171717] hover:bg-[#FFFBE6]'"
-                class="rounded-xl px-4 py-2 text-xs font-bold transition-colors"
-            >
-                Platform Summary &amp; Trial Balance
-            </button>
-            <button
-                type="button"
-                role="tab"
-                :aria-selected="section === 'ledger'"
-                @click="switchSection('ledger')"
-                :class="section === 'ledger' ? 'bg-[#171717] text-[#FFD900]' : 'bg-white border border-[#DCD6C8] text-[#171717] hover:bg-[#FFFBE6]'"
-                class="rounded-xl px-4 py-2 text-xs font-bold transition-colors"
-            >
-                Financial Ledger
-            </button>
-            <button
-                type="button"
-                role="tab"
-                :aria-selected="section === 'reconciliation'"
-                @click="switchSection('reconciliation')"
-                :class="section === 'reconciliation' ? 'bg-[#171717] text-[#FFD900]' : 'bg-white border border-[#DCD6C8] text-[#171717] hover:bg-[#FFFBE6]'"
-                class="rounded-xl px-4 py-2 text-xs font-bold transition-colors"
-            >
-                Reconciliation
-            </button>
-            @if ($canApproveRestaurants)
+            <div class="flex flex-wrap gap-2 rounded-2xl bg-white/5 border border-white/10 p-2 backdrop-blur-sm" role="tablist" aria-label="Finance Sections">
                 <button
                     type="button"
                     role="tab"
-                    :aria-selected="section === 'commissions'"
-                    @click="switchSection('commissions')"
-                    :class="section === 'commissions' ? 'bg-[#171717] text-[#FFD900]' : 'bg-white border border-[#DCD6C8] text-[#171717] hover:bg-[#FFFBE6]'"
-                    class="rounded-xl px-4 py-2 text-xs font-bold transition-colors"
+                    :aria-selected="section === 'summary'"
+                    @click="switchSection('summary')"
+                    :class="section === 'summary' ? 'bg-gradient-to-b from-[#FFE347] to-[#FFD900] text-[#171717] shadow-[0_3px_0_#C89F00]' : 'bg-white/10 text-white/85 hover:bg-white/20'"
+                    class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all"
                 >
-                    Commission Overrides
+                    Platform Summary &amp; Trial Balance
                 </button>
-            @endif
+                <button
+                    type="button"
+                    role="tab"
+                    :aria-selected="section === 'ledger'"
+                    @click="switchSection('ledger')"
+                    :class="section === 'ledger' ? 'bg-gradient-to-b from-[#FFE347] to-[#FFD900] text-[#171717] shadow-[0_3px_0_#C89F00]' : 'bg-white/10 text-white/85 hover:bg-white/20'"
+                    class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all"
+                >
+                    Financial Ledger
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    :aria-selected="section === 'reconciliation'"
+                    @click="switchSection('reconciliation')"
+                    :class="section === 'reconciliation' ? 'bg-gradient-to-b from-[#FFE347] to-[#FFD900] text-[#171717] shadow-[0_3px_0_#C89F00]' : 'bg-white/10 text-white/85 hover:bg-white/20'"
+                    class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all"
+                >
+                    Reconciliation
+                </button>
+                @if ($canApproveRestaurants)
+                    <button
+                        type="button"
+                        role="tab"
+                        :aria-selected="section === 'commissions'"
+                        @click="switchSection('commissions')"
+                        :class="section === 'commissions' ? 'bg-gradient-to-b from-[#FFE347] to-[#FFD900] text-[#171717] shadow-[0_3px_0_#C89F00]' : 'bg-white/10 text-white/85 hover:bg-white/20'"
+                        class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all"
+                    >
+                        Commission Overrides
+                    </button>
+                @endif
+            </div>
         </div>
     </div>
 
     {{-- Date Filter Bar for Summary & Reconciliation --}}
-    <div x-show="section === 'summary' || section === 'reconciliation'" class="rounded-[24px] bg-white border border-[#ECE8DE] p-4 sm:p-5 shadow-sm flex flex-wrap items-end gap-3">
+    <div x-show="section === 'summary' || section === 'reconciliation'" class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-4 sm:p-5 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] flex flex-wrap items-end gap-3">
         <div>
             <label for="finance-from" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">From date</label>
             <input id="finance-from" type="date" x-model="filters.from" class="rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2 text-sm" />

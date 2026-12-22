@@ -17,22 +17,29 @@
         class="space-y-6"
     >
         {{-- Header --}}
-        <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-                <h2 class="font-display font-bold text-2xl text-[#171717]">Menu Management &amp; Moderation</h2>
-                <p class="mt-1 text-sm text-[#777777]">Browse all restaurant menus, filter by restaurant or status, inspect item details, and moderate listings.</p>
-            </div>
-            <div class="flex items-center gap-3 text-xs font-semibold text-[#777777]">
-                <span x-show="searching && loaded" x-cloak class="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBE6] border border-[#FFD900] px-2.5 py-1 text-[#171717] font-bold">
-                    <span class="h-2 w-2 rounded-full bg-[#171717] animate-pulse"></span>
-                    Updating…
-                </span>
-                <span>Showing <span class="font-bold text-[#171717]" x-text="meta.total ?? 0"></span> items</span>
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900] mb-2">
+                        Catalogue Moderation
+                    </div>
+                    <h2 class="font-display font-bold text-2xl sm:text-4xl text-white tracking-tight">Menu Management &amp; Moderation</h2>
+                    <p class="mt-1.5 text-sm text-white/75 max-w-2xl">Browse all restaurant menus, filter by restaurant or status, inspect item details, and moderate listings.</p>
+                </div>
+                <div class="flex items-center gap-3 text-xs font-semibold text-white/80 rounded-2xl bg-white/5 border border-white/10 px-4 py-2.5 backdrop-blur-sm shrink-0">
+                    <span x-show="searching && loaded" x-cloak class="inline-flex items-center gap-1.5 rounded-full bg-[#FFD900] px-2.5 py-1 text-[#171717] font-extrabold">
+                        <span class="h-2 w-2 rounded-full bg-[#171717] animate-pulse"></span>
+                        Updating…
+                    </span>
+                    <span>Showing <span class="font-extrabold text-[#FFD900]" x-text="meta.total ?? 0"></span> items</span>
+                </div>
             </div>
         </header>
 
         {{-- Status Tabs with Live Counts --}}
-        <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter by moderation status">
+        <div class="inline-flex flex-wrap items-center gap-2 rounded-[22px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-2 shadow-[0_4px_0_rgba(232,224,204,0.85),0_10px_20px_rgba(23,23,23,0.05)]" role="tablist" aria-label="Filter by moderation status">
             @php
                 $statusTabs = [
                     ['value' => '', 'label' => 'All', 'countKey' => 'all'],

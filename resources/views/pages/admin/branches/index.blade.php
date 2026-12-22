@@ -34,28 +34,35 @@
         ]))"
         class="space-y-6"
     >
-        <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-                <h2 class="font-display font-bold text-2xl text-[#171717]">Branches &amp; Coverage Operations</h2>
-                <p class="mt-1 text-sm text-[#777777]">Review restaurant branch registrations, verify kitchen coordinates, edit radius/polygon service areas, sync zones, and inspect area analytics.</p>
-            </div>
-            <div x-show="activeTab === 'branches'" class="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#777777]">
-                <span x-show="loading && loaded" x-cloak class="inline-flex items-center gap-1.5 rounded-full border border-[#FFD900] bg-[#FFFBE6] px-2.5 py-1 font-bold text-[#171717]">
-                    <span class="h-2 w-2 animate-pulse rounded-full bg-[#171717]"></span>
-                    Updating…
-                </span>
-                <span>Total: <span class="font-bold text-[#171717]" x-text="meta.total ?? 0"></span></span>
-                <x-admin.view-toggle />
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900] mb-2">
+                        Partners &amp; Coverage
+                    </div>
+                    <h2 class="font-display font-bold text-2xl sm:text-4xl text-white tracking-tight">Branches &amp; Coverage Operations</h2>
+                    <p class="mt-1.5 text-sm text-white/75 max-w-2xl">Review restaurant branch registrations, verify kitchen coordinates, edit radius/polygon service areas, sync zones, and inspect area analytics.</p>
+                </div>
+                <div x-show="activeTab === 'branches'" class="flex flex-wrap items-center gap-2.5 text-xs font-semibold text-white/80 rounded-2xl bg-white/5 border border-white/10 p-2.5 backdrop-blur-sm shrink-0">
+                    <span x-show="loading && loaded" x-cloak class="inline-flex items-center gap-1.5 rounded-full bg-[#FFD900] px-2.5 py-1 font-extrabold text-[#171717]">
+                        <span class="h-2 w-2 animate-pulse rounded-full bg-[#171717]"></span>
+                        Updating…
+                    </span>
+                    <span class="px-1">Total: <span class="font-extrabold text-[#FFD900]" x-text="meta.total ?? 0"></span></span>
+                    <x-admin.view-toggle />
+                </div>
             </div>
         </header>
 
         {{-- View Tabs --}}
-        <div class="flex flex-wrap items-center gap-2 border-b border-[#ECE8DE] pb-3">
+        <div class="inline-flex flex-wrap items-center gap-2 rounded-[22px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-2 shadow-[0_4px_0_rgba(232,224,204,0.85),0_10px_20px_rgba(23,23,23,0.05)]">
             <button
                 type="button"
                 @click="switchTab('branches')"
-                :class="activeTab === 'branches' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'"
-                class="rounded-xl px-4 py-2 text-xs font-extrabold transition-colors"
+                :class="activeTab === 'branches' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'"
+                class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all"
             >
                 Branches &amp; Coverage
             </button>
@@ -63,8 +70,8 @@
                 <button
                     type="button"
                     @click="switchTab('analytics')"
-                    :class="activeTab === 'analytics' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'"
-                    class="rounded-xl px-4 py-2 text-xs font-extrabold transition-colors"
+                    :class="activeTab === 'analytics' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'"
+                    class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all"
                 >
                     Coverage Analytics
                 </button>
@@ -210,15 +217,15 @@
                                     <td>
                                         <span class="admin-badge" :class="adminStatusClass(item.approval_status)" x-text="adminLabel(item.approval_status)"></span>
                                     </td>
-                                    <td>
-                                        <div class="flex flex-wrap items-center justify-end gap-1.5">
-                                            <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary">View</a>
+                                    <td class="align-middle">
+                                        <div class="grid grid-cols-2 gap-1.5 min-w-[210px] [&_button]:w-full [&_a]:w-full lg:flex lg:flex-nowrap lg:items-center lg:justify-end lg:[&_button]:w-auto lg:[&_a]:w-auto">
+                                            <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary whitespace-nowrap">View</a>
                                             @if ($canApprove)
-                                                <x-admin.approval-actions status-field="approval_status" />
+                                                <x-admin.approval-actions status-field="approval_status" class="contents" />
                                                 <button
                                                     type="button"
                                                     @click="openCoverageModal(item, 'verify')"
-                                                    class="inline-flex items-center gap-1 rounded-xl border border-[#171717] bg-[#FFFBE6] px-3 py-1.5 text-xs font-bold text-[#171717] hover:bg-[#FFD900] transition-colors"
+                                                    class="admin-btn admin-btn-sm admin-btn-soft col-span-2 lg:col-span-1 whitespace-nowrap"
                                                 >
                                                     Location &amp; Coverage
                                                 </button>
@@ -260,11 +267,11 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-[#ECE8DE]">
-                            <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary">View</a>
+                        <div class="grid grid-cols-2 gap-2 [&_button]:w-full [&_a]:w-full sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:[&_button]:w-auto sm:[&_a]:w-auto pt-3 border-t border-[#ECE8DE]">
+                            <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary whitespace-nowrap">View</a>
                             @if ($canApprove)
-                                <x-admin.approval-actions status-field="approval_status" />
-                                <button type="button" @click="openCoverageModal(item, 'verify')" class="inline-flex items-center gap-1 rounded-xl border border-[#171717] bg-[#FFFBE6] px-3 py-1.5 text-xs font-bold text-[#171717] hover:bg-[#FFD900]">Location &amp; Coverage</button>
+                                <x-admin.approval-actions status-field="approval_status" class="contents" />
+                                <button type="button" @click="openCoverageModal(item, 'verify')" class="admin-btn admin-btn-sm admin-btn-soft col-span-2 sm:col-span-1 whitespace-nowrap">Location &amp; Coverage</button>
                             @endif
                         </div>
                     </article>

@@ -69,9 +69,16 @@
         }"
         class="space-y-6"
     >
-        <header>
-            <h2 class="font-display font-bold text-2xl text-[#171717]">Payout Account Verification</h2>
-            <p class="mt-1 text-sm text-[#777777]">Review restaurant and delivery rider receiving accounts before enabling payouts. Sensitive numbers are masked.</p>
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+            <div class="relative z-10">
+                <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900] mb-2">
+                    Receiving Wallets &amp; KYC
+                </div>
+                <h2 class="font-display font-bold text-2xl sm:text-4xl text-white tracking-tight">Payout Account Verification</h2>
+                <p class="mt-1.5 text-sm text-white/75 max-w-2xl">Review restaurant and delivery rider receiving accounts before enabling payouts. Sensitive numbers are masked.</p>
+            </div>
         </header>
 
         <section class="admin-filter-panel">
