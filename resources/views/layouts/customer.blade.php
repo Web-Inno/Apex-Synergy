@@ -423,5 +423,8 @@
                 </div>
             </div>
         </div>
+
+        {{-- HuHu AI Customer Assistant Drawer --}}
+        <x-ai-assistant-widget />
     </body>
 </html>

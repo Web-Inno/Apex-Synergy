@@ -28,6 +28,7 @@ import {
     huhuRestaurantDirectory,
 } from './public-restaurants';
 import { huhuCursorTrail, mountGlobalCursorTrail } from './landing-cursor-trail';
+import { huhuAiAssistant } from './ai-assistant';
 import {
     adminApprovalList,
     adminAuditLogs,
@@ -66,6 +67,7 @@ window.huhuRestaurantDirectory = huhuRestaurantDirectory;
 window.huhuRestaurantDetail = huhuRestaurantDetail;
 window.huhuPublicStats = huhuPublicStats;
 window.huhuCursorTrail = huhuCursorTrail;
+window.huhuAiAssistant = huhuAiAssistant;
 
 window.adminHttp = adminHttp;
 window.adminCollection = adminCollection;
