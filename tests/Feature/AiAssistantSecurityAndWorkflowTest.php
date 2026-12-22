@@ -209,6 +209,23 @@ test('guest can search restaurants, menu items with verified branch price overri
         ->and((float) $response->json('cards.food_cards.0.effective_price'))->toBe(3900.0);
 });
 
+test('restaurant discovery returns structured restaurant cards for the assistant widget', function () {
+    $ctx = seedEligibleRestaurantWithMenu('Golden Bowl', 4500, 3900);
+    Http::fake([
+        'api.groq.com/*' => Http::sequence()
+            ->push(fakeGroqToolCall('search_restaurants', ['query' => 'Golden Bowl']))
+            ->push(fakeGroqText('Golden Bowl is open now.')),
+    ]);
+
+    $response = $this->postJson(route('ai.chat'), [
+        'message' => 'Find Golden Bowl',
+    ])->assertOk();
+
+    expect($response->json('cards.restaurant_cards.0.name'))->toBe('Golden Bowl')
+        ->and($response->json('cards.restaurant_cards.0.branches.0.name'))->not->toBeEmpty()
+        ->and($response->json('cards.restaurant_cards.0.url'))->toContain('/restaurants/');
+});
+
 test('empty and oversized chat messages are rejected by validation', function () {
     $this->postJson(route('ai.chat'), ['message' => ''])->assertStatus(422);
     $this->postJson(route('ai.chat'), ['message' => str_repeat('a', 1200)])->assertStatus(422);

@@ -50,6 +50,7 @@ class AiAssistantController extends Controller
                     'role' => $m->role,
                     'content' => $m->content,
                     'cards' => $m->structured_payload ?? [
+                        'restaurant_cards' => [],
                         'food_cards' => [],
                         'order_cards' => [],
                         'confirmation_cards' => [],

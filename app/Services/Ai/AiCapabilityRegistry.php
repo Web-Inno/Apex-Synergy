@@ -253,7 +253,7 @@ class AiCapabilityRegistry
      * Execute a single allowlisted tool with strict server-side authorization & schema checks.
      *
      * @param  array<string, mixed>  $arguments
-     * @param  array{food_cards: list<array<string, mixed>>, order_cards: list<array<string, mixed>>, confirmation_cards: list<array<string, mixed>>}  $cards
+     * @param  array{restaurant_cards?: list<array<string, mixed>>, food_cards: list<array<string, mixed>>, order_cards: list<array<string, mixed>>, confirmation_cards: list<array<string, mixed>>}  $cards
      * @return array<string, mixed>
      */
     public function execute(
@@ -303,7 +303,7 @@ class AiCapabilityRegistry
 
         try {
             return match ($toolName) {
-                'search_restaurants' => $this->handleSearchRestaurants($arguments),
+                'search_restaurants' => $this->handleSearchRestaurants($arguments, $cards),
                 'search_menu_items' => $this->handleSearchMenuItems($arguments, $cards),
                 'get_branch_menu' => $this->handleGetBranchMenu($arguments, $cards),
                 'get_public_policies' => $this->handleGetPublicPolicies($arguments),
@@ -324,13 +324,17 @@ class AiCapabilityRegistry
      * @param  array<string, mixed>  $args
      * @return array<string, mixed>
      */
-    private function handleSearchRestaurants(array $args): array
+    private function handleSearchRestaurants(array $args, array &$cards): array
     {
         $restaurants = $this->menuSearch->searchRestaurants(
             query: isset($args['query']) && is_string($args['query']) ? $args['query'] : null,
             cuisine: isset($args['cuisine']) && is_string($args['cuisine']) ? $args['cuisine'] : null,
             limit: isset($args['limit']) && is_numeric($args['limit']) ? (int) $args['limit'] : 6,
         );
+
+        foreach (array_slice($restaurants, 0, 6) as $restaurant) {
+            $cards['restaurant_cards'][] = $restaurant;
+        }
 
         return [
             'count' => count($restaurants),

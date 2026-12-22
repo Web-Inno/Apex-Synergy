@@ -4,6 +4,7 @@ function csrfToken() {
 
 function defaultCards() {
     return {
+        restaurant_cards: [],
         food_cards: [],
         order_cards: [],
         confirmation_cards: [],
@@ -246,6 +247,20 @@ export function huhuAiAssistant(config = {}) {
             const num = Number(val);
             if (!Number.isFinite(num)) return String(val ?? '0') + ' MMK';
             return `${new Intl.NumberFormat().format(num)} MMK`;
+        },
+
+        formatContent(content) {
+            const escaped = String(content ?? '').replace(/[&<>"']/g, (char) => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;',
+            })[char]);
+
+            return escaped
+                .replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n/g, '<br>');
         },
 
         scrollToBottom() {

@@ -124,14 +124,41 @@
                 </div>
             </div>
 
-            {{-- Conversation Messages (XSS-Safe: Strictly x-text, Never x-html) --}}
+            {{-- Conversation Messages (formatContent escapes input before adding limited bold/line-break markup) --}}
             <template x-for="msg in messages" :key="msg.id">
                 <div class="space-y-2" :class="msg.role === 'user' ? 'flex flex-col items-end' : 'flex flex-col items-start'">
                     <div
                         class="max-w-[88%] rounded-2xl px-3.5 py-2.5 leading-relaxed whitespace-pre-line break-words shadow-xs"
                         :class="msg.role === 'user' ? 'bg-[#171717] text-white rounded-br-sm' : 'bg-white border border-[#ECE8DE] text-[#171717] rounded-bl-sm'"
-                        x-text="msg.content"
+                        x-html="formatContent(msg.content)"
                     ></div>
+
+                    {{-- Verified Structured Restaurant Cards --}}
+                    <template x-if="msg.cards?.restaurant_cards?.length">
+                        <div class="w-full space-y-2">
+                            <template x-for="restaurant in msg.cards.restaurant_cards" :key="restaurant.id">
+                                <article class="rounded-2xl bg-white border border-[#ECE8DE] p-3 flex items-center gap-3 shadow-xs">
+                                    <div class="w-14 h-14 rounded-xl bg-[#FFFBE6] border border-[#ECE8DE] shrink-0 flex items-center justify-center text-2xl" aria-hidden="true">🍽️</div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="font-bold text-[#171717] truncate" x-text="restaurant.name"></div>
+                                        <div class="text-[11px] text-[#777777] truncate" x-text="(restaurant.cuisines || []).join(', ') || 'HuHu restaurant'"></div>
+                                        <template x-if="restaurant.branches?.length">
+                                            <div class="mt-1 text-[11px] text-[#555555]">
+                                                <span x-text="restaurant.branches[0].name"></span>
+                                                <span x-show="restaurant.branches[0].township" x-text="` • ${restaurant.branches[0].township}`"></span>
+                                            </div>
+                                        </template>
+                                        <div class="mt-1 text-[11px] font-semibold text-[#777777]" x-show="restaurant.branches?.length">
+                                            Min. <span x-text="formatMoney(restaurant.branches[0].minimum_order_amount)"></span>
+                                        </div>
+                                        <div class="mt-2">
+                                            <a :href="restaurant.url" class="inline-flex rounded-lg border border-[#DCD6C8] bg-[#FFFDF8] px-2.5 py-1 text-[11px] font-bold text-[#171717] hover:bg-[#FFFBE6]">Explore Restaurant</a>
+                                        </div>
+                                    </div>
+                                </article>
+                            </template>
+                        </div>
+                    </template>
 
                     {{-- Verified Structured Food Cards --}}
                     <template x-if="msg.cards?.food_cards?.length">
