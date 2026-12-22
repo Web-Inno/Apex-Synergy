@@ -4,6 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <x-cookie-consent-meta />
 
         <title>{{ $title ?? 'HuHu Admin — Management Panel' }}</title>
 
@@ -329,15 +330,27 @@
                         @endisset
                     </div>
 
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-1 text-xs font-bold text-[#171717] shrink-0">
-                        <span class="w-2 h-2 rounded-full bg-[#FF665F]"></span>
-                        <span>Admin</span>
-                    </span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        @if (auth()->user()?->hasPermission('deliveries.assign') || auth()->user()?->hasPermission('orders.track'))
+                            <x-order-sound-toggle />
+                        @endif
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-1 text-xs font-bold text-[#171717] shrink-0">
+                            <span class="w-2 h-2 rounded-full bg-[#FF665F]"></span>
+                            <span>Admin</span>
+                        </span>
+                    </div>
                 </header>
 
                 <main class="flex-1 p-4 sm:p-6 lg:p-8">
                     {{ $slot }}
                 </main>
+                <footer class="px-4 sm:px-6 lg:px-8 pb-6 pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#777777]">
+                    <span>&copy; {{ date('Y') }} HuHu Admin</span>
+                    <div class="flex items-center gap-3">
+                        <a href="{{ route('cookie-policy') }}" class="hover:text-[#171717] underline underline-offset-2">Cookie Policy</a>
+                        <button type="button" x-data @click="$store.cookieConsent.openSettings()" class="hover:text-[#171717] underline underline-offset-2 cursor-pointer">Cookie Settings</button>
+                    </div>
+                </footer>
             </div>
         </div>
 
@@ -396,5 +409,16 @@
                 </div>
             </div>
         </div>
+
+        @php
+            $adminCanListenDispatch = auth()->user()?->hasPermission('deliveries.assign') || auth()->user()?->hasPermission('orders.track');
+        @endphp
+        <div
+            x-data
+            x-init="window.huhuOrderAlerts?.initAdmin({ enabled: @js((bool) $adminCanListenDispatch) })"
+            class="hidden"
+            aria-hidden="true"
+        ></div>
+        <x-cookie-consent />
     </body>
 </html>

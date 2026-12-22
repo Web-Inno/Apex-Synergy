@@ -68,7 +68,6 @@ class RestaurantController extends Controller
                 'cover_image',
                 'phone',
                 'email',
-                'approval_status',
             ]);
 
         $locationMeta = [

@@ -4,6 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <x-cookie-consent-meta />
 
         <title>{{ $title ?? 'HuHu — Order Your Favorite Meals' }}</title>
 
@@ -423,6 +424,14 @@
                 </div>
             </div>
         </div>
+        <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-10 pb-24 md:pb-6 pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#777777]">
+            <span>&copy; {{ date('Y') }} HuHu</span>
+            <div class="flex items-center gap-3">
+                <a href="{{ route('cookie-policy') }}" class="hover:text-[#171717] underline underline-offset-2">Cookie Policy</a>
+                <button type="button" x-data @click="$store.cookieConsent.openSettings()" class="hover:text-[#171717] underline underline-offset-2 cursor-pointer">Cookie Settings</button>
+            </div>
+        </footer>
+        <x-cookie-consent />
 
         {{-- HuHu AI Customer Assistant Drawer --}}
         <x-ai-assistant-widget />

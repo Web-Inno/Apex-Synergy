@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -73,7 +74,9 @@ class SubscriptionController extends Controller
 
         $validated = $request->validate([
             'subscription_plan_id' => ['required', 'integer', 'exists:subscription_plans,id'],
-            'payment_method' => ['nullable', 'string', 'max:30'],
+            'payment_method' => ['nullable', 'string', 'max:30', Rule::in(['mmqr'])],
+        ], [
+            'payment_method.in' => 'Only MMQR payment is supported for restaurant subscriptions.',
         ]);
 
         $plan = SubscriptionPlan::query()
@@ -104,7 +107,7 @@ class SubscriptionController extends Controller
 
             $invoice = $billing->createInvoiceForSubscription(
                 $subscription,
-                $validated['payment_method'] ?? null
+                (float) $plan->price > 0 ? 'mmqr' : null
             );
 
             return [

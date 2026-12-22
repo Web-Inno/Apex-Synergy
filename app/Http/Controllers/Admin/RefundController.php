@@ -8,6 +8,7 @@ use App\Models\Payment;
 use App\Models\Refund;
 use App\Notifications\RefundStatusNotification;
 use App\Services\AuditLogService;
+use App\Services\Export\ExcelExportService;
 use App\Services\Finance\RefundAllocationService;
 use App\Services\Finance\RefundLedgerService;
 use App\Services\OrderStatusService;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RefundController extends Controller
@@ -75,6 +77,64 @@ class RefundController extends Controller
                 'last' => $paginator->url($paginator->lastPage()),
                 'prev' => $paginator->previousPageUrl(),
                 'next' => $paginator->nextPageUrl(),
+            ],
+        ]);
+    }
+
+    public function export(Request $request, ExcelExportService $excel): BinaryFileResponse
+    {
+        $filters = $request->validate([
+            'status' => ['nullable', 'string', Rule::in(Refund::STATUSES)],
+            'payment_id' => ['nullable', 'integer', 'exists:payments,id'],
+        ]);
+
+        $rows = [];
+        Refund::query()
+            ->with([
+                'payment:id,order_id,payment_method,transaction_reference,mmpay_transaction_ref,amount,status',
+                'payment.order:id,customer_id,order_number,payment_status',
+                'payment.order.customer:id,name,phone',
+                'approver:id,name',
+                'processor:id,name',
+            ])
+            ->when($filters['status'] ?? null, fn ($builder, string $status) => $builder->where('status', $status))
+            ->when($filters['payment_id'] ?? null, fn ($builder, int|string $paymentId) => $builder->where('payment_id', $paymentId))
+            ->latest('id')
+            ->limit(10000)
+            ->get()
+            ->each(function (Refund $refund) use (&$rows): void {
+                $rows[] = [
+                    $refund->id,
+                    $refund->payment?->order?->order_number,
+                    $refund->payment?->order?->customer?->name,
+                    $refund->payment?->payment_method,
+                    (float) $refund->amount,
+                    ucfirst((string) $refund->status),
+                    $refund->reason,
+                    $refund->approver?->name,
+                    $refund->processor?->name,
+                    $refund->processed_at?->format('Y-m-d H:i:s'),
+                    $refund->created_at?->format('Y-m-d H:i:s'),
+                ];
+            });
+
+        return $excel->download('refunds-'.now()->format('Y-m-d').'.xlsx', [
+            [
+                'name' => 'Refunds',
+                'headers' => [
+                    'Refund ID',
+                    'Order Number',
+                    'Customer',
+                    'Payment Method',
+                    'Amount (MMK)',
+                    'Status',
+                    'Reason',
+                    'Approved By',
+                    'Processed By',
+                    'Processed At',
+                    'Requested At',
+                ],
+                'rows' => $rows,
             ],
         ]);
     }

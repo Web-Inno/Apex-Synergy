@@ -21,7 +21,7 @@ class ExpireAbandonedOrdersCommand extends Command
 
         $candidateIds = Order::query()
             ->where('order_status', 'pending')
-            ->where('payment_status', 'unpaid')
+            ->whereIn('payment_status', ['unpaid', 'pending'])
             ->where('payment_method', '!=', 'cash_on_delivery')
             ->where('placed_at', '<=', $cutoff)
             ->pluck('id');
@@ -32,7 +32,7 @@ class ExpireAbandonedOrdersCommand extends Command
             $didExpire = DB::transaction(function () use ($orderId, $statusService): bool {
                 $locked = Order::query()->whereKey($orderId)->lockForUpdate()->first();
 
-                if ($locked === null || $locked->order_status !== 'pending' || $locked->payment_status !== 'unpaid') {
+                if ($locked === null || $locked->order_status !== 'pending' || ! in_array($locked->payment_status, ['unpaid', 'pending'], true)) {
                     return false;
                 }
 

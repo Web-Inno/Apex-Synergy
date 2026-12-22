@@ -40,6 +40,12 @@
                     Updating…
                 </span>
                 <span>Total: <span class="font-bold text-[#171717]" x-text="meta.total ?? 0"></span></span>
+                <a
+                    :href="'{{ route('admin.orders.export') }}' + '?' + new URLSearchParams(Object.fromEntries(Object.entries(filters || {}).filter(([, v]) => v !== '' && v != null))).toString()"
+                    class="admin-btn admin-btn-sm border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                >
+                    Export Excel (.xlsx)
+                </a>
             </div>
         </header>
 

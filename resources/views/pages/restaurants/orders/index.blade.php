@@ -80,7 +80,9 @@
                 async setStatus(id, status) {
                     this.error = '';
                     try {
-                        await window.axios.patch(`/restaurant/orders/${encodeURIComponent(id)}/status`, { status }, { headers });
+                        const res = await window.axios.patch(`/restaurant/orders/${encodeURIComponent(id)}/status`, { status }, { headers });
+                        const updatedStatus = res?.data?.data?.order_status || status;
+                        window.huhuOrderAlerts?.syncOrderStatus(id, updatedStatus);
                         await this.load();
                     } catch (err) {
                         this.error = err?.response?.data?.message || 'Could not update order status.';

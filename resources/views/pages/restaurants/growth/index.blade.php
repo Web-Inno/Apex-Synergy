@@ -30,13 +30,16 @@
         </header>
 
         {{-- Navigation Tabs --}}
+        
         <nav aria-label="Restaurant Growth Sections" class="inline-flex flex-wrap items-center gap-2 rounded-[22px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-2 shadow-[0_4px_0_rgba(232,224,204,0.8),0_10px_20px_rgba(23,23,23,0.05)]">
             <button type="button" @click="switchTab('overview')" :class="activeTab === 'overview' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Overview</button>
             <button type="button" @click="switchTab('advertisements')" :class="activeTab === 'advertisements' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Advertisements</button>
             <button type="button" @click="switchTab('collaborations')" :class="activeTab === 'collaborations' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Collaborations</button>
             <button type="button" @click="switchTab('sponsorships')" :class="activeTab === 'sponsorships' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Sponsorships</button>
             <button type="button" @click="switchTab('campaigns')" :class="activeTab === 'campaigns' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Campaign Invites</button>
+            <button type="button" @click="switchTab('proposals')" :class="activeTab === 'proposals' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Proposals</button>
         </nav>
+
 
         <div x-show="feedback" x-cloak class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800" x-text="feedback"></div>
         <div x-show="error || actionError" x-cloak role="alert" class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-xs font-bold text-[#FF665F]" x-text="error || actionError"></div>
@@ -438,5 +441,9 @@
                 </form>
             </div>
         </div>
+
+        <section x-show="activeTab === 'proposals'" x-cloak>
+            <x-restaurant-proposals-panel />
+        </section>
     </div>
 </x-restaurant-layout>

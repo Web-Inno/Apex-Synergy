@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "cc30d79e949bc2f3548f9bca0292688d",
+    "content-hash": "44e2ebe207440dc27572318213c6b5ad",
     "packages": [
         {
             "name": "brick/math",
@@ -2601,6 +2601,51 @@
                 }
             ],
             "time": "2026-12-15T21:55:19+00:00"
+        },
+        {
+            "name": "myanmyanpay/mmpay-php-sdk",
+            "version": "1.0.4",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/nawing/MMPay-Php-SDK.git",
+                "reference": "808330ecd828279ace92703ac483ca156150ab09"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/nawing/MMPay-Php-SDK/zipball/808330ecd828279ace92703ac483ca156150ab09",
+                "reference": "808330ecd828279ace92703ac483ca156150ab09",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "guzzlehttp/guzzle": "^7.0",
+                "php": ">=7.4"
+            },
+            "require-dev": {
+                "vlucas/phpdotenv": "^5.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "MMPay\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Naw Ing",
+                    "email": "nawing@myanmyanpay.com"
+                }
+            ],
+            "description": "PHP One Time MMQR generation and Payment integration software developement kit created by MyanMyanPay Team",
+            "support": {
+                "issues": "https://github.com/nawing/MMPay-Php-SDK/issues",
+                "source": "https://github.com/nawing/MMPay-Php-SDK/tree/v1.0.4"
+            },
+            "time": "2026-06-11T10:18:39+00:00"
         },
         {
             "name": "nesbot/carbon",

@@ -500,7 +500,13 @@
 
             {{-- Bottom Copyright Bar --}}
             <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-bold text-[#1C1609]/85">
-                <p>&copy; {{ date('Y') }} HuHu Food Ordering. All rights reserved.</p>
+                <div class="flex flex-wrap items-center gap-3">
+                    <p>&copy; {{ date('Y') }} HuHu Food Ordering. All rights reserved.</p>
+                    <a href="{{ route('cookie-policy') }}" class="underline decoration-[#FF665F] underline-offset-2 hover:text-[#171717]">Cookie Policy</a>
+                    <button type="button" x-data @click="$store.cookieConsent.openSettings()" class="underline decoration-[#171717]/40 underline-offset-2 hover:text-[#171717] cursor-pointer">
+                        Cookie Settings
+                    </button>
+                </div>
                 <p class="inline-flex items-center gap-2 rounded-full bg-white/75 backdrop-blur-sm border border-white/90 px-3.5 py-1 text-[#171717] shadow-xs">
                     <span class="w-2 h-2 rounded-full bg-[#FF665F]"></span>
                     <span>Fast Ordering, Happy Moments!</span>

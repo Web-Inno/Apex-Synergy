@@ -39,12 +39,13 @@
                 <h2 class="font-display font-bold text-2xl text-[#171717]">Branches &amp; Coverage Operations</h2>
                 <p class="mt-1 text-sm text-[#777777]">Review restaurant branch registrations, verify kitchen coordinates, edit radius/polygon service areas, sync zones, and inspect area analytics.</p>
             </div>
-            <div x-show="activeTab === 'branches'" class="flex items-center gap-2 text-xs font-semibold text-[#777777]">
+            <div x-show="activeTab === 'branches'" class="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#777777]">
                 <span x-show="loading && loaded" x-cloak class="inline-flex items-center gap-1.5 rounded-full border border-[#FFD900] bg-[#FFFBE6] px-2.5 py-1 font-bold text-[#171717]">
                     <span class="h-2 w-2 animate-pulse rounded-full bg-[#171717]"></span>
                     Updating…
                 </span>
                 <span>Total: <span class="font-bold text-[#171717]" x-text="meta.total ?? 0"></span></span>
+                <x-admin.view-toggle />
             </div>
         </header>
 
@@ -154,7 +155,7 @@
                 </button>
             </div>
 
-            <div x-show="loaded && items.length > 0" x-cloak class="admin-table-card">
+            <div x-show="loaded && items.length > 0 && viewMode === 'table'" x-cloak class="admin-table-card">
                 <div class="overflow-x-auto">
                     <table class="admin-table">
                         <caption class="sr-only">Restaurant branches and approval status</caption>
@@ -229,6 +230,45 @@
                         </tbody>
                     </table>
                 </div>
+            </div>
+
+            <div x-show="loaded && items.length > 0 && viewMode === 'grid'" x-cloak class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <template x-for="item in items" :key="'grid-' + item.id">
+                    <article class="admin-card p-5 flex flex-col justify-between gap-4">
+                        <div class="space-y-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-start gap-2.5 min-w-0">
+                                    @if ($canApprove)
+                                        <input type="checkbox" :checked="isSelected(item.id)" @change="toggleRow(item.id, item)" :aria-label="'Select ' + (item.name || 'branch')" class="mt-1 rounded border-[#DCD6C8] text-[#171717] focus:ring-[#FFD900]" />
+                                    @endif
+                                    <div class="min-w-0">
+                                        <h3 class="font-bold text-sm text-[#171717] truncate" x-text="item.name || '—'"></h3>
+                                        <div class="text-xs text-[#777777] truncate" x-text="item.restaurant_profile?.name || '—'"></div>
+                                    </div>
+                                </div>
+                                <div class="flex flex-col items-end gap-1 shrink-0">
+                                    <span class="admin-badge" :class="adminStatusClass(item.approval_status)" x-text="adminLabel(item.approval_status)"></span>
+                                    <span x-show="item.operating_status" class="admin-badge" :class="adminStatusClass(item.operating_status)" x-text="adminLabel(item.operating_status)"></span>
+                                </div>
+                            </div>
+                            <div class="rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] p-3 text-xs space-y-1">
+                                <div class="text-[#555555]" x-text="[item.address, item.township, item.city].filter(Boolean).join(', ') || 'No address'"></div>
+                                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                    <span class="font-mono text-[#171717]" x-text="item.latitude && item.longitude ? `${Number(item.latitude).toFixed(4)}, ${Number(item.longitude).toFixed(4)}` : 'No coordinates'"></span>
+                                    <span x-show="item.delivery_radius_km" class="rounded-full bg-white border border-[#DCD6C8] px-2 py-0.5 font-semibold text-[#171717]" x-text="`${item.delivery_radius_km} km`"></span>
+                                    <span x-show="branchCoverageMeta[item.id]?.coverage_suspended" class="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 font-bold text-red-700">Coverage Suspended</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-[#ECE8DE]">
+                            <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary">View</a>
+                            @if ($canApprove)
+                                <x-admin.approval-actions status-field="approval_status" />
+                                <button type="button" @click="openCoverageModal(item, 'verify')" class="inline-flex items-center gap-1 rounded-xl border border-[#171717] bg-[#FFFBE6] px-3 py-1.5 text-xs font-bold text-[#171717] hover:bg-[#FFD900]">Location &amp; Coverage</button>
+                            @endif
+                        </div>
+                    </article>
+                </template>
             </div>
 
             <x-admin.pagination label="branches" />

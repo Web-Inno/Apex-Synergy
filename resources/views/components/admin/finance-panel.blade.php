@@ -9,7 +9,9 @@
 <div
     x-data="adminFinancePanel(@js([
         'summaryUrl' => Route::has('admin.finance.summary') ? route('admin.finance.summary') : '',
+        'summaryExportUrl' => Route::has('admin.finance.summary.export') ? route('admin.finance.summary.export') : '',
         'ledgerUrl' => Route::has('admin.finance.ledger') ? route('admin.finance.ledger') : '',
+        'ledgerExportUrl' => Route::has('admin.finance.ledger.export') ? route('admin.finance.ledger.export') : '',
         'reconciliationUrl' => Route::has('admin.finance.reconciliation') ? route('admin.finance.reconciliation') : '',
         'restaurantsUrl' => Route::has('admin.restaurants.index') ? route('admin.restaurants.index') : '',
         'commissionOverrideUrlTemplate' => Route::has('admin.restaurants.commission-override') ? route('admin.restaurants.commission-override', ['restaurant' => '__ID__']) : '',
@@ -98,6 +100,13 @@
             >
                 All Time
             </button>
+            <a
+                x-show="section === 'summary' && summaryExportUrl"
+                :href="buildExportUrl(summaryExportUrl, filters)"
+                class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+            >
+                Export Excel (.xlsx)
+            </a>
         </div>
     </div>
 
@@ -160,6 +169,54 @@
                 </div>
             </div>
 
+            {{-- Categorized Income & Financial Breakdown --}}
+            <div x-show="summary?.income_breakdown?.categories?.length" class="rounded-[24px] bg-white border border-[#ECE8DE] shadow-sm overflow-hidden">
+                <div class="p-5 border-b border-[#ECE8DE] flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 class="font-display font-bold text-lg text-[#171717]">Categorized Financial Breakdown</h3>
+                        <p class="text-xs text-[#777777]">Platform income streams separated from gross order cashflow and pass-through tax liabilities.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <span class="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 font-bold text-emerald-800">
+                            Gross Revenue: <span x-text="formatMoney(summary?.gross_platform_revenue)"></span>
+                        </span>
+                        <span class="rounded-full bg-amber-50 border border-amber-200 px-3 py-1 font-bold text-amber-800">
+                            Net Tax Payable: <span x-text="formatMoney(summary?.net_tax_payable)"></span>
+                        </span>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-[#ECE8DE] text-sm">
+                        <thead class="bg-[#FFFDF8]">
+                            <tr class="text-left text-xs uppercase tracking-wider text-[#777777]">
+                                <th class="px-4 py-3 font-bold">Category</th>
+                                <th class="px-4 py-3 font-bold">Classification</th>
+                                <th class="px-4 py-3 font-bold">Description</th>
+                                <th class="px-4 py-3 font-bold text-right">Amount</th>
+                                <th class="px-4 py-3 font-bold text-right">Ledger</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[#ECE8DE]">
+                            <template x-for="cat in (summary?.income_breakdown?.categories || [])" :key="cat.key">
+                                <tr class="hover:bg-[#FFFDF8]">
+                                    <td class="px-4 py-3 font-bold text-[#171717]" x-text="cat.label"></td>
+                                    <td class="px-4 py-3">
+                                        <span class="inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold" :class="natureBadgeClass(cat.nature)" x-text="natureLabel(cat.nature)"></span>
+                                    </td>
+                                    <td class="px-4 py-3 text-xs text-[#666666]" x-text="cat.description"></td>
+                                    <td class="px-4 py-3 text-right font-mono text-xs font-bold text-[#171717]" x-text="formatMoney(cat.amount)"></td>
+                                    <td class="px-4 py-3 text-right">
+                                        <button type="button" @click="openLedgerCategory(cat.key)" class="rounded-lg border border-[#DCD6C8] bg-white px-2.5 py-1 text-[11px] font-bold text-[#171717] hover:bg-[#FFFBE6]">
+                                            View Entries &rarr;
+                                        </button>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
             {{-- Trial Balance Table --}}
             <div class="rounded-[24px] bg-white border border-[#ECE8DE] shadow-sm overflow-hidden">
                 <div class="p-5 border-b border-[#ECE8DE] flex flex-wrap items-center justify-between gap-3">
@@ -216,22 +273,47 @@
 
     {{-- SECTION 2: FINANCIAL LEDGER --}}
     <section x-show="section === 'ledger'" x-cloak class="space-y-4">
-        <form @submit.prevent="loadLedger(1)" class="rounded-[24px] bg-white border border-[#ECE8DE] p-4 sm:p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+        <form @submit.prevent="loadLedger(1)" class="rounded-[24px] bg-white border border-[#ECE8DE] p-4 sm:p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+            <div>
+                <label for="ledger-category" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Category</label>
+                <select id="ledger-category" x-model="ledgerFilters.category" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2 text-sm">
+                    <option value="">All Categories</option>
+                    <option value="order">Order Cashflow</option>
+                    <option value="commission">Commission</option>
+                    <option value="subscription">Subscription</option>
+                    <option value="delivery">Delivery Margin</option>
+                    <option value="growth">Growth &amp; Ads</option>
+                    <option value="tax">Tax</option>
+                    <option value="payout">Partner Payables &amp; Payouts</option>
+                    <option value="contra_revenue">Refunds &amp; Subsidies</option>
+                </select>
+            </div>
             <div>
                 <label for="ledger-type" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Transaction Type</label>
-                <input id="ledger-type" type="text" x-model="ledgerFilters.transaction_type" placeholder="e.g. order_completed, refund" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2 text-sm" />
+                <input id="ledger-type" type="text" x-model="ledgerFilters.transaction_type" placeholder="e.g. commission, refund" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2 text-sm" />
             </div>
             <div>
-                <label for="ledger-restaurant" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Restaurant Profile ID</label>
+                <label for="ledger-from" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">From</label>
+                <input id="ledger-from" type="date" x-model="ledgerFilters.from" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2 text-sm" />
+            </div>
+            <div>
+                <label for="ledger-to" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">To</label>
+                <input id="ledger-to" type="date" x-model="ledgerFilters.to" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2 text-sm" />
+            </div>
+            <div>
+                <label for="ledger-restaurant" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Restaurant ID</label>
                 <input id="ledger-restaurant" type="number" min="1" x-model="ledgerFilters.restaurant_profile_id" placeholder="Optional ID" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2 text-sm" />
             </div>
-            <div>
-                <label for="ledger-rider" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Rider User ID</label>
-                <input id="ledger-rider" type="number" min="1" x-model="ledgerFilters.rider_id" placeholder="Optional ID" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2 text-sm" />
-            </div>
             <div class="flex flex-wrap gap-2">
-                <button type="submit" :disabled="loadingLedger" class="rounded-xl bg-[#171717] px-4 py-2.5 text-xs font-bold text-white">Filter Ledger</button>
-                <button type="button" @click="resetLedgerFilters()" class="rounded-xl border border-[#DCD6C8] bg-white px-4 py-2.5 text-xs font-bold text-[#171717]">Reset</button>
+                <button type="submit" :disabled="loadingLedger" class="rounded-xl bg-[#171717] px-4 py-2.5 text-xs font-bold text-white">Filter</button>
+                <button type="button" @click="resetLedgerFilters()" class="rounded-xl border border-[#DCD6C8] bg-white px-3.5 py-2.5 text-xs font-bold text-[#171717]">Reset</button>
+                <a
+                    x-show="ledgerExportUrl"
+                    :href="buildExportUrl(ledgerExportUrl, ledgerFilters)"
+                    class="inline-flex items-center rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                >
+                    Export Excel
+                </a>
             </div>
         </form>
 
@@ -249,6 +331,7 @@
                     <thead class="bg-[#FFFDF8]">
                         <tr class="text-left text-xs uppercase tracking-wider text-[#777777]">
                             <th class="px-4 py-3 font-bold">Reference</th>
+                            <th class="px-4 py-3 font-bold">Category</th>
                             <th class="px-4 py-3 font-bold">Type</th>
                             <th class="px-4 py-3 font-bold">Status</th>
                             <th class="px-4 py-3 font-bold text-right">Amount</th>
@@ -263,6 +346,9 @@
                                 <td class="px-4 py-3">
                                     <div class="font-mono text-xs font-bold text-[#171717]" x-text="tx.reference || `#${tx.id}`"></div>
                                     <div class="text-[11px] text-[#777777]" x-show="tx.order_id" x-text="`Order #${tx.order_id}`"></div>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <span class="inline-flex rounded-full border border-[#DCD6C8] bg-[#FFFDF8] px-2.5 py-0.5 text-[11px] font-bold text-[#171717]" x-text="tx.category_label || label(tx.category || 'other')"></span>
                                 </td>
                                 <td class="px-4 py-3 text-xs font-semibold text-[#171717]" x-text="label(tx.transaction_type)"></td>
                                 <td class="px-4 py-3">

@@ -293,6 +293,7 @@
                     try {
                         const res = await window.axios.patch(`/restaurant/orders/${orderId}/status`, { status }, { headers });
                         this.orderStatus = res.data?.data?.order_status || status;
+                        window.huhuOrderAlerts?.syncOrderStatus(orderId, this.orderStatus);
                         this.notify('success', 'Order status updated.');
                     } catch (err) {
                         this.notify('error', err?.response?.data?.message || 'Could not update status.');
@@ -316,6 +317,7 @@
                         if (this.reasonRemarks.trim()) payload.remarks = this.reasonRemarks.trim();
                         const res = await window.axios.patch(`/restaurant/orders/${orderId}/status`, payload, { headers });
                         this.orderStatus = res.data?.data?.order_status || this.reasonStatus;
+                        window.huhuOrderAlerts?.syncOrderStatus(orderId, this.orderStatus);
                         this.reasonModalOpen = false;
                         this.notify('success', 'Order status updated.');
                     } catch (err) {

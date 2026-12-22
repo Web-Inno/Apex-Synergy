@@ -9,7 +9,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\MmpayService;
 use Database\Seeders\RolePermissionSeeder;
-use Illuminate\Support\Facades\Http;
+use MMPay\MMPay;
 
 function seedMmpayContext(): array
 {
@@ -19,8 +19,8 @@ function seedMmpayContext(): array
         'app_id' => 'MM49404511',
         'publishable_key' => 'pk_test_12345',
         'secret_key' => 'sk_test_secret_98765',
-        'api_base_url' => 'https://api.myanmyanpay.com/v1',
-        'sdk_url' => 'https://api.myanmyanpay.com/sdk/mmpay-sdk.js',
+        'api_base_url' => 'https://ezapi.myanmyanpay.com',
+        'callback_url' => 'https://sandbox.example.com/api/mmpay/webhook',
         'mode' => 'sandbox',
     ]);
 
@@ -76,34 +76,90 @@ function seedMmpayContext(): array
     return compact('customer', 'otherCustomer', 'order');
 }
 
-test('createPayment performs sandbox handshake, persists gateway_order_id, and reuses pending payment on refresh', function () {
+test('createPayment uses official SDK payload, persists vendorQrRefId and qr, and reuses pending payment on refresh', function () {
     $ctx = seedMmpayContext();
 
-    Http::fake([
-        'https://api.myanmyanpay.com/v1/payments/sandbox-handshake' => Http::response(['btoken' => 'bt_sandbox_abc'], 200),
-        'https://api.myanmyanpay.com/v1/payments/create' => Http::response(['success' => true, 'orderId' => 'ORD-1-1'], 200),
-    ]);
+    $sdkMock = \Mockery::mock(MMPay::class);
+    $sdkMock->shouldReceive('pay')
+        ->once()
+        ->withArgs(function (array $payload) use ($ctx): bool {
+            return str_starts_with($payload['orderId'] ?? '', "ORD-{$ctx['order']->id}-")
+                && ($payload['amount'] ?? null) === 13500
+                && ($payload['currency'] ?? null) === 'MMK'
+                && ($payload['callbackUrl'] ?? null) === 'https://sandbox.example.com/api/mmpay/webhook'
+                && is_array($payload['items'] ?? null)
+                && count($payload['items']) === 1;
+        })
+        ->andReturn([
+            'orderId' => '_trx_0012345',
+            'status' => 'PENDING',
+            'vendorQrRefId' => '39233043003345',
+            'transactionRefId' => '39233043003345',
+            'amount' => 13500,
+            'currency' => 'MMK',
+            'qr' => '00020101021229290011com.mmqr.test',
+        ]);
+
+    $serviceMock = \Mockery::mock(MmpayService::class)->makePartial();
+    $serviceMock->shouldReceive('makeSdk')->andReturn($sdkMock);
+    app()->instance(MmpayService::class, $serviceMock);
 
     $first = $this->actingAs($ctx['customer'])
         ->postJson(route('mmpay.create'), ['order_id' => $ctx['order']->id])
         ->assertOk()
         ->assertJsonPath('data.amount_mmk', 13500)
-        ->assertJsonPath('data.status', 'pending');
+        ->assertJsonPath('data.status', 'pending')
+        ->assertJsonPath('data.vendor_qr_ref_id', '39233043003345')
+        ->assertJsonPath('data.qr', '00020101021229290011com.mmqr.test');
 
     $gatewayOrderId = $first->json('data.order_id');
     expect($gatewayOrderId)->toStartWith("ORD-{$ctx['order']->id}-");
 
-    // Second call (e.g., page refresh) returns the same gateway_order_id without calling MMPay again
-    $second = $this->actingAs($ctx['customer'])
+    $payment = Payment::where('order_id', $ctx['order']->id)->firstOrFail();
+    expect($payment->mmpay_transaction_ref)->toBe('39233043003345');
+
+    // Second call (e.g., page refresh) returns the same gateway_order_id and cached qr without calling SDK pay() again
+    $this->actingAs($ctx['customer'])
         ->postJson(route('mmpay.create'), ['order_id' => $ctx['order']->id])
         ->assertOk()
-        ->assertJsonPath('data.order_id', $gatewayOrderId);
+        ->assertJsonPath('data.order_id', $gatewayOrderId)
+        ->assertJsonPath('data.qr', '00020101021229290011com.mmqr.test');
 
-    Http::assertSentCount(2);
     expect(Payment::where('order_id', $ctx['order']->id)->count())->toBe(1);
 });
 
-test('mmpay webhook rejects invalid signature and processes SUCCESS idempotently', function () {
+test('createPayment hides raw cURL or DNS errors and returns a customer-safe failure message', function () {
+    $ctx = seedMmpayContext();
+
+    $sdkMock = \Mockery::mock(MMPay::class);
+    $sdkMock->shouldReceive('pay')
+        ->once()
+        ->andThrow(new \Exception('cURL error 6: Could not resolve host: api.myanmyanpay.com'));
+
+    $serviceMock = \Mockery::mock(MmpayService::class)->makePartial();
+    $serviceMock->shouldReceive('makeSdk')->andReturn($sdkMock);
+    app()->instance(MmpayService::class, $serviceMock);
+
+    $res = $this->actingAs($ctx['customer'])
+        ->postJson(route('mmpay.create'), ['order_id' => $ctx['order']->id])
+        ->assertStatus(502);
+
+    expect($res->json('message'))
+        ->toBe('MMQR payment service is temporarily unavailable. Please try again or choose another payment method.')
+        ->not->toContain('cURL')
+        ->not->toContain('api.myanmyanpay.com');
+});
+
+test('resolveCallbackUrl ignores localhost and uses public HTTPS callback URL when configured', function () {
+    config()->set('app.url', 'http://localhost:8000');
+    config()->set('services.mmpay.callback_url', '');
+    expect(app(MmpayService::class)->resolveCallbackUrl())->toBeNull();
+
+    config()->set('services.mmpay.callback_url', 'https://tunnel.example.com/api/mmpay/webhook');
+    expect(app(MmpayService::class)->resolveCallbackUrl())->toBe('https://tunnel.example.com/api/mmpay/webhook');
+});
+
+test('mmpay webhook rejects invalid signature and processes SUCCESS idempotently with vendorQrRefId', function () {
     $ctx = seedMmpayContext();
 
     $payment = Payment::create([
@@ -118,7 +174,8 @@ test('mmpay webhook rejects invalid signature and processes SUCCESS idempotently
     $body = json_encode([
         'orderId' => $payment->gateway_order_id,
         'status' => 'SUCCESS',
-        'transactionRef' => 'MMPAY-TXN-777',
+        'vendorQrRefId' => '483094490034',
+        'transactionRefId' => '939503046594',
     ], JSON_THROW_ON_ERROR);
 
     // Invalid signature -> 401
@@ -139,7 +196,7 @@ test('mmpay webhook rejects invalid signature and processes SUCCESS idempotently
     ], $body)->assertOk()->assertJsonPath('received', true);
 
     expect($payment->refresh()->status)->toBe('paid')
-        ->and($payment->mmpay_transaction_ref)->toBe('MMPAY-TXN-777')
+        ->and($payment->mmpay_transaction_ref)->toBe('483094490034')
         ->and($payment->paid_at)->not->toBeNull()
         ->and($ctx['order']->refresh()->payment_status)->toBe('paid')
         ->and(FinancialTransaction::where('order_id', $ctx['order']->id)->count())->toBe(1);
@@ -157,7 +214,8 @@ test('mmpay webhook rejects invalid signature and processes SUCCESS idempotently
     $this->actingAs($ctx['customer'])
         ->getJson(route('mmpay.status', $payment->gateway_order_id))
         ->assertOk()
-        ->assertJsonPath('data.status', 'paid');
+        ->assertJsonPath('data.status', 'paid')
+        ->assertJsonPath('data.vendor_qr_ref_id', '483094490034');
 
     $this->actingAs($ctx['otherCustomer'])
         ->getJson(route('mmpay.status', $payment->gateway_order_id))
@@ -179,6 +237,7 @@ test('mmpay webhook updates payment status on FAILED and EXPIRED', function () {
     $body = json_encode([
         'orderId' => $payment->gateway_order_id,
         'status' => 'EXPIRED',
+        'transactionRefId' => 'LEGACY-REF-001',
     ], JSON_THROW_ON_ERROR);
     $nonce = 'nonce-exp-1';
     $sig = app(MmpayService::class)->signPayload($body, $nonce);
@@ -190,5 +249,6 @@ test('mmpay webhook updates payment status on FAILED and EXPIRED', function () {
     ], $body)->assertOk();
 
     expect($payment->refresh()->status)->toBe('expired')
+        ->and($payment->mmpay_transaction_ref)->toBe('LEGACY-REF-001')
         ->and($ctx['order']->refresh()->payment_status)->toBe('failed');
 });

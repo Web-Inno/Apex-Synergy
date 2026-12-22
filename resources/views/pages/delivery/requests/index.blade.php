@@ -337,11 +337,11 @@
                     if (config.partnerProfileId && window.Echo && window.apexRealtime?.subscribeDeliveryPartner) {
                         this.realtimeConnected = true;
                         this.realtimeUnsub = window.apexRealtime.subscribeDeliveryPartner(config.partnerProfileId, {
-                            onRequestCreated: () => {
+                            onDeliveryOfferCreated: () => {
                                 this.notify('New dispatch offer received.', 'success');
                                 this.load(false);
                             },
-                            onRequestUpdated: () => {
+                            onDeliveryOfferUpdated: () => {
                                 this.load(false);
                             },
                         });

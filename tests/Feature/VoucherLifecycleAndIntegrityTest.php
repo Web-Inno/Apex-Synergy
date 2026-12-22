@@ -188,6 +188,8 @@ it('releases reserved voucher usage, campaign budget, and sponsor funding on can
         ->postJson(route('orders.store'), [
             'customer_address_id' => $ctx['address']->id,
             'payment_method' => 'kbzpay',
+            'payment_transaction_id' => 'TXN-VOUCH-001',
+            'payment_receipt' => \Illuminate\Http\UploadedFile::fake()->image('receipt.png'),
             'voucher_code' => 'SAVE4000',
         ])
         ->assertCreated();
@@ -219,6 +221,8 @@ it('releases reserved voucher usage, campaign budget, and sponsor funding on can
         ->postJson(route('orders.store'), [
             'customer_address_id' => $ctx['address']->id,
             'payment_method' => 'kbzpay',
+            'payment_transaction_id' => 'TXN-VOUCH-001',
+            'payment_receipt' => \Illuminate\Http\UploadedFile::fake()->image('receipt.png'),
             'voucher_code' => 'SAVE4000',
         ])
         ->assertCreated();
@@ -261,6 +265,8 @@ it('expires abandoned unpaid orders and releases voucher reservations while prot
         ->postJson(route('orders.store'), [
             'customer_address_id' => $ctx['address']->id,
             'payment_method' => 'kbzpay',
+            'payment_transaction_id' => 'TXN-VOUCH-001',
+            'payment_receipt' => \Illuminate\Http\UploadedFile::fake()->image('receipt.png'),
             'voucher_code' => 'SAVE4000',
         ])
         ->assertCreated();
@@ -284,6 +290,8 @@ it('expires abandoned unpaid orders and releases voucher reservations while prot
             ->postJson(route('orders.store'), [
                 'customer_address_id' => $ctx['address']->id,
                 'payment_method' => 'kbzpay',
+            'payment_transaction_id' => 'TXN-VOUCH-001',
+            'payment_receipt' => \Illuminate\Http\UploadedFile::fake()->image('receipt.png'),
             ])
             ->assertCreated()
             ->json('data.id')

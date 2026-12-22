@@ -1056,6 +1056,7 @@
         {{-- =========================================================
              7. BECOME A RESTAURANT PARTNER & BECOME A DELIVERY PARTNER
         ========================================================== --}}
+        <x-growth-public-displays />
         <section id="partners" class="py-14 sm:py-20">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">

@@ -21,11 +21,19 @@
                 <h2 class="font-display font-bold text-2xl text-[#171717]">Settlements</h2>
                 <p class="mt-1 text-sm text-[#777777]">Record and reconcile partner payout settlements.</p>
             </div>
-            @if ($canManage)
-                <button type="button" @click="openCreate()" class="admin-btn admin-btn-primary self-start">
-                    + New Settlement
-                </button>
-            @endif
+            <div class="flex flex-wrap items-center gap-2 self-start">
+                <a
+                    href="{{ route('admin.settlements.export') }}"
+                    class="admin-btn border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                >
+                    Export Excel (.xlsx)
+                </a>
+                @if ($canManage)
+                    <button type="button" @click="openCreate()" class="admin-btn admin-btn-primary">
+                        + New Settlement
+                    </button>
+                @endif
+            </div>
         </header>
 
         <x-admin.feedback />

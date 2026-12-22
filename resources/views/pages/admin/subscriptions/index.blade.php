@@ -34,17 +34,29 @@
                 <h2 class="font-display font-bold text-2xl text-[#171717]">Subscriptions, Plans &amp; Billing</h2>
                 <p class="mt-1 text-sm text-[#777777]">Manage restaurant subscriptions, plan pricing, commission rates, benefits/offers, and invoice payments.</p>
             </div>
-            @if ($canManagePlans)
-                <button
-                    type="button"
-                    x-show="activeTab === 'plans'"
-                    x-cloak
-                    @click="openCreatePlan()"
-                    class="admin-btn admin-btn-primary self-start sm:self-auto"
-                >
-                    + New Plan
-                </button>
-            @endif
+            <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                @if ($canViewInvoices)
+                    <a
+                        x-show="activeTab === 'invoices'"
+                        x-cloak
+                        href="{{ route('admin.subscription-invoices.export') }}"
+                        class="admin-btn border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                    >
+                        Export Excel (.xlsx)
+                    </a>
+                @endif
+                @if ($canManagePlans)
+                    <button
+                        type="button"
+                        x-show="activeTab === 'plans'"
+                        x-cloak
+                        @click="openCreatePlan()"
+                        class="admin-btn admin-btn-primary"
+                    >
+                        + New Plan
+                    </button>
+                @endif
+            </div>
         </header>
 
         {{-- Navigation Tabs --}}
@@ -197,6 +209,7 @@
                     <div class="flex items-end justify-end gap-2 {{ $canManagePlans ? 'xl:col-span-3' : 'xl:col-span-5' }}">
                         <button type="submit" :disabled="loading" class="admin-btn admin-btn-primary">Apply</button>
                         <button type="button" @click="resetFilters()" :disabled="loading || !hasActiveFilters" class="admin-btn admin-btn-secondary">Reset</button>
+                        <x-admin.view-toggle />
                     </div>
                 </form>
             </section>
@@ -223,7 +236,7 @@
                         <button type="button" x-show="hasEligibleSelection(['suspended'], 'status')" @click="runBulkAction('resume', { label: 'Resume Subscriptions' })" :disabled="bulkBusy" class="admin-btn admin-btn-sm bg-emerald-600 text-white hover:bg-emerald-700">Resume</button>
                     </x-admin.bulk-bar>
                 @endif
-                <div class="admin-table-card">
+                <div x-show="viewMode === 'table'" class="admin-table-card">
                 <div class="overflow-x-auto">
                     <table class="admin-table">
                         <caption class="sr-only">Restaurant subscriptions, plans, and payment state</caption>
@@ -302,6 +315,44 @@
                         </tbody>
                     </table>
                 </div>
+                </div>
+
+                <div x-show="viewMode === 'grid'" x-cloak class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    <template x-for="item in items" :key="'grid-' + item.id">
+                        <article class="admin-card p-5 flex flex-col justify-between gap-4">
+                            <div class="space-y-3">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="flex items-start gap-2.5 min-w-0">
+                                        @if ($canManage)
+                                            <input type="checkbox" :checked="isSelected(item.id)" @change="toggleRow(item.id, item)" :aria-label="'Select ' + (item.restaurant_profile?.name || 'subscription')" class="mt-1 rounded border-[#DCD6C8] text-[#171717] focus:ring-[#FFD900]" />
+                                        @endif
+                                        <div class="min-w-0">
+                                            <h3 class="font-bold text-sm text-[#171717] truncate" x-text="item.restaurant_profile?.name || '—'"></h3>
+                                            <div class="text-xs font-semibold text-[#555555]" x-text="`${item.plan?.name || '—'} (${adminFormatMoney(item.plan?.price)})`"></div>
+                                        </div>
+                                    </div>
+                                    <span class="admin-badge shrink-0" :class="adminStatusClass(item.status)" x-text="adminLabel(item.status)"></span>
+                                </div>
+                                <div class="rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] p-3 text-xs space-y-1">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-[#777777]">Invoice</span>
+                                        <span class="admin-badge" :class="adminStatusClass(item.invoice?.status || 'pending')" x-text="item.invoice ? adminLabel(item.invoice.status) : 'None'"></span>
+                                    </div>
+                                    <div class="text-[#555555]" x-text="`Start: ${adminFormatDateTime(item.starts_at || item.activation?.effective_starts_at) || '—'}`"></div>
+                                    <div class="text-[#555555]" x-text="`End: ${(item.ends_at || item.activation?.effective_ends_at) ? adminFormatDateTime(item.ends_at || item.activation?.effective_ends_at) : (item.plan?.is_lifetime ? 'Lifetime' : '—')}`"></div>
+                                    <div class="font-semibold text-[#171717]" x-text="`Plan Reach: ${item.plan?.max_delivery_radius_km ?? 5} km max radius`"></div>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-[#ECE8DE]">
+                                <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary">View</a>
+                                @if ($canManage)
+                                    <button type="button" x-show="item.status !== 'active'" @click="setStatus(item, 'active')" :disabled="busyKey === 'subscription-' + item.id" class="admin-btn admin-btn-sm admin-btn-success">Activate</button>
+                                    <button type="button" x-show="item.status === 'active'" @click="setStatus(item, 'suspended')" :disabled="busyKey === 'subscription-' + item.id" class="admin-btn admin-btn-sm admin-btn-warning">Suspend</button>
+                                    <button type="button" x-show="item.status !== 'cancelled'" @click="setStatus(item, 'cancelled')" :disabled="busyKey === 'subscription-' + item.id" class="admin-btn admin-btn-sm admin-btn-danger">Cancel</button>
+                                @endif
+                            </div>
+                        </article>
+                    </template>
                 </div>
             </div>
 
@@ -525,11 +576,15 @@
                                                 <div class="flex justify-end">
                                                     <button
                                                         type="button"
-                                                        x-show="inv.status !== 'paid' && inv.status !== 'void'"
+                                                        x-show="inv.status !== 'paid' && inv.status !== 'void' && inv.payment_method && inv.payment_method !== 'mmqr'"
                                                         @click="openPayModal(inv)"
                                                         :disabled="busyKey === 'invoice-pay-' + inv.id"
                                                         class="admin-btn admin-btn-sm admin-btn-success"
                                                     >Mark Paid</button>
+                                                    <span
+                                                        x-show="inv.status !== 'paid' && inv.status !== 'void' && (!inv.payment_method || inv.payment_method === 'mmqr')"
+                                                        class="text-xs font-semibold text-[#777777]"
+                                                    >MMQR Payment Only</span>
                                                 </div>
                                             </td>
                                         @endif
@@ -570,47 +625,38 @@
                     </div>
 
                     <div x-show="activatingItem?.invoice?.status === 'paid'" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
-                        Invoice is already paid. You can activate immediately.
+                        MMQR invoice is paid. Ready for activation.
+                    </div>
+                    <div x-show="activatingItem?.invoice?.status !== 'paid' && Number(activatingItem?.plan?.price || 0) > 0 && !activateForm.is_complimentary" class="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-800">
+                        Paid plans require a verified MMQR invoice payment before activation (unless marked complimentary).
+                    </div>
+
+                    <div class="rounded-xl border border-[#ECE8DE] bg-[#FFFDF8] p-3.5 space-y-2 text-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <div class="text-[11px] font-bold uppercase tracking-wider text-[#777777]">Effective Start</div>
+                                <div class="mt-0.5 font-bold text-[#171717]" x-text="adminFormatDateTime(activatingItem?.activation?.effective_starts_at) || 'Calculated by server'"></div>
+                            </div>
+                            <div>
+                                <div class="text-[11px] font-bold uppercase tracking-wider text-[#777777]">Computed End</div>
+                                <div class="mt-0.5 font-bold text-[#171717]" x-text="activatingItem?.activation?.effective_ends_at ? adminFormatDateTime(activatingItem.activation.effective_ends_at) : (activatingItem?.plan?.is_lifetime ? 'Lifetime (No Expiry)' : 'Calculated by server')"></div>
+                            </div>
+                            <div>
+                                <div class="text-[11px] font-bold uppercase tracking-wider text-[#777777]">Plan Reach</div>
+                                <div class="mt-0.5 font-bold text-[#171717]" x-text="(activatingItem?.plan?.max_delivery_radius_km ?? 5) + ' km max radius'"></div>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-[#666666]" x-show="activatingItem?.activation?.schedule_message" x-text="activatingItem?.activation?.schedule_message"></p>
                     </div>
 
                     <label class="flex items-center gap-2.5 rounded-xl border border-[#ECE8DE] bg-[#FFFDF8] px-3.5 py-2.5 text-xs font-bold text-[#171717] cursor-pointer">
                         <input type="checkbox" x-model="activateForm.is_complimentary" class="rounded border-[#CFC9BC]" />
-                        <span>Mark as Complimentary (waive payment requirement)</span>
+                        <span>Mark as Complimentary (waive payment requirement; audited)</span>
                     </label>
-
-                    <div x-show="!activateForm.is_complimentary" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="admin-label">Payment Method</label>
-                            <select x-model="activateForm.payment_method" class="admin-input">
-                                <option value="bank_transfer">Bank Transfer</option>
-                                <option value="kbzpay">KBZPay</option>
-                                <option value="wavepay">WavePay</option>
-                                <option value="cash">Cash</option>
-                                <option value="card">Card</option>
-                                <option value="manual">Manual</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="admin-label">Payment Reference *</label>
-                            <input type="text" x-model="activateForm.payment_reference" placeholder="e.g. TXN-2026-001" class="admin-input" />
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="admin-label">Activation Date</label>
-                            <input type="date" x-model="activateForm.starts_at" :min="new Date().toISOString().slice(0, 10)" :max="new Date().toISOString().slice(0, 10)" class="admin-input" />
-                            <p class="mt-1 text-xs text-[#777777]">Today only. The server sets 10:00 local time, or the next day after 10:00.</p>
-                        </div>
-                        <div>
-                            <label class="admin-label">End Time</label>
-                            <output class="admin-input block bg-[#F7F5EF] text-[#777777]">Calculated by the server from the plan duration</output>
-                        </div>
-                    </div>
 
                     <div>
                         <label class="admin-label">Activation Note (Optional)</label>
-                        <input type="text" x-model="activateForm.activation_reason" placeholder="Verified receipt or promo note" class="admin-input" />
+                        <input type="text" x-model="activateForm.activation_reason" placeholder="Optional activation or complimentary note" class="admin-input" />
                     </div>
 
                     <div class="flex justify-end gap-2 pt-2">

@@ -365,6 +365,8 @@ test('non-cod order completes automatically once delivered and paid', function (
             'delivery_latitude' => 16.805,
             'delivery_longitude' => 96.15,
             'payment_method' => 'kbzpay',
+            'payment_transaction_id' => 'TXN-E2E-001',
+            'payment_receipt' => \Illuminate\Http\UploadedFile::fake()->image('receipt.png'),
         ])
         ->assertCreated();
 
@@ -375,6 +377,20 @@ test('non-cod order completes automatically once delivered and paid', function (
     $this->actingAs($owner)->patchJson(route('restaurant.orders.status', $orderId), ['status' => 'preparing'])->assertOk();
     $this->actingAs($owner)->patchJson(route('restaurant.orders.status', $orderId), ['status' => 'ready_for_pickup'])->assertOk();
 
+    // Unpaid online order cannot be assigned to a rider before admin approves payment
+    $this->actingAs($admin)
+        ->postJson(route('admin.orders.assign-delivery', $orderId), ['delivery_partner_id' => $partner->id])
+        ->assertStatus(422);
+
+    // Admin verifies KBZPay payment -> enables rider assignment
+    $this->actingAs($admin)
+        ->patchJson(route('admin.payments.status', $paymentId), [
+            'status' => 'paid',
+            'transaction_reference' => 'KBZ-123456',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.order.payment_status', 'paid');
+
     $deliveryId = $this->actingAs($admin)
         ->postJson(route('admin.orders.assign-delivery', $orderId), ['delivery_partner_id' => $partner->id])
         ->assertCreated()
@@ -384,19 +400,9 @@ test('non-cod order completes automatically once delivered and paid', function (
     $this->actingAs($bikerUser)->patchJson(route('delivery.deliveries.status', $deliveryId), ['status' => 'picked_up'])->assertOk();
     $this->actingAs($bikerUser)->patchJson(route('delivery.deliveries.status', $deliveryId), ['status' => 'on_the_way'])->assertOk();
 
-    // Delivered while payment is still pending -> stays delivered
+    // Paid online order auto-completes once delivered
     $this->actingAs($bikerUser)
         ->patchJson(route('delivery.deliveries.status', $deliveryId), ['status' => 'delivered'])
         ->assertOk()
-        ->assertJsonPath('data.order.order_status', 'delivered');
-
-    // Admin verifies KBZPay payment -> auto-completes delivered order
-    $this->actingAs($admin)
-        ->patchJson(route('admin.payments.status', $paymentId), [
-            'status' => 'paid',
-            'transaction_reference' => 'KBZ-123456',
-        ])
-        ->assertOk()
-        ->assertJsonPath('data.order.payment_status', 'paid')
         ->assertJsonPath('data.order.order_status', 'completed');
 });

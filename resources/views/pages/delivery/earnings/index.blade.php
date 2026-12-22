@@ -237,12 +237,52 @@
             </div>
         </section>
 
+        {{-- COD Cash Remittances --}}
+        <section class="rounded-[26px] bg-white border border-[#ECE8DE] p-5 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="font-display font-bold text-lg text-[#171717]">COD Cash Remittances</h2>
+                    <p class="text-xs text-[#777777]">
+                        Outstanding COD cash owed to platform:
+                        <strong class="text-[#171717]" x-text="formatCurrency(codSummary.outstanding_amount || 0)"></strong>
+                    </p>
+                </div>
+            </div>
+
+            <div x-show="codRemittances.length === 0" class="text-xs text-[#777777]">No COD remittances recorded yet.</div>
+
+            <div x-show="codRemittances.length > 0" class="space-y-2">
+                <template x-for="rem in codRemittances" :key="rem.id">
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ECE8DE] bg-[#FFFDF8] p-3.5 text-xs">
+                        <div>
+                            <div class="font-bold text-[#171717]" x-text="(rem.order?.order_number || ('Remittance #' + rem.id)) + ' · ' + formatCurrency(rem.amount_collected)"></div>
+                            <div class="text-[#777777]" x-text="'Status: ' + String(rem.status || '').toUpperCase() + (rem.remittance_reference ? ' · Ref: ' + rem.remittance_reference : '')"></div>
+                        </div>
+                        <button
+                            type="button"
+                            x-show="rem.status === 'pending' && Number(rem.amount_collected - rem.amount_remitted) >= 1000"
+                            @click="$store.mmpayCollection.open({
+                                title: 'Remit COD via MMQR',
+                                subtitle: rem.order?.order_number || ('Remittance #' + rem.id),
+                                initiateUrl: `/delivery/cod-remittances/${rem.id}/mmqr`,
+                                onPaid: () => load(true),
+                            })"
+                            class="rounded-xl bg-[#DE3163] hover:bg-[#c22553] px-3.5 py-2 text-xs font-bold text-white"
+                        >
+                            Pay with MMQR
+                        </button>
+                    </div>
+                </template>
+            </div>
+        </section>
+
         <x-partner-settlement-panel
             :settlements-url="route('delivery.settlements.index')"
             :preference-url="route('delivery.settlements.preference')"
             :payout-accounts-url="route('delivery.payout-accounts.index')"
             :is-biker="true"
         />
+        <x-mmpay-collection-modal />
     </div>
 
     <script>
@@ -256,6 +296,8 @@
                 completedDeliveries: [],
                 activeTab: 'history',
                 payoutHistory: [],
+                codRemittances: [],
+                codSummary: {},
                 payoutForm: { payout_method: 'bank_transfer', payout_details: '' },
                 serviceZones: [],
                 compensation: null,
@@ -271,17 +313,20 @@
                     this.zonesLoading = true;
                     this.error = '';
                     try {
-                        const [earningsRes, deliveriesRes, zonesRes, historyRes, detailsRes] = await Promise.all([
+                        const [earningsRes, deliveriesRes, zonesRes, historyRes, detailsRes, codRes] = await Promise.all([
                             window.axios.get(@js(route('delivery.earnings')), { headers }),
                             window.axios.get(@js(route('delivery.deliveries.index')), { headers }),
                             window.axios.get(@js(route('delivery.service-zones.index')), { headers }).catch(() => null),
                             window.axios.get(@js(route('delivery.payout-history.index')), { headers }).catch(() => null),
                             window.axios.get(@js(route('delivery.payout-details.show')), { headers }).catch(() => null),
+                            window.axios.get(@js(route('delivery.cod-remittances.index')), { headers }).catch(() => null),
                         ]);
                         this.summary = earningsRes.data?.data || {};
                         const all = Array.isArray(deliveriesRes.data?.data) ? deliveriesRes.data.data : [];
                         this.completedDeliveries = all.filter((d) => d.status === 'delivered');
                         this.payoutHistory = historyRes?.data?.data?.data || [];
+                        this.codRemittances = codRes?.data?.data || [];
+                        this.codSummary = codRes?.data?.summary || {};
                         if (detailsRes?.data?.data) this.payoutForm = { ...this.payoutForm, ...detailsRes.data.data, payout_details: detailsRes.data.data.payout_details || '' };
                         if (zonesRes?.data?.data) {
                             this.serviceZones = zonesRes.data.data.zones || [];

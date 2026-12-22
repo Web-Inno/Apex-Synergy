@@ -1,4 +1,4 @@
-﻿@php
+@php
     $adminUser = auth()->user();
     $canManage = $adminUser?->hasPermission('subscriptions.manage') ?? false;
     $canManagePayments = $adminUser?->hasPermission('payments.manage') ?? false;
@@ -186,7 +186,7 @@
                     </dl>
 
                     @if ($canManagePayments)
-                        <div x-show="subscription?.invoice && subscription.invoice.status !== 'paid' && subscription.invoice.status !== 'void'" class="rounded-xl border border-[#ECE8DE] bg-[#FFFDF8] p-4 space-y-3">
+                        <div x-show="subscription?.invoice && subscription.invoice.status !== 'paid' && subscription.invoice.status !== 'void' && subscription.invoice.payment_method && subscription.invoice.payment_method !== 'mmqr'" class="rounded-xl border border-[#ECE8DE] bg-[#FFFDF8] p-4 space-y-3">
                             <div class="admin-kv-label">Mark Invoice Paid</div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
@@ -206,6 +206,9 @@
                                 </div>
                             </div>
                             <button type="button" @click="markInvoicePaid()" :disabled="busyKey === `invoice-pay-${subscription?.invoice?.id}`" class="admin-btn admin-btn-sm admin-btn-success">Mark Invoice Paid</button>
+                        </div>
+                        <div x-show="subscription?.invoice && subscription.invoice.status !== 'paid' && subscription.invoice.status !== 'void' && (!subscription.invoice.payment_method || subscription.invoice.payment_method === 'mmqr')" class="rounded-xl border border-[#DE3163]/25 bg-[#FFF5F7] p-4 text-xs font-semibold text-[#171717]">
+                            This subscription invoice must be paid by the restaurant via MMQR. Manual admin payment marking is disabled.
                         </div>
                     @endif
                 </div>
@@ -238,7 +241,11 @@
                     </div>
                     <div>
                         <dt class="admin-kv-label">Computed End</dt>
-                        <dd class="admin-kv-value" x-text="subscription?.activation?.effective_ends_at ? adminFormatDateTime(subscription.activation.effective_ends_at) : (subscription?.plan?.is_lifetime ? 'Lifetime' : '-')"></dd>
+                        <dd class="admin-kv-value" x-text="subscription?.activation?.effective_ends_at ? adminFormatDateTime(subscription.activation.effective_ends_at) : (subscription?.plan?.is_lifetime ? 'Lifetime (No Expiry)' : '-')"></dd>
+                    </div>
+                    <div>
+                        <dt class="admin-kv-label">Plan Reach Entitlement</dt>
+                        <dd class="admin-kv-value" x-text="(subscription?.plan?.max_delivery_radius_km ?? 5) + ' km max branch radius'"></dd>
                     </div>
                     <div class="sm:col-span-2">
                         <p class="rounded-xl border border-[#ECE8DE] bg-[#FFFDF8] px-3.5 py-2.5 text-xs font-semibold text-[#555555]" x-text="subscription?.activation?.schedule_message"></p>
@@ -253,38 +260,11 @@
                         <div class="admin-kv-label">Activate Subscription</div>
                         <label class="flex items-center gap-2.5 text-xs font-bold text-[#171717] cursor-pointer">
                             <input type="checkbox" x-model="activateForm.is_complimentary" class="rounded border-[#CFC9BC]" />
-                            <span>Mark as Complimentary (waive payment requirement)</span>
+                            <span>Mark as Complimentary (waive payment requirement; audited)</span>
                         </label>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" x-show="!activateForm.is_complimentary">
-                            <div>
-                                <label for="sub-activate-method" class="admin-label">Payment Method</label>
-                                <select id="sub-activate-method" x-model="activateForm.payment_method" class="admin-select">
-                                    <option value="bank_transfer">Bank Transfer</option>
-                                    <option value="kbzpay">KBZPay</option>
-                                    <option value="wavepay">WavePay</option>
-                                    <option value="cash">Cash</option>
-                                    <option value="card">Card</option>
-                                    <option value="manual">Manual</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label for="sub-activate-reference" class="admin-label">Payment Reference *</label>
-                                <input id="sub-activate-reference" type="text" x-model="activateForm.payment_reference" placeholder="e.g. TXN-2026-001" class="admin-input" />
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label for="sub-activate-start" class="admin-label">Start Date (Optional)</label>
-                                <input id="sub-activate-start" type="date" x-model="activateForm.starts_at" class="admin-input" />
-                            </div>
-                            <div>
-                                <label for="sub-activate-end" class="admin-label">End Date (Optional)</label>
-                                <input id="sub-activate-end" type="date" x-model="activateForm.ends_at" class="admin-input" />
-                            </div>
-                        </div>
                         <div>
                             <label for="sub-activate-note" class="admin-label">Activation Note (Optional)</label>
-                            <input id="sub-activate-note" type="text" x-model="activateForm.activation_reason" placeholder="Verified receipt or promo note" class="admin-input" />
+                            <input id="sub-activate-note" type="text" x-model="activateForm.activation_reason" placeholder="Optional activation or complimentary note" class="admin-input" />
                         </div>
                         <button type="button" @click="activate()" :disabled="busyKey === `subscription-${subscription?.id}`" class="admin-btn admin-btn-sm admin-btn-success">Confirm &amp; Activate</button>
                     </div>

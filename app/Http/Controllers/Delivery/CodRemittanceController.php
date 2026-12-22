@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Delivery;
 
 use App\Http\Controllers\Controller;
 use App\Models\CodRemittance;
+use App\Models\MmpayCollectionAttempt;
 use App\Services\Finance\PaymentLedgerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,6 +49,12 @@ class CodRemittanceController extends Controller
     ): JsonResponse {
         $profile = $request->user()?->deliveryPartnerProfile;
         abort_if(! $profile || $remittance->delivery_partner_id !== $profile->id, 403);
+
+        if (MmpayCollectionAttempt::hasActivePendingFor(MmpayCollectionAttempt::TYPE_COD_REMITTANCE, $remittance->id)) {
+            return response()->json([
+                'message' => 'An active MMQR payment attempt is pending for this COD remittance.',
+            ], 422);
+        }
 
         $validated = $request->validate([
             'remittance_reference' => ['required', 'string', 'max:150'],

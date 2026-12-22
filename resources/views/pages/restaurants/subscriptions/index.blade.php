@@ -724,7 +724,20 @@
                                     </td>
                                     <td class="py-4 text-xs">
                                         <div class="font-semibold text-[#171717]" x-text="formatPaymentMethod(inv.payment_method)"></div>
-                                        <div class="font-mono text-[#777777] mt-0.5" x-text="inv.payment_reference || 'Awaiting verification'"></div>
+                                        <div class="font-mono text-[#777777] mt-0.5" x-text="inv.payment_reference || 'Pending MMQR'"></div>
+                                        <button
+                                            type="button"
+                                            x-show="['pending', 'overdue'].includes(inv.status) && Number(inv.amount || 0) >= 1000"
+                                            @click="$store.mmpayCollection.open({
+                                                title: 'Pay Subscription Invoice',
+                                                subtitle: inv.invoice_number,
+                                                initiateUrl: `/restaurant/subscription-invoices/${inv.id}/mmqr`,
+                                                onPaid: () => load(),
+                                            })"
+                                            class="mt-2 inline-flex items-center rounded-xl bg-[#DE3163] hover:bg-[#c22553] px-3 py-1.5 text-[11px] font-bold text-white transition-colors"
+                                        >
+                                            Pay with MMQR
+                                        </button>
                                     </td>
                                 </tr>
                             </template>
@@ -768,6 +781,20 @@
                                     <span class="font-mono text-[#555555] break-all" x-text="inv.payment_reference || 'Pending'"></span>
                                 </div>
                             </div>
+
+                            <button
+                                type="button"
+                                x-show="['pending', 'overdue'].includes(inv.status) && Number(inv.amount || 0) >= 1000"
+                                @click="$store.mmpayCollection.open({
+                                    title: 'Pay Subscription Invoice',
+                                    subtitle: inv.invoice_number,
+                                    initiateUrl: `/restaurant/subscription-invoices/${inv.id}/mmqr`,
+                                    onPaid: () => load(),
+                                })"
+                                class="w-full rounded-xl bg-[#DE3163] hover:bg-[#c22553] px-3 py-2 text-xs font-bold text-white transition-colors"
+                            >
+                                Pay with MMQR
+                            </button>
                         </div>
                     </template>
                 </div>
@@ -777,8 +804,8 @@
         {{-- Confirmation Modal for Subscription Request --}}
         <x-restaurant-modal
             show="confirmModalOpen"
-            title="Confirm Subscription Request"
-            description="Review plan terms and select your payment method before submitting for admin verification."
+            title="Confirm Subscription & Pay with MMQR"
+            description="Review your plan terms and continue to instant MMQR payment."
             max-width="lg"
             close-action="closeSubscribeModal()"
         >
@@ -806,46 +833,31 @@
                     <div class="rounded-xl bg-[#FFFBE6] border border-[#FFD900]/70 px-3.5 py-2.5 text-xs text-[#171717] leading-relaxed">
                         <template x-if="active && !hasLifetimePlan">
                             <span>
-                                <strong>Automatic Stacking:</strong> Once an administrator verifies payment and activates this plan, it will automatically start on
+                                <strong>Automatic Stacking:</strong> Once your MMQR payment is confirmed, this plan will automatically start on
                                 <strong x-text="formatDateTime(latestStackEndDate)"></strong> right after your current coverage ends.
                             </span>
                         </template>
                         <template x-if="!active">
                             <span>
-                                An invoice will be issued immediately. Your plan activates as soon as an administrator verifies your payment.
+                                An invoice will be issued immediately and an MMQR code will open for instant payment. Your plan activates automatically once payment is confirmed.
                             </span>
                         </template>
                     </div>
                 </div>
 
-                {{-- Payment Method Selection --}}
-                <fieldset class="space-y-2.5">
-                    <legend class="text-xs font-extrabold uppercase tracking-wider text-[#171717]">Select Payment Method</legend>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <template x-for="method in paymentMethods" :key="method.value">
-                            <label
-                                class="flex items-start gap-3 rounded-2xl border p-3.5 cursor-pointer transition-colors"
-                                :class="paymentMethod === method.value
-                                    ? 'bg-[#FFFBE6] border-[#171717] ring-1 ring-[#171717]'
-                                    : 'bg-white border-[#ECE8DE] hover:border-[#171717]/40'"
-                            >
-                                <input
-                                    type="radio"
-                                    name="payment_method"
-                                    :value="method.value"
-                                    x-model="paymentMethod"
-                                    class="mt-0.5 text-[#171717] focus:ring-[#FFD900]"
-                                />
-                                <div class="min-w-0">
-                                    <div class="text-xs sm:text-sm font-bold text-[#171717]" x-text="method.label"></div>
-                                    <div class="text-[11px] text-[#777777]" x-text="method.description"></div>
-                                </div>
-                            </label>
-                        </template>
+                {{-- MMQR-Only Payment Notice --}}
+                <div class="space-y-2">
+                    <div class="rounded-2xl border border-[#DE3163]/30 bg-[#FFF5F7] px-4 py-3 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#DE3163]">Payment Method</div>
+                            <div class="text-sm font-bold text-[#171717] mt-0.5">MMQR (MyanMyanPay)</div>
+                            <div class="text-[11px] text-[#555555] mt-0.5">Instant QR payment in MMK. No manual admin verification required.</div>
+                        </div>
+                        <span class="rounded-full bg-[#DE3163] px-2.5 py-1 text-[11px] font-bold text-white shrink-0">MMQR Only</span>
                     </div>
                     <p x-show="modalFieldErrors.payment_method" x-cloak class="text-xs font-bold text-[#D9382F]" x-text="modalFieldErrors.payment_method"></p>
                     <p x-show="modalFieldErrors.subscription_plan_id" x-cloak class="text-xs font-bold text-[#D9382F]" x-text="modalFieldErrors.subscription_plan_id"></p>
-                </fieldset>
+                </div>
 
                 {{-- Modal Error Alert --}}
                 <div
@@ -876,7 +888,7 @@
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
                     </svg>
-                    <span x-text="submitting ? 'Submitting Request...' : 'Confirm & Request Subscription'"></span>
+                    <span x-text="submitting ? 'Preparing MMQR...' : 'Confirm & Pay with MMQR'"></span>
                 </button>
             </x-slot:footer>
         </x-restaurant-modal>
@@ -920,17 +932,10 @@
 
                 confirmModalOpen: false,
                 selectedPlan: null,
-                paymentMethod: 'kbzpay',
+                paymentMethod: 'mmqr',
                 submitting: false,
                 modalError: '',
                 modalFieldErrors: {},
-
-                paymentMethods: [
-                    { value: 'kbzpay', label: 'KBZPay', description: 'Mobile wallet transfer verified by admin' },
-                    { value: 'wavepay', label: 'WavePay', description: 'Mobile wallet transfer verified by admin' },
-                    { value: 'ayapay', label: 'AYA Pay', description: 'Digital wallet transfer verified by admin' },
-                    { value: 'bank_transfer', label: 'Bank Transfer', description: 'Direct bank transfer verified by admin' },
-                ],
 
                 init() {
                     this.load();
@@ -1104,7 +1109,7 @@
                     this.selectedPlan = plan;
                     this.modalError = '';
                     this.modalFieldErrors = {};
-                    this.paymentMethod = this.paymentMethod || 'kbzpay';
+                    this.paymentMethod = 'mmqr';
                     this.confirmModalOpen = true;
                 },
 
@@ -1127,25 +1132,36 @@
                             @js(route('restaurant.subscriptions.store')),
                             {
                                 subscription_plan_id: this.selectedPlan.id,
-                                payment_method: this.paymentMethod,
+                                payment_method: 'mmqr',
                             },
                             { headers }
                         );
 
-                        const invoiceNumber = res.data?.invoice?.invoice_number;
+                        const invoice = res.data?.invoice || null;
+                        const invoiceNumber = invoice?.invoice_number;
                         const planName = this.selectedPlan.name;
 
                         this.confirmModalOpen = false;
                         this.selectedPlan = null;
-
-                        this.showToast(
-                            'success',
-                            invoiceNumber
-                                ? `Subscription request for ${planName} submitted. Invoice ${invoiceNumber} is awaiting admin verification.`
-                                : `Subscription request for ${planName} submitted for admin activation.`
-                        );
+                        this.recordsTab = 'invoices';
 
                         await this.load();
+
+                        if (invoice?.id && Number(invoice.amount || 0) >= 1000 && window.Alpine?.store('mmpayCollection')) {
+                            window.Alpine.store('mmpayCollection').open({
+                                title: 'Pay Subscription Invoice',
+                                subtitle: invoiceNumber || `Invoice #${invoice.id}`,
+                                initiateUrl: `/restaurant/subscription-invoices/${invoice.id}/mmqr`,
+                                onPaid: () => this.load(),
+                            });
+                        } else {
+                            this.showToast(
+                                'success',
+                                invoiceNumber
+                                    ? `Subscription request for ${planName} submitted (${invoiceNumber}).`
+                                    : `Subscription request for ${planName} submitted.`
+                            );
+                        }
                     } catch (err) {
                         const data = err?.response?.data;
                         const fieldErrors = data?.errors || {};
@@ -1202,6 +1218,7 @@
                 formatPaymentMethod(method) {
                     if (!method) return 'Not specified';
                     const map = {
+                        mmqr: 'MMQR (MyanMyanPay)',
                         kbzpay: 'KBZPay',
                         wavepay: 'WavePay',
                         ayapay: 'AYA Pay',
@@ -1249,4 +1266,5 @@
             };
         };
     </script>
+    <x-mmpay-collection-modal />
 </x-restaurant-layout>

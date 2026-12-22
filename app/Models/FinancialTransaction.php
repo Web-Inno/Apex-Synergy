@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -59,6 +60,66 @@ class FinancialTransaction extends Model
     public const STATUS_PENDING = 'pending';
 
     public const STATUS_VOID = 'void';
+
+    public const CATEGORY_ORDER = 'order';
+
+    public const CATEGORY_COMMISSION = 'commission';
+
+    public const CATEGORY_SUBSCRIPTION = 'subscription';
+
+    public const CATEGORY_DELIVERY = 'delivery';
+
+    public const CATEGORY_GROWTH = 'growth';
+
+    public const CATEGORY_TAX = 'tax';
+
+    public const CATEGORY_PAYOUT = 'payout';
+
+    public const CATEGORY_CONTRA_REVENUE = 'contra_revenue';
+
+    /**
+     * @var array<string, list<string>>
+     */
+    public const CATEGORIES = [
+        self::CATEGORY_ORDER => [
+            self::TYPE_ORDER_PAYMENT,
+            self::TYPE_COD_COLLECTION,
+            self::TYPE_COD_REMITTANCE,
+            self::TYPE_DELIVERY_FEE,
+        ],
+        self::CATEGORY_COMMISSION => [
+            self::TYPE_COMMISSION,
+        ],
+        self::CATEGORY_SUBSCRIPTION => [
+            self::TYPE_SUBSCRIPTION_FEE,
+        ],
+        self::CATEGORY_DELIVERY => [
+            self::TYPE_DELIVERY_MARGIN,
+        ],
+        self::CATEGORY_GROWTH => [
+            self::TYPE_ADVERTISEMENT_FEE,
+            self::TYPE_SPONSORSHIP_FEE,
+            self::TYPE_PARTNERSHIP_FEE,
+        ],
+        self::CATEGORY_TAX => [
+            self::TYPE_TAX_COLLECTED,
+            self::TYPE_TAX_REMITTANCE,
+            self::TYPE_TAX_REFUND,
+        ],
+        self::CATEGORY_PAYOUT => [
+            self::TYPE_RESTAURANT_EARNING,
+            self::TYPE_RIDER_EARNING,
+            self::TYPE_SETTLEMENT_PAYOUT,
+        ],
+        self::CATEGORY_CONTRA_REVENUE => [
+            self::TYPE_REFUND,
+            self::TYPE_PLATFORM_DISCOUNT_EXPENSE,
+            self::TYPE_SPONSOR_DISCOUNT_SUBSIDY,
+            self::TYPE_ADJUSTMENT,
+        ],
+    ];
+
+    protected $appends = ['category', 'category_label'];
 
     public $timestamps = false;
 
@@ -138,5 +199,55 @@ class FinancialTransaction extends Model
     public function restaurantProfile(): BelongsTo
     {
         return $this->belongsTo(RestaurantProfile::class);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function categoryLabels(): array
+    {
+        return [
+            self::CATEGORY_ORDER => 'Order Cashflow',
+            self::CATEGORY_COMMISSION => 'Commission',
+            self::CATEGORY_SUBSCRIPTION => 'Subscription',
+            self::CATEGORY_DELIVERY => 'Delivery Margin',
+            self::CATEGORY_GROWTH => 'Growth & Ads',
+            self::CATEGORY_TAX => 'Tax',
+            self::CATEGORY_PAYOUT => 'Partner Payables & Payouts',
+            self::CATEGORY_CONTRA_REVENUE => 'Refunds & Subsidies',
+        ];
+    }
+
+    public static function categoryForType(?string $transactionType): string
+    {
+        foreach (self::CATEGORIES as $category => $types) {
+            if (in_array((string) $transactionType, $types, true)) {
+                return $category;
+            }
+        }
+
+        return self::CATEGORY_CONTRA_REVENUE;
+    }
+
+    public function getCategoryAttribute(): string
+    {
+        return self::categoryForType($this->transaction_type);
+    }
+
+    public function getCategoryLabelAttribute(): string
+    {
+        $labels = self::categoryLabels();
+
+        return $labels[$this->category] ?? ucfirst(str_replace('_', ' ', $this->category));
+    }
+
+    public function scopeCategory(Builder $query, string $category): Builder
+    {
+        $types = self::CATEGORIES[$category] ?? null;
+        if ($types === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereIn('transaction_type', $types);
     }
 }

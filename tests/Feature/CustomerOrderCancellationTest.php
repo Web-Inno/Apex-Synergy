@@ -190,6 +190,7 @@ test('customer cancellation of a pending order with an assigned rider cancels de
     $payment = Payment::where('order_id', $order->id)->firstOrFail();
     $payment->forceFill(['status' => 'paid', 'paid_at' => now()])->save();
     $order->forceFill(['payment_status' => 'paid'])->save();
+    app(\App\Services\DeliveryDispatchService::class)->dispatchNextForOrder($order->refresh());
 
     app(\App\Services\DeliveryDispatchService::class)->dispatchNextForOrder($order->refresh());
 
