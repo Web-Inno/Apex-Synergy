@@ -237,43 +237,67 @@
             ========================================================== --}}
             <div x-show="!loading && !error && !notFound && restaurant" x-cloak class="space-y-10">
 
-                {{-- 1. TOP FEATURE CARD: SIGNATURE DISH PHOTO + RESTAURANT ADDRESS & INFO --}}
-                <article class="bg-white rounded-[28px] border border-[#ECE8DE] shadow-huhu-soft p-5 sm:p-7 lg:p-8">
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-                        {{-- Left: Featured Signature Dish Visual --}}
-                        <div class="lg:col-span-5">
-                            <div class="relative aspect-[4/3] rounded-[22px] overflow-hidden bg-[#FFFBE6] border border-[#ECE8DE] shadow-sm">
-                                <img
-                                    :src="featuredHeroImage"
-                                    :alt="(featuredDish?.name || restaurant?.name) + ' signature dish'"
-                                    x-on:error="featuredImageFailed = true"
-                                    class="w-full h-full object-cover"
-                                />
+                {{-- 1. TOP FEATURE CARD: EDITORIAL SPLIT LAYOUT (MATCHING CUSTOMER STOREFRONT) --}}
+                <article class="bg-white rounded-[30px] border border-[#ECE8DE] shadow-huhu-soft overflow-hidden">
+                    <div class="grid grid-cols-1 lg:grid-cols-12">
+                        {{-- Left: Full-Bleed Signature Dish Showcase --}}
+                        <div class="lg:col-span-5 relative min-h-[280px] sm:min-h-[340px] lg:min-h-full bg-[#FFFBE6] overflow-hidden">
+                            <img
+                                :src="featuredHeroImage"
+                                :alt="(featuredDish?.name || restaurant?.name) + ' signature dish'"
+                                x-on:error="featuredImageFailed = true"
+                                class="absolute inset-0 w-full h-full object-cover"
+                            />
 
-                                {{-- Top-Left Open Now Badge --}}
-                                <span class="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-sm px-3 py-1 text-xs font-bold text-[#171717] shadow-sm">
-                                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                                    <span x-text="activeBranch?.operating_status === 'offline' ? 'Open Soon' : 'Open Now'"></span>
-                                </span>
+                            {{-- Subtle dark scrim for crisp readability --}}
+                            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#171717]/90 via-[#171717]/20 to-transparent"></div>
 
-                                {{-- Bottom Overlay showing the Signature Food Name & Price --}}
-                                <template x-if="featuredDish">
-                                    <div class="absolute inset-x-3 bottom-3 rounded-2xl bg-[#171717]/85 backdrop-blur-md px-4 py-2.5 text-white flex items-center justify-between gap-3">
-                                        <div class="min-w-0">
-                                            <div class="text-[10px] font-bold uppercase tracking-wider text-[#FFD900]">Signature Dish</div>
-                                            <div class="font-display font-bold text-sm sm:text-base truncate" x-text="featuredDish.name"></div>
+                            {{-- Top-Left Open Now Badge --}}
+                            <span class="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-sm px-3 py-1 text-xs font-bold text-[#171717] shadow-sm">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                <span x-text="activeBranch?.operating_status === 'offline' ? 'Open Soon' : 'Open Now'"></span>
+                            </span>
+
+                            {{-- Bottom Signature Dish Spotlight --}}
+                            <template x-if="featuredDish">
+                                <div class="absolute inset-x-4 bottom-4 rounded-2xl bg-[#171717]/80 backdrop-blur-md border border-white/15 p-3.5 sm:p-4 text-white flex items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#FFD900]">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-[#FFD900]"></span>
+                                            <span>Signature Dish</span>
                                         </div>
-                                        <span class="shrink-0 rounded-full bg-[#FFD900] text-[#171717] text-xs font-extrabold px-3 py-1" x-text="formatPrice(featuredDish.effective_price)"></span>
+                                        <div class="mt-0.5 font-display font-bold text-base sm:text-lg leading-snug truncate" x-text="featuredDish.name"></div>
+                                        <div class="text-xs font-bold text-[#FFD900]" x-text="formatPrice(featuredDish.effective_price)"></div>
                                     </div>
-                                </template>
-                            </div>
+
+                                    @auth
+                                        <a
+                                            href="{{ auth()->user()->hasRole('customer') && Route::has('customer.restaurants.show') ? route('customer.restaurants.show', $slug) : $dashboardUrl }}"
+                                            class="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[#FFD900] hover:bg-[#FFE64D] text-[#171717] font-extrabold text-xs sm:text-sm px-4 py-2.5 shadow-sm transition-all"
+                                        >
+                                            <span>Order</span>
+                                            <span aria-hidden="true">&rarr;</span>
+                                        </a>
+                                    @else
+                                        <button
+                                            type="button"
+                                            @click="openRoleSelection()"
+                                            class="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[#FFD900] hover:bg-[#FFE64D] text-[#171717] font-extrabold text-xs sm:text-sm px-4 py-2.5 shadow-sm transition-all cursor-pointer"
+                                        >
+                                            <span>Order</span>
+                                            <span aria-hidden="true">&rarr;</span>
+                                        </button>
+                                    @endauth
+                                </div>
+                            </template>
                         </div>
 
-                        {{-- Right: Restaurant Identity, Address, Branch Details & CTA --}}
-                        <div class="lg:col-span-7 flex flex-col justify-between space-y-5">
-                            <div>
+                        {{-- Right: Clean Restaurant Identity, Branches, Stats & Contact --}}
+                        <div class="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
+                            {{-- Top Identity Row --}}
+                            <div class="space-y-4">
                                 <div class="flex items-start justify-between gap-4">
-                                    <div class="flex items-center gap-3.5 min-w-0">
+                                    <div class="flex items-start gap-3.5 min-w-0">
                                         {{-- Compact Logo Badge --}}
                                         <div class="w-14 h-14 rounded-2xl bg-[#FFFBE6] border-2 border-[#FFD900] flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
                                             <template x-if="restaurant && resolveImageUrl(restaurant.logo) && !logoFailed">
@@ -290,14 +314,14 @@
                                         </div>
 
                                         <div class="min-w-0">
-                                            <h1 class="font-display font-bold text-2xl sm:text-3xl lg:text-4xl text-[#171717] tracking-tight truncate" x-text="restaurant?.name"></h1>
-                                            <div class="mt-1 flex flex-wrap items-center gap-2.5 text-xs font-semibold text-[#666666]">
-                                                <span class="inline-flex items-center gap-1 text-[#171717]">
-                                                    <span class="text-[#FFB800] text-sm">★</span>
-                                                    <span class="font-bold">4.8</span>
+                                            <h1 class="font-display font-bold text-2xl sm:text-3xl text-[#171717] tracking-tight leading-tight" x-text="restaurant?.name"></h1>
+                                            <div class="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#666666]">
+                                                <span class="inline-flex items-center gap-1 rounded-full bg-[#171717] text-[#FFD900] px-2.5 py-0.5 font-bold">
+                                                    <span>★</span>
+                                                    <span>4.8</span>
                                                 </span>
                                                 <template x-if="activeBranch?.average_preparation_time">
-                                                    <span class="inline-flex items-center gap-1">
+                                                    <span class="inline-flex items-center gap-1 rounded-full bg-[#FFFDF8] border border-[#ECE8DE] px-2.5 py-0.5 text-[#171717]">
                                                         <svg class="w-3.5 h-3.5 text-[#FF665F]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                                                         </svg>
@@ -305,131 +329,102 @@
                                                     </span>
                                                 </template>
                                                 <template x-for="cuisine in (restaurant?.cuisines || [])" :key="cuisine.id">
-                                                    <span class="rounded-full bg-[#FFFBE6] border border-[#FFD900]/70 px-2.5 py-0.5 text-[11px] font-bold text-[#7A5B00]" x-text="cuisine.name"></span>
+                                                    <span class="rounded-full bg-[#FFFBE6] border border-[#FFD900]/75 px-2.5 py-0.5 text-[11px] font-bold text-[#7A5B00]" x-text="cuisine.name"></span>
                                                 </template>
                                             </div>
                                         </div>
                                     </div>
 
-                                    <a
-                                        href="{{ route('restaurants.index') }}"
-                                        class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#FFFDF8] border border-[#E6E2D8] hover:border-[#FFD900] hover:bg-[#FFFBE6] text-[#171717] font-bold text-xs px-3.5 py-2 transition-all shrink-0"
-                                    >
-                                        <span aria-hidden="true">&larr;</span>
-                                        <span>All Restaurants</span>
-                                    </a>
+                                    @auth
+                                        <a
+                                            href="{{ $dashboardUrl }}"
+                                            class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] font-bold text-xs px-4 py-2 shadow-sm transition-all shrink-0"
+                                        >
+                                            <span>Dashboard</span>
+                                            <span aria-hidden="true">&rarr;</span>
+                                        </a>
+                                    @else
+                                        <button
+                                            type="button"
+                                            @click="openRoleSelection()"
+                                            class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] font-bold text-xs px-4 py-2 shadow-sm transition-all shrink-0 cursor-pointer"
+                                        >
+                                            <span>Get Started</span>
+                                            <span aria-hidden="true">&rarr;</span>
+                                        </button>
+                                    @endauth
                                 </div>
 
                                 <p
-                                    class="mt-3 text-sm text-[#666666] leading-relaxed"
+                                    class="text-sm text-[#666666] leading-relaxed"
                                     x-text="restaurant?.description || 'Approved HuHu kitchen serving freshly prepared meals straight to your doorstep.'"
                                 ></p>
                             </div>
 
-                            {{-- Restaurant Address & Online Branch Details Panel --}}
-                            <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 sm:p-5 space-y-3.5">
-                                {{-- Online Branch Selector --}}
-                                <div x-show="restaurant?.branches?.length > 1" x-cloak class="flex flex-wrap items-center gap-2 pb-2.5 border-b border-[#ECE8DE]">
-                                    <span class="text-[11px] font-bold uppercase tracking-wider text-[#777777]">Branches:</span>
-                                    <template x-for="branch in (restaurant?.branches || [])" :key="branch.id">
-                                        <button
-                                            type="button"
-                                            @click="chooseBranch(branch)"
-                                            :class="selectedBranch?.id === branch.id
-                                                ? 'bg-[#171717] text-[#FFD900] border-[#171717] shadow-xs'
-                                                : 'bg-white text-[#171717] border-[#E6E2D8] hover:border-[#FFD900]'"
-                                            class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-all"
-                                        >
-                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                            <span x-text="branch.name"></span>
-                                        </button>
-                                    </template>
-                                </div>
-
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
-                                    {{-- Full Address --}}
-                                    <div class="flex items-start gap-3 sm:col-span-2">
-                                        <span class="w-9 h-9 rounded-xl bg-[#FFD900] text-[#171717] inline-flex items-center justify-center shrink-0">
-                                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                            </svg>
-                                        </span>
-                                        <div class="min-w-0">
-                                            <div class="text-[11px] font-bold uppercase tracking-wider text-[#777777]">
-                                                Restaurant Address
-                                                <template x-if="activeBranch?.name">
-                                                    <span class="text-[#171717]" x-text="' · ' + activeBranch.name"></span>
-                                                </template>
-                                            </div>
-                                            <div class="font-bold text-[#171717] mt-0.5 leading-snug" x-text="formattedAddress"></div>
-                                        </div>
-                                    </div>
-
-                                    {{-- Phone --}}
-                                    <div class="flex items-center gap-3">
-                                        <span class="w-9 h-9 rounded-xl bg-[#FFFBE6] border border-[#FFD900]/70 text-[#171717] inline-flex items-center justify-center shrink-0">
-                                            <svg class="w-4 h-4 text-[#FF665F]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
-                                            </svg>
-                                        </span>
-                                        <div class="min-w-0">
-                                            <div class="text-[10px] font-bold uppercase tracking-wider text-[#777777]">Phone</div>
-                                            <div class="font-bold text-xs sm:text-sm text-[#171717] truncate" x-text="activeBranch?.phone || restaurant?.phone || 'Not listed'"></div>
-                                        </div>
-                                    </div>
-
-                                    {{-- Email --}}
-                                    <div class="flex items-center gap-3">
-                                        <span class="w-9 h-9 rounded-xl bg-[#FFFBE6] border border-[#FFD900]/70 text-[#171717] inline-flex items-center justify-center shrink-0">
-                                            <svg class="w-4 h-4 text-[#171717]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                                            </svg>
-                                        </span>
-                                        <div class="min-w-0">
-                                            <div class="text-[10px] font-bold uppercase tracking-wider text-[#777777]">Email</div>
-                                            <div class="font-bold text-xs sm:text-sm text-[#171717] truncate" x-text="restaurant?.email || 'Not listed'"></div>
-                                        </div>
+                            {{-- Branch Switcher + 3-Stat Delivery Strip --}}
+                            <div class="space-y-4">
+                                <div x-show="restaurant?.branches?.length > 0" x-cloak>
+                                    <div class="text-[11px] font-bold uppercase tracking-wider text-[#888888] mb-2">Online Branch</div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <template x-for="branch in (restaurant?.branches || [])" :key="branch.id">
+                                            <button
+                                                type="button"
+                                                @click="chooseBranch(branch)"
+                                                :class="selectedBranch?.id === branch.id
+                                                    ? 'bg-[#171717] text-[#FFD900] border-[#171717] shadow-xs'
+                                                    : 'bg-[#FFFDF8] text-[#171717] border-[#E6E2D8] hover:border-[#FFD900]'"
+                                                class="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer"
+                                            >
+                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                <span x-text="branch.name"></span>
+                                            </button>
+                                        </template>
                                     </div>
                                 </div>
 
-                                {{-- Branch Prep / Radius / Min Order Pills (from incoming branch info bar) --}}
-                                <div x-show="activeBranch" x-cloak class="pt-2.5 border-t border-[#ECE8DE] flex flex-wrap items-center gap-2 text-xs">
-                                    <span class="rounded-full bg-white border border-[#ECE8DE] px-3 py-1 font-semibold text-[#171717]">
-                                        Prep: <strong x-text="(activeBranch?.average_preparation_time || 20) + ' min'"></strong>
-                                    </span>
-                                    <span class="rounded-full bg-white border border-[#ECE8DE] px-3 py-1 font-semibold text-[#171717]">
-                                        Radius: <strong x-text="(activeBranch?.delivery_radius_km || 5) + ' km'"></strong>
-                                    </span>
-                                    <span x-show="activeBranch?.minimum_order_amount > 0" class="rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-1 font-semibold text-[#171717]">
-                                        Min Order: <strong x-text="formatPrice(activeBranch?.minimum_order_amount)"></strong>
-                                    </span>
+                                {{-- 3 Crisp Delivery Stat Tiles --}}
+                                <div x-show="activeBranch" x-cloak class="grid grid-cols-3 gap-2.5">
+                                    <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] px-3.5 py-2.5">
+                                        <div class="text-[10px] font-bold uppercase tracking-wider text-[#888888]">Prep Time</div>
+                                        <div class="mt-0.5 font-display font-bold text-sm sm:text-base text-[#171717]" x-text="(activeBranch?.average_preparation_time || 20) + ' min'"></div>
+                                    </div>
+                                    <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] px-3.5 py-2.5">
+                                        <div class="text-[10px] font-bold uppercase tracking-wider text-[#888888]">Delivery Area</div>
+                                        <div class="mt-0.5 font-display font-bold text-sm sm:text-base text-[#171717]" x-text="(activeBranch?.delivery_radius_km || 5) + ' km'"></div>
+                                    </div>
+                                    <div class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900]/80 px-3.5 py-2.5">
+                                        <div class="text-[10px] font-bold uppercase tracking-wider text-[#7A5B00]">Min Order</div>
+                                        <div class="mt-0.5 font-display font-bold text-sm sm:text-base text-[#171717]" x-text="Number(activeBranch?.minimum_order_amount || 0) > 0 ? formatPrice(activeBranch.minimum_order_amount) : 'No min'"></div>
+                                    </div>
                                 </div>
                             </div>
 
-                            {{-- Ordering Action Strip --}}
-                            <div class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900]/80 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                <div class="text-xs sm:text-sm font-semibold text-[#171717]">
-                                    Ready to order from <strong x-text="restaurant?.name"></strong>?
+                            {{-- Clean Contact & Address Footer Strip --}}
+                            <div class="pt-4 border-t border-[#ECE8DE] space-y-2.5 text-xs sm:text-sm">
+                                <div class="flex items-start gap-2.5 text-[#171717]">
+                                    <span class="w-7 h-7 rounded-lg bg-[#FFD900] text-[#171717] inline-flex items-center justify-center shrink-0 mt-0.5">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        </svg>
+                                    </span>
+                                    <span class="font-semibold leading-snug" x-text="formattedAddress"></span>
                                 </div>
-                                @auth
-                                    <a
-                                        href="{{ $dashboardUrl }}"
-                                        class="shrink-0 inline-flex items-center justify-center gap-2 rounded-full bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] font-bold text-xs sm:text-sm px-5 py-2.5 shadow-sm transition-all"
-                                    >
-                                        <span>Open Dashboard</span>
-                                        <span aria-hidden="true">&rarr;</span>
-                                    </a>
-                                @else
-                                    <button
-                                        type="button"
-                                        @click="openRoleSelection()"
-                                        class="shrink-0 inline-flex items-center justify-center gap-2 rounded-full bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] font-bold text-xs sm:text-sm px-5 py-2.5 shadow-sm transition-all"
-                                    >
-                                        <span>Get Started</span>
-                                        <span aria-hidden="true">&rarr;</span>
-                                    </button>
-                                @endauth
+
+                                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-[#555555]">
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <svg class="w-3.5 h-3.5 text-[#FF665F] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
+                                        </svg>
+                                        <span x-text="activeBranch?.phone || restaurant?.phone || 'Not listed'"></span>
+                                    </span>
+                                    <span class="inline-flex items-center gap-1.5 break-all">
+                                        <svg class="w-3.5 h-3.5 text-[#171717] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                                        </svg>
+                                        <span x-text="restaurant?.email || 'Not listed'"></span>
+                                    </span>
+                                </div>
                             </div>
                         </div>
                     </div>
