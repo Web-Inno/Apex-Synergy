@@ -12,32 +12,39 @@
         <x-restaurant-toast model="toast" />
 
         {{-- Header --}}
-        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-                <h1 class="font-display font-bold text-2xl sm:text-3xl text-[#171717]">Menu Items</h1>
-                <p class="mt-1 text-sm text-[#777777]">Manage menu categories, dish photos, pricing, and availability. Customer-visible changes require admin moderation approval before going public.</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                <a
-                    href="{{ $menuCreateUrl }}"
-                    class="inline-flex items-center gap-2 rounded-xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] px-4 py-2.5 text-xs font-extrabold transition-colors"
-                >
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
-                    </svg>
-                    <span>Add Dish (Full Form)</span>
-                </a>
-                <button
-                    type="button"
-                    @click="load()"
-                    :disabled="loading"
-                    class="inline-flex items-center gap-1.5 rounded-xl bg-white border border-[#ECE8DE] hover:border-[#171717] px-3.5 py-2.5 text-xs font-bold text-[#171717] transition-colors disabled:opacity-50"
-                >
-                    <svg class="w-4 h-4" :class="loading ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                    </svg>
-                    <span>Refresh</span>
-                </button>
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="max-w-2xl">
+                    <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900] mb-2.5">
+                        Kitchen Catalogue
+                    </div>
+                    <h1 class="font-display font-bold text-2xl sm:text-4xl tracking-tight">Menu Items</h1>
+                    <p class="mt-1.5 text-sm text-white/75">Manage menu categories, dish photos, pricing, and availability. Customer-visible changes require admin moderation approval before going public.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0 rounded-2xl bg-white/5 border border-white/10 p-2 backdrop-blur-sm">
+                    <a
+                        href="{{ $menuCreateUrl }}"
+                        class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#FFE347] to-[#FFD900] hover:from-[#FFE96B] hover:to-[#FFE033] text-[#171717] px-4 py-2.5 text-xs font-extrabold shadow-[0_4px_0_#C89F00] active:translate-y-0.5 transition-all"
+                    >
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+                        </svg>
+                        <span>Add Dish (Full Form)</span>
+                    </a>
+                    <button
+                        type="button"
+                        @click="load()"
+                        :disabled="loading"
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-3.5 py-2.5 text-xs font-bold text-white transition-colors disabled:opacity-50"
+                    >
+                        <svg class="w-4 h-4" :class="loading ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                        <span>Refresh</span>
+                    </button>
+                </div>
             </div>
         </header>
 
@@ -45,7 +52,7 @@
         <div
             x-show="policyLoaded && policy && !policyAccepted"
             x-cloak
-            class="rounded-[24px] bg-[#FFFBE6] border border-[#FFD900] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            class="rounded-[24px] bg-gradient-to-r from-[#FFFBE6] to-[#FFFDF4] border border-[#FFD900] p-5 shadow-[0_4px_0_rgba(255,217,0,0.3),0_10px_22px_rgba(23,23,23,0.05)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
             <div class="space-y-1">
                 <div class="text-xs font-extrabold uppercase tracking-wider text-[#171717]">Action Required &bull; Merchant Content Policy</div>
@@ -57,7 +64,7 @@
                 type="button"
                 @click="acceptPolicy()"
                 :disabled="acceptingPolicy"
-                class="rounded-xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] px-4 py-2.5 text-xs font-extrabold shrink-0 disabled:opacity-50"
+                class="rounded-xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] px-4 py-2.5 text-xs font-extrabold shrink-0 shadow-[0_3px_0_#000] active:translate-y-0.5 transition-all disabled:opacity-50"
                 x-text="acceptingPolicy ? 'Accepting...' : 'Accept Content Policy'"
             ></button>
         </div>
@@ -68,7 +75,7 @@
         {{-- Quick Add Category + Quick Add Menu Item (with Real Photo Upload) --}}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {{-- Add Category --}}
-            <form @submit.prevent="createCategory()" class="lg:col-span-4 rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm flex flex-col justify-between gap-4">
+            <form @submit.prevent="createCategory()" class="lg:col-span-4 rounded-[28px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-5 sm:p-6 shadow-[0_6px_0_rgba(232,224,204,0.85),0_14px_28px_rgba(23,23,23,0.06)] flex flex-col justify-between gap-4">
                 <div class="space-y-3">
                     <div class="flex items-center justify-between gap-2">
                         <h2 class="font-display font-bold text-base text-[#171717]">Add Category</h2>
@@ -97,7 +104,7 @@
             </form>
 
             {{-- Quick Add Menu Item with Photo Upload --}}
-            <form @submit.prevent="createItem()" class="lg:col-span-8 rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm space-y-3.5">
+            <form @submit.prevent="createItem()" class="lg:col-span-8 rounded-[28px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-5 sm:p-6 shadow-[0_6px_0_rgba(232,224,204,0.85),0_14px_28px_rgba(23,23,23,0.06)] space-y-3.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="font-display font-bold text-base text-[#171717]">Quick Add Menu Item</h2>
                     <a href="{{ $menuCreateUrl }}" class="text-xs font-bold text-[#777777] hover:text-[#171717] underline">Need variants or prep time? Open full form</a>
@@ -182,7 +189,7 @@
         </div>
 
         {{-- Search & Filter Controls --}}
-        <section x-show="!loading && items.length > 0" x-cloak class="rounded-[22px] bg-white border border-[#ECE8DE] p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <section x-show="!loading && items.length > 0" x-cloak class="rounded-[24px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-4 shadow-[0_4px_0_rgba(232,224,204,0.8),0_10px_22px_rgba(23,23,23,0.05)] flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
                 <input
                     type="search"
@@ -252,9 +259,9 @@
         </div>
 
         {{-- Menu Items List --}}
-        <div x-show="!loading && filteredItems.length > 0" x-cloak class="space-y-3">
+        <div x-show="!loading && filteredItems.length > 0" x-cloak class="space-y-3.5">
             <template x-for="item in filteredItems" :key="item.id">
-                <article class="rounded-[22px] bg-white border border-[#ECE8DE] p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:border-[#171717]/25 transition-colors">
+                <article class="rounded-[24px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-4 sm:p-5 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.05)] hover:-translate-y-0.5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-all">
                     <div class="flex items-start gap-4 min-w-0 flex-1">
                         {{-- Thumbnail (Click to enlarge photo) --}}
                         <div class="shrink-0">

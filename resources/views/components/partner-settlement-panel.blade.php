@@ -50,7 +50,7 @@
             return Number(val || 0).toLocaleString() + ' MMK';
         },
     }"
-    class="rounded-[26px] bg-white border border-[#ECE8DE] p-6 shadow-sm space-y-5"
+    class="rounded-[28px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-6 shadow-[0_6px_0_rgba(232,224,204,0.85),0_14px_30px_rgba(23,23,23,0.06)] space-y-5"
 >
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>

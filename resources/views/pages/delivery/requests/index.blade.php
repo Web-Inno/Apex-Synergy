@@ -8,27 +8,30 @@
         <x-delivery-toast model="toast" />
 
         {{-- Header --}}
-        <section class="rounded-[28px] bg-[#171717] text-white p-6 sm:p-7 shadow-huhu-card">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div>
-                    <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-bold text-[#FFD900]">
-                        <span class="w-2 h-2 rounded-full" :class="realtimeConnected ? 'bg-emerald-400' : 'bg-[#FFD900]'" aria-hidden="true"></span>
+        <section class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#1D1D1D] via-[#151515] to-[#0E0E0E] text-white border border-[#FFD900]/25 p-6 sm:p-8 shadow-[0_7px_0_rgba(255,217,0,0.85),0_24px_48px_-16px_rgba(23,23,23,0.4)]">
+            <div class="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-64 h-64 rounded-full bg-[#FF665F]/10 blur-2xl"></div>
+
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div class="space-y-2.5 max-w-2xl">
+                    <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-[#FFD900]/30 px-3.5 py-1 text-[11px] font-extrabold text-[#FFD900]">
+                        <span class="w-2 h-2 rounded-full" :class="realtimeConnected ? 'bg-emerald-400 animate-pulse' : 'bg-[#FFD900]'" aria-hidden="true"></span>
                         <span x-text="realtimeConnected ? 'Realtime Dispatch Connected' : 'Manual & Polling Dispatch Mode'"></span>
                     </div>
-                    <h1 class="mt-2.5 font-display font-bold text-2xl sm:text-3xl tracking-tight text-white">
-                        Dispatch Requests
+                    <h1 class="font-display font-bold text-3xl sm:text-4xl tracking-tight text-white">
+                        Dispatch <span class="text-[#FFD900]">Requests</span>
                     </h1>
-                    <p class="mt-1 text-sm text-white/70 max-w-2xl">
+                    <p class="text-sm text-white/75 leading-relaxed">
                         Incoming nearby delivery offers assigned to your rider queue. Customer personal details stay hidden until you accept an offer.
                     </p>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2.5">
+                <div class="rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10 p-2.5 flex flex-wrap items-center gap-2 shrink-0">
                     <button
                         type="button"
                         @click="toggleAutoRefresh()"
-                        :class="autoRefresh ? 'bg-[#FFD900] text-[#171717]' : 'bg-white/10 text-white border border-white/15 hover:bg-white/15'"
-                        class="inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-extrabold transition-colors"
+                        :class="autoRefresh ? 'bg-[#FFD900] text-[#171717] shadow-sm' : 'bg-white/10 text-white border border-white/15 hover:bg-white/15'"
+                        class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition-all cursor-pointer"
                     >
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z"/>
@@ -40,7 +43,7 @@
                         type="button"
                         @click="load(true)"
                         :disabled="loading"
-                        class="inline-flex items-center gap-2 rounded-2xl bg-white text-[#171717] hover:bg-[#FFFBE6] px-4 py-2.5 text-xs font-extrabold transition-colors disabled:opacity-60"
+                        class="inline-flex items-center gap-2 rounded-xl bg-white text-[#171717] hover:bg-[#FFFBE6] px-4 py-2.5 text-xs font-extrabold shadow-xs transition-all disabled:opacity-60 cursor-pointer"
                     >
                         <svg class="w-4 h-4" :class="loading ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
@@ -53,12 +56,12 @@
 
         {{-- Summary & Filter Bar --}}
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="inline-flex items-center gap-1.5 rounded-2xl bg-white border border-[#ECE8DE] p-1.5 self-start shadow-xs">
+            <div class="inline-flex items-center gap-1.5 rounded-2xl bg-white border border-[#EAE0C5] p-1.5 self-start shadow-[0_3px_0_rgba(232,224,204,0.8)]">
                 <button
                     type="button"
                     @click="tab = 'pending'"
-                    :class="tab === 'pending' ? 'bg-[#171717] text-[#FFD900]' : 'text-[#555555] hover:text-[#171717]'"
-                    class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition-colors"
+                    :class="tab === 'pending' ? 'bg-[#171717] text-[#FFD900] shadow-xs' : 'text-[#555555] hover:text-[#171717] hover:bg-[#FFFBE6]'"
+                    class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition-all cursor-pointer"
                 >
                     <span>Pending Offers</span>
                     <span
@@ -70,8 +73,8 @@
                 <button
                     type="button"
                     @click="tab = 'history'"
-                    :class="tab === 'history' ? 'bg-[#171717] text-[#FFD900]' : 'text-[#555555] hover:text-[#171717]'"
-                    class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition-colors"
+                    :class="tab === 'history' ? 'bg-[#171717] text-[#FFD900] shadow-xs' : 'text-[#555555] hover:text-[#171717] hover:bg-[#FFFBE6]'"
+                    class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition-all cursor-pointer"
                 >
                     <span>Offer History</span>
                     <span
@@ -82,8 +85,9 @@
                 </button>
             </div>
 
-            <div class="text-xs font-semibold text-[#777777]" x-show="lastSyncedAt" x-cloak>
-                Last updated: <span class="text-[#171717] font-bold" x-text="lastSyncedAt"></span>
+            <div class="inline-flex items-center gap-2 rounded-full bg-white border border-[#ECE8DE] px-3.5 py-1.5 text-xs font-semibold text-[#777777] shadow-xs" x-show="lastSyncedAt" x-cloak>
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                <span>Last updated: <strong class="text-[#171717]" x-text="lastSyncedAt"></strong></span>
             </div>
         </div>
 
@@ -134,7 +138,7 @@
         {{-- Offer Cards --}}
         <div x-show="filteredItems.length > 0" x-cloak class="space-y-4">
             <template x-for="item in filteredItems" :key="item.id">
-                <article class="rounded-[26px] bg-white border border-[#ECE8DE] p-5 sm:p-6 shadow-sm hover:border-[#171717]/25 transition-colors">
+                <article class="rounded-[28px] bg-white border border-[#EAE0C5] p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_16px_32px_-16px_rgba(23,23,23,0.1)] hover:-translate-y-0.5 hover:border-[#FFD900] hover:shadow-[0_8px_0_rgba(255,217,0,0.5),0_22px_40px_-16px_rgba(23,23,23,0.16)] transition-all">
                     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                         <div class="space-y-3 min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2.5">

@@ -3,23 +3,28 @@
         <x-delivery-toast model="toast" />
 
         {{-- Header --}}
-        <section class="rounded-[28px] bg-[#171717] text-white p-6 sm:p-7 shadow-huhu-card">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <p class="text-[11px] font-extrabold uppercase tracking-widest text-[#FFD900]">Operations Helpdesk</p>
-                    <h1 class="mt-1.5 font-display font-bold text-2xl sm:text-3xl tracking-tight text-white">
-                        Rider Support Tickets
+        <section class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#1D1D1D] via-[#151515] to-[#0E0E0E] text-white border border-[#FFD900]/25 p-6 sm:p-8 shadow-[0_7px_0_rgba(255,217,0,0.85),0_24px_48px_-16px_rgba(23,23,23,0.4)]">
+            <div class="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-64 h-64 rounded-full bg-[#FF665F]/10 blur-2xl"></div>
+
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                <div class="space-y-2 max-w-2xl">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFD900] px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#171717] shadow-xs">
+                        <span>Operations Helpdesk</span>
+                    </span>
+                    <h1 class="font-display font-bold text-3xl sm:text-4xl tracking-tight text-white">
+                        Rider <span class="text-[#FFD900]">Support Tickets</span>
                     </h1>
-                    <p class="mt-1 text-sm text-white/70 max-w-2xl">
+                    <p class="text-sm text-white/75 leading-relaxed">
                         Report trip issues, request vehicle or document updates, or follow up with operations support.
                     </p>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2.5">
+                <div class="rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10 p-2.5 flex flex-wrap items-center gap-2 shrink-0">
                     <button
                         type="button"
                         @click="openCreateModal()"
-                        class="inline-flex items-center gap-2 rounded-2xl bg-[#FFD900] hover:bg-[#f2ce00] text-[#171717] px-4 py-2.5 text-xs font-extrabold transition-colors"
+                        class="inline-flex items-center gap-2 rounded-xl bg-[#FFD900] hover:bg-[#FFE64D] text-[#171717] px-4 py-2.5 text-xs font-extrabold shadow-xs transition-all cursor-pointer"
                     >
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
@@ -31,7 +36,7 @@
                         type="button"
                         @click="load(true)"
                         :disabled="loading"
-                        class="inline-flex items-center gap-2 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white px-4 py-2.5 text-xs font-extrabold transition-colors disabled:opacity-60"
+                        class="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white px-4 py-2.5 text-xs font-extrabold transition-all disabled:opacity-60 cursor-pointer"
                     >
                         <span x-text="loading ? 'Refreshing...' : 'Refresh'"></span>
                     </button>
@@ -61,7 +66,7 @@
         {{-- Ticket List & Threads --}}
         <div x-show="tickets.length > 0" x-cloak class="space-y-4">
             <template x-for="ticket in tickets" :key="ticket.id">
-                <article class="rounded-[26px] bg-white border border-[#ECE8DE] p-5 sm:p-6 shadow-sm space-y-4">
+                <article class="rounded-[28px] bg-white border border-[#EAE0C5] p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_16px_32px_-16px_rgba(23,23,23,0.1)] hover:-translate-y-0.5 hover:border-[#FFD900] transition-all space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                         <div class="space-y-1">
                             <div class="flex flex-wrap items-center gap-2">

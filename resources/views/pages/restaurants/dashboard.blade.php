@@ -24,15 +24,15 @@
         {{-- =========================================================
              HERO SECTION
         ========================================================== --}}
-        <section class="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#FFE954] via-[#FFD900] to-[#FFC400] border-2 border-white shadow-huhu-soft p-6 sm:p-8">
-            <div class="pointer-events-none absolute -top-20 -right-20 w-64 h-64 rounded-full bg-white/30"></div>
-            <div class="pointer-events-none absolute -bottom-24 left-10 w-56 h-56 rounded-full bg-[#FF665F]/15"></div>
+        <section class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#FFF066] via-[#FFD900] to-[#F5B800] border-2 border-white/90 shadow-[0_7px_0_#D4A500,0_20px_40px_rgba(23,23,23,0.14)] p-6 sm:p-8">
+            <div class="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full bg-white/35 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-8 w-64 h-64 rounded-full bg-[#FF665F]/20 blur-2xl"></div>
 
             <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                <div class="space-y-2 max-w-2xl">
+                <div class="space-y-2.5 max-w-2xl">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="inline-flex items-center gap-2 rounded-full bg-[#171717] px-3.5 py-1 text-xs font-bold text-[#FFD900]">
-                            <span class="w-1.5 h-1.5 rounded-full bg-[#FF665F]" aria-hidden="true"></span>
+                        <span class="inline-flex items-center gap-2 rounded-full bg-[#171717] px-3.5 py-1 text-xs font-extrabold text-[#FFD900] shadow-sm">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#FF665F] animate-pulse" aria-hidden="true"></span>
                             <span>Restaurant Partner</span>
                         </span>
                         <x-restaurant-status-badge :status="$approvalStatus" :label="'Status: '.ucfirst($approvalStatus)" />
@@ -46,10 +46,10 @@
                     </p>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-3 shrink-0">
+                <div class="flex flex-wrap items-center gap-3 shrink-0 rounded-2xl bg-white/30 backdrop-blur-sm border border-white/50 p-2">
                     <a
                         href="{{ $ordersPageUrl }}"
-                        class="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] font-bold text-sm px-5 py-3 shadow-huhu-btn transition-all"
+                        class="inline-flex items-center justify-center gap-2 rounded-xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] font-extrabold text-sm px-5 py-3 shadow-[0_4px_0_#000] active:translate-y-0.5 transition-all"
                     >
                         <span>Live Orders</span>
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
@@ -58,7 +58,7 @@
                     </a>
                     <a
                         href="{{ $menuCreateUrl }}"
-                        class="inline-flex items-center justify-center gap-2 rounded-2xl bg-white hover:bg-[#FFFDF8] text-[#171717] font-bold text-sm px-5 py-3 border border-white/80 shadow-sm transition-all"
+                        class="inline-flex items-center justify-center gap-2 rounded-xl bg-white hover:bg-[#FFFDF8] text-[#171717] font-extrabold text-sm px-5 py-3 border border-white/90 shadow-[0_4px_0_rgba(23,23,23,0.12)] active:translate-y-0.5 transition-all"
                     >
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
@@ -93,32 +93,32 @@
                 </div>
             @endif
 
-            <div x-show="!loading && policyLoaded && !policyAccepted" x-cloak class="rounded-2xl bg-white border border-[#FFD900] p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div class="flex items-start gap-3">
-                    <span class="w-9 h-9 rounded-xl bg-[#FFFBE6] border border-[#FFD900] text-[#171717] inline-flex items-center justify-center shrink-0">
+            <div x-show="!loading && policyLoaded && !policyAccepted" x-cloak class="rounded-[24px] bg-gradient-to-r from-white to-[#FFFDF4] border border-[#FFD900] p-4 sm:p-5 shadow-[0_4px_0_rgba(255,217,0,0.35),0_10px_22px_rgba(23,23,23,0.05)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-start gap-3.5">
+                    <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#FFF4B8] to-[#FFD900] border border-white text-[#171717] inline-flex items-center justify-center shrink-0 shadow-xs">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                         </svg>
                     </span>
                     <div>
                         <div class="text-sm font-bold text-[#171717]">Merchant Content Policy Acceptance Required</div>
-                        <p class="text-xs text-[#777777] mt-0.5">Accept the current marketplace food-only policy before submitting or publishing menu items.</p>
+                        <p class="text-xs text-[#6B665D] mt-0.5">Accept the current marketplace food-only policy before submitting or publishing menu items.</p>
                     </div>
                 </div>
                 <button
                     type="button"
                     @click="policyModalOpen = true"
-                    class="shrink-0 rounded-xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] text-xs font-bold px-4 py-2.5 transition-colors"
+                    class="shrink-0 rounded-xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] text-xs font-extrabold px-4 py-2.5 shadow-[0_3px_0_#000] active:translate-y-0.5 transition-all"
                 >
                     Review &amp; Accept Policy
                 </button>
             </div>
 
-            <div x-show="!loading && !activeSubscription" x-cloak class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900] p-4 text-sm text-[#171717] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div x-show="!loading && !activeSubscription" x-cloak class="rounded-[24px] bg-gradient-to-r from-[#FFFBE6] to-[#FFFDF4] border border-[#FFD900] p-4 sm:p-5 text-sm text-[#171717] shadow-[0_4px_0_rgba(255,217,0,0.3),0_10px_22px_rgba(23,23,23,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                     <strong class="font-bold">No Active Subscription:</strong> Request and activate a plan to unlock branch creation and menu publishing quotas.
                 </div>
-                <a href="{{ $subscriptionsPageUrl }}" class="shrink-0 rounded-xl bg-[#171717] text-[#FFD900] text-xs font-bold px-4 py-2">
+                <a href="{{ $subscriptionsPageUrl }}" class="shrink-0 rounded-xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] text-xs font-extrabold px-4 py-2.5 shadow-[0_3px_0_#000] active:translate-y-0.5 transition-all">
                     View Plans
                 </a>
             </div>
@@ -148,58 +148,58 @@
              4 LIVE KPI CARDS
         ========================================================== --}}
         <section aria-label="Kitchen Overview Metrics" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <a href="{{ $ordersPageUrl }}" class="group rounded-[24px] bg-white border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-sm hover:shadow-huhu-soft transition-all">
+            <a href="{{ $ordersPageUrl }}" class="group rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                 <div class="flex items-center justify-between">
-                    <span class="w-10 h-10 rounded-xl bg-[#FFFBE6] border border-[#FFD900] text-[#171717] inline-flex items-center justify-center">
+                    <span class="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FFF4B8] to-[#FFD900] border border-white text-[#171717] inline-flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2"/>
                         </svg>
                     </span>
-                    <span x-show="!loading && activeOrdersCount > 0" x-cloak class="rounded-full bg-[#FFF2F1] text-[#D9382F] text-[11px] font-extrabold px-2.5 py-0.5" x-text="activeOrdersCount + ' active'"></span>
+                    <span x-show="!loading && activeOrdersCount > 0" x-cloak class="rounded-full bg-[#FFF2F1] border border-[#FF665F]/30 text-[#D9382F] text-[11px] font-extrabold px-2.5 py-0.5" x-text="activeOrdersCount + ' active'"></span>
                 </div>
                 <div class="mt-4 font-display font-bold text-2xl sm:text-3xl text-[#171717]">
                     <span x-show="loading" class="inline-block w-12 h-7 rounded-lg bg-[#FFFBE6] animate-pulse"></span>
                     <span x-show="!loading" x-cloak x-text="orders.length"></span>
                 </div>
-                <div class="text-xs font-semibold text-[#777777] mt-0.5">Total Orders</div>
+                <div class="text-xs font-bold uppercase tracking-wider text-[#7A746B] mt-1">Total Orders</div>
             </a>
 
-            <a href="{{ $menuPageUrl }}" class="group rounded-[24px] bg-white border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-sm hover:shadow-huhu-soft transition-all">
+            <a href="{{ $menuPageUrl }}" class="group rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                 <div class="flex items-center justify-between">
-                    <span class="w-10 h-10 rounded-xl bg-[#FFFBE6] border border-[#FFD900] text-[#171717] inline-flex items-center justify-center">
+                    <span class="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FFF4B8] to-[#FFD900] border border-white text-[#171717] inline-flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 11h16M5 11a7 7 0 0114 0M6 15h12a2 2 0 01-2 2H8a2 2 0 01-2-2z"/>
                         </svg>
                     </span>
-                    <span x-show="!loading" x-cloak class="text-[11px] font-bold text-emerald-700" x-text="approvedMenuCount + ' approved'"></span>
+                    <span x-show="!loading" x-cloak class="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700" x-text="approvedMenuCount + ' approved'"></span>
                 </div>
                 <div class="mt-4 font-display font-bold text-2xl sm:text-3xl text-[#171717]">
                     <span x-show="loading" class="inline-block w-12 h-7 rounded-lg bg-[#FFFBE6] animate-pulse"></span>
                     <span x-show="!loading" x-cloak x-text="menuItems.length"></span>
                 </div>
-                <div class="text-xs font-semibold text-[#777777] mt-0.5">Menu Items</div>
+                <div class="text-xs font-bold uppercase tracking-wider text-[#7A746B] mt-1">Menu Items</div>
             </a>
 
-            <a href="{{ $branchesPageUrl }}" class="group rounded-[24px] bg-white border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-sm hover:shadow-huhu-soft transition-all">
+            <a href="{{ $branchesPageUrl }}" class="group rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                 <div class="flex items-center justify-between">
-                    <span class="w-10 h-10 rounded-xl bg-[#FFFBE6] border border-[#FFD900] text-[#171717] inline-flex items-center justify-center">
+                    <span class="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FFF4B8] to-[#FFD900] border border-white text-[#171717] inline-flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
                         </svg>
                     </span>
-                    <span x-show="!loading" x-cloak class="text-[11px] font-bold text-emerald-700" x-text="onlineBranchesCount + ' online'"></span>
+                    <span x-show="!loading" x-cloak class="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700" x-text="onlineBranchesCount + ' online'"></span>
                 </div>
                 <div class="mt-4 font-display font-bold text-2xl sm:text-3xl text-[#171717]">
                     <span x-show="loading" class="inline-block w-12 h-7 rounded-lg bg-[#FFFBE6] animate-pulse"></span>
                     <span x-show="!loading" x-cloak x-text="branches.length"></span>
                 </div>
-                <div class="text-xs font-semibold text-[#777777] mt-0.5">Branches</div>
+                <div class="text-xs font-bold uppercase tracking-wider text-[#7A746B] mt-1">Branches</div>
             </a>
 
-            <a href="{{ $earningsPageUrl }}" class="group rounded-[24px] bg-white border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-sm hover:shadow-huhu-soft transition-all">
+            <a href="{{ $earningsPageUrl }}" class="group rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                 <div class="flex items-center justify-between">
-                    <span class="w-10 h-10 rounded-xl bg-[#FFFBE6] border border-[#FFD900] text-[#171717] inline-flex items-center justify-center">
+                    <span class="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#171717] to-[#2B2925] text-[#FFD900] inline-flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                         </svg>
@@ -210,7 +210,7 @@
                     <span x-show="loading" class="inline-block w-24 h-7 rounded-lg bg-[#FFFBE6] animate-pulse"></span>
                     <span x-show="!loading" x-cloak x-text="formatMoney(earnings.net_earnings)"></span>
                 </div>
-                <div class="text-xs font-semibold text-[#777777] mt-0.5">Net Earnings</div>
+                <div class="text-xs font-bold uppercase tracking-wider text-[#7A746B] mt-1">Net Earnings</div>
             </a>
         </section>
 
@@ -219,7 +219,7 @@
         ========================================================== --}}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {{-- Recent Orders --}}
-            <section class="lg:col-span-8 rounded-[26px] bg-white border border-[#ECE8DE] p-6 shadow-sm space-y-5">
+            <section class="lg:col-span-8 rounded-[28px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-6 shadow-[0_6px_0_rgba(232,224,204,0.85),0_14px_30px_rgba(23,23,23,0.06)] space-y-5">
                 <div class="flex items-center justify-between gap-4">
                     <div>
                         <div class="flex items-center gap-2">
@@ -286,7 +286,7 @@
 
             {{-- Right Column: Kitchen Readiness + Quick Actions --}}
             <aside class="lg:col-span-4 space-y-5">
-                <section class="rounded-[26px] bg-white border border-[#ECE8DE] p-6 shadow-sm space-y-4">
+                <section class="rounded-[28px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-6 shadow-[0_6px_0_rgba(232,224,204,0.85),0_14px_30px_rgba(23,23,23,0.06)] space-y-4">
                     <div>
                         <h2 class="font-display font-bold text-lg text-[#171717]">Kitchen Readiness</h2>
                         <p class="text-xs text-[#777777] mt-0.5">Requirements to publish menus and accept live orders.</p>
@@ -331,22 +331,23 @@
                     </ul>
                 </section>
 
-                <section class="rounded-[26px] bg-[#171717] text-white p-6 space-y-3">
-                    <h2 class="font-display font-bold text-lg text-[#FFD900]">Quick Actions</h2>
-                    <div class="grid grid-cols-1 gap-2 text-sm font-semibold">
-                        <a href="{{ $ordersPageUrl }}" class="flex items-center justify-between rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2.5 transition-colors">
+                <section class="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 space-y-3 shadow-[0_6px_0_rgba(255,217,0,0.22),0_16px_32px_rgba(23,23,23,0.16)]">
+                    <div class="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+                    <h2 class="relative z-10 font-display font-bold text-lg text-[#FFD900]">Quick Actions</h2>
+                    <div class="relative z-10 grid grid-cols-1 gap-2.5 text-sm font-semibold">
+                        <a href="{{ $ordersPageUrl }}" class="flex items-center justify-between rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 px-4 py-3 transition-all hover:translate-x-0.5">
                             <span>Manage Orders</span>
                             <svg class="w-4 h-4 text-[#FFD900]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
                         </a>
-                        <a href="{{ $menuPageUrl }}" class="flex items-center justify-between rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2.5 transition-colors">
+                        <a href="{{ $menuPageUrl }}" class="flex items-center justify-between rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 px-4 py-3 transition-all hover:translate-x-0.5">
                             <span>Manage Menu</span>
                             <svg class="w-4 h-4 text-[#FFD900]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
                         </a>
-                        <a href="{{ $branchesPageUrl }}" class="flex items-center justify-between rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2.5 transition-colors">
+                        <a href="{{ $branchesPageUrl }}" class="flex items-center justify-between rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 px-4 py-3 transition-all hover:translate-x-0.5">
                             <span>Manage Branches</span>
                             <svg class="w-4 h-4 text-[#FFD900]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
                         </a>
-                        <a href="{{ $earningsPageUrl }}" class="flex items-center justify-between rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2.5 transition-colors">
+                        <a href="{{ $earningsPageUrl }}" class="flex items-center justify-between rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 px-4 py-3 transition-all hover:translate-x-0.5">
                             <span>View Earnings</span>
                             <svg class="w-4 h-4 text-[#FFD900]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
                         </a>

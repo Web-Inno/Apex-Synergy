@@ -27,13 +27,13 @@
     tabindex="-1"
     x-ref="deliveryModalDialog"
     @keydown.escape.window="if ({{ $show }}) { {{ $closeExpr }} }"
-    class="fixed inset-0 z-[1100] flex items-end sm:items-center justify-center p-0 sm:p-4"
+    class="!mt-0 fixed inset-0 z-[1100] flex items-end sm:items-center justify-center p-0 sm:p-4"
 >
     <div
         x-show="{{ $show }}"
         x-transition.opacity.duration.150ms
         @click="{{ $closeExpr }}"
-        class="fixed inset-0 bg-[#171717]/60 backdrop-blur-xs"
+        class="fixed inset-0 bg-[#171717]/70 backdrop-blur-sm"
         aria-hidden="true"
     ></div>
 
@@ -46,13 +46,13 @@
         x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
         x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
         @click.stop
-        class="relative z-10 w-full {{ $widthClass }} bg-white rounded-t-[28px] sm:rounded-[28px] border border-[#ECE8DE] shadow-huhu-card flex flex-col max-h-[90vh] overflow-hidden"
+        class="relative z-10 w-full {{ $widthClass }} bg-white rounded-t-[30px] sm:rounded-[30px] border-2 border-[#FFD900]/75 shadow-[0_8px_0_rgba(23,23,23,0.9),0_32px_64px_-16px_rgba(23,23,23,0.45)] flex flex-col max-h-[90vh] overflow-hidden"
     >
-        <div class="px-6 py-5 border-b border-[#ECE8DE] flex items-start justify-between gap-4 shrink-0">
+        <div class="px-6 py-5 bg-gradient-to-r from-[#FFE954] via-[#FFD900] to-[#FFC400] border-b border-[#171717]/10 flex items-start justify-between gap-4 shrink-0">
             <div class="min-w-0">
                 <h2 class="font-display font-bold text-xl text-[#171717] leading-snug">{{ $title }}</h2>
                 @if ($description)
-                    <p class="mt-1 text-xs sm:text-sm text-[#777777] leading-relaxed">{{ $description }}</p>
+                    <p class="mt-1 text-xs sm:text-sm font-medium text-[#171717]/75 leading-relaxed">{{ $description }}</p>
                 @endif
             </div>
 
@@ -60,7 +60,7 @@
                 type="button"
                 @click="{{ $closeExpr }}"
                 aria-label="Close modal"
-                class="shrink-0 w-9 h-9 rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] hover:border-[#171717] text-[#171717] inline-flex items-center justify-center transition-colors"
+                class="shrink-0 w-9 h-9 rounded-full bg-white/85 hover:bg-white border border-white text-[#171717] inline-flex items-center justify-center shadow-xs transition-all cursor-pointer"
             >
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>

@@ -3,22 +3,27 @@
         <x-delivery-toast model="toast" />
 
         {{-- Header --}}
-        <section class="rounded-[28px] bg-[#171717] text-white p-6 sm:p-7 shadow-huhu-card">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div>
-                    <p class="text-[11px] font-extrabold uppercase tracking-widest text-[#FFD900]">Trip Execution & History</p>
-                    <h1 class="mt-1.5 font-display font-bold text-2xl sm:text-3xl tracking-tight text-white">
-                        My Deliveries
+        <section class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#1D1D1D] via-[#151515] to-[#0E0E0E] text-white border border-[#FFD900]/25 p-6 sm:p-8 shadow-[0_7px_0_rgba(255,217,0,0.85),0_24px_48px_-16px_rgba(23,23,23,0.4)]">
+            <div class="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-64 h-64 rounded-full bg-[#FF665F]/10 blur-2xl"></div>
+
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div class="space-y-2 max-w-2xl">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFD900] px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#171717] shadow-xs">
+                        <span>Trip Execution &amp; History</span>
+                    </span>
+                    <h1 class="font-display font-bold text-3xl sm:text-4xl tracking-tight text-white">
+                        My <span class="text-[#FFD900]">Deliveries</span>
                     </h1>
-                    <p class="mt-1 text-sm text-white/70 max-w-2xl">
+                    <p class="text-sm text-white/75 leading-relaxed">
                         Manage active pickups, update live trip milestones, and review your completed or failed delivery history.
                     </p>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2.5">
+                <div class="rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10 p-2.5 flex flex-wrap items-center gap-2 shrink-0">
                     <a
                         href="{{ route('rider.tracking') }}"
-                        class="inline-flex items-center gap-2 rounded-2xl bg-[#FFD900] hover:bg-[#f2ce00] text-[#171717] px-4 py-2.5 text-xs font-extrabold transition-colors"
+                        class="inline-flex items-center gap-2 rounded-xl bg-[#FFD900] hover:bg-[#FFE64D] text-[#171717] px-4 py-2.5 text-xs font-extrabold shadow-xs transition-all"
                     >
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
@@ -31,7 +36,7 @@
                         type="button"
                         @click="load(true)"
                         :disabled="loading"
-                        class="inline-flex items-center gap-2 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white px-4 py-2.5 text-xs font-extrabold transition-colors disabled:opacity-60"
+                        class="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white px-4 py-2.5 text-xs font-extrabold transition-all disabled:opacity-60 cursor-pointer"
                     >
                         <svg class="w-4 h-4" :class="loading ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
@@ -44,13 +49,13 @@
 
         {{-- Filter Tabs & Search --}}
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-1.5 rounded-2xl bg-white border border-[#ECE8DE] p-1.5 shadow-xs">
+            <div class="flex flex-wrap items-center gap-1.5 rounded-2xl bg-white border border-[#EAE0C5] p-1.5 shadow-[0_3px_0_rgba(232,224,204,0.8)]">
                 <template x-for="t in tabs" :key="t.key">
                     <button
                         type="button"
                         @click="activeTab = t.key"
-                        :class="activeTab === t.key ? 'bg-[#171717] text-[#FFD900]' : 'text-[#555555] hover:text-[#171717]'"
-                        class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-colors"
+                        :class="activeTab === t.key ? 'bg-[#171717] text-[#FFD900] shadow-xs' : 'text-[#555555] hover:text-[#171717] hover:bg-[#FFFBE6]'"
+                        class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all cursor-pointer"
                     >
                         <span x-text="t.label"></span>
                         <span
@@ -71,7 +76,7 @@
                     x-model.trim="search"
                     placeholder="Search order #, branch, address..."
                     aria-label="Search deliveries"
-                    class="w-full rounded-2xl bg-white border border-[#ECE8DE] focus:border-[#171717] focus:ring-0 pl-10 pr-4 py-2.5 text-xs font-semibold text-[#171717] placeholder:text-[#999999]"
+                    class="w-full rounded-2xl bg-white border border-[#EAE0C5] focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900] pl-10 pr-4 py-2.5 text-xs font-semibold text-[#171717] placeholder:text-[#999999] shadow-xs transition-all"
                 />
             </div>
         </div>
@@ -102,7 +107,7 @@
         {{-- Delivery Cards --}}
         <div x-show="filteredItems.length > 0" x-cloak class="space-y-4">
             <template x-for="delivery in filteredItems" :key="delivery.id">
-                <article class="rounded-[26px] bg-white border border-[#ECE8DE] p-5 sm:p-6 shadow-sm space-y-4">
+                <article class="rounded-[28px] bg-white border border-[#EAE0C5] p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_16px_32px_-16px_rgba(23,23,23,0.1)] hover:-translate-y-0.5 hover:border-[#FFD900] hover:shadow-[0_8px_0_rgba(255,217,0,0.5),0_22px_40px_-16px_rgba(23,23,23,0.16)] transition-all space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="flex flex-wrap items-center gap-2.5">
                             <span class="font-display font-bold text-lg text-[#171717]" x-text="delivery.order?.order_number || ('Delivery #' + delivery.id)"></span>
