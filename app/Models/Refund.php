@@ -18,6 +18,14 @@ class Refund extends Model
 
     public const STATUS_REJECTED = 'rejected';
 
+    public const TYPE_GENERAL = 'general';
+
+    public const TYPE_ITEM = 'item';
+
+    public const TYPE_DELIVERY_FEE = 'delivery_fee';
+
+    public const TYPE_SERVICE_FEE = 'service_fee';
+
     /**
      * @var list<string>
      */
@@ -28,11 +36,29 @@ class Refund extends Model
         self::STATUS_REJECTED,
     ];
 
+    /**
+     * @var list<string>
+     */
+    public const TYPES = [
+        self::TYPE_GENERAL,
+        self::TYPE_ITEM,
+        self::TYPE_DELIVERY_FEE,
+        self::TYPE_SERVICE_FEE,
+    ];
+
     protected $fillable = [
         'payment_id',
+        'order_item_id',
+        'refund_type',
+        'quantity',
         'amount',
+        'tax_refund_amount',
+        'restaurant_adjustment_amount',
+        'commission_adjustment_amount',
+        'allocation_snapshot',
         'reason',
         'status',
+        'requested_by',
         'processed_by',
         'processed_at',
     ];
@@ -41,6 +67,11 @@ class Refund extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'tax_refund_amount' => 'decimal:2',
+            'restaurant_adjustment_amount' => 'decimal:2',
+            'commission_adjustment_amount' => 'decimal:2',
+            'allocation_snapshot' => 'array',
+            'quantity' => 'integer',
             'processed_at' => 'datetime',
         ];
     }
@@ -53,6 +84,16 @@ class Refund extends Model
     public function processor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'processed_by');
+    }
+
+    public function requester(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requested_by');
+    }
+
+    public function orderItem(): BelongsTo
+    {
+        return $this->belongsTo(OrderItem::class);
     }
 
     public function canTransitionTo(string $status): bool

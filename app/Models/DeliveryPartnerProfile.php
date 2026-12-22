@@ -63,4 +63,9 @@ class DeliveryPartnerProfile extends Model
     {
         return $this->verification_status === 'approved';
     }
+
+    public function isAvailable(): bool
+    {
+        return $this->availability_status === 'available';
+    }
 }

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MenuItem extends Model
@@ -65,5 +66,10 @@ class MenuItem extends Model
     public function branchOverrides(): HasMany
     {
         return $this->hasMany(BranchMenuItem::class);
+    }
+
+    public function addonGroups(): BelongsToMany
+    {
+        return $this->belongsToMany(AddonGroup::class, 'menu_item_addon_group');
     }
 }

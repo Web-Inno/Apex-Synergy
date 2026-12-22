@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\FinancialTransaction;
 use App\Models\RestaurantProfile;
 use App\Services\AuditLogService;
+use App\Services\Finance\FinancialReconciliationService;
 use App\Services\Finance\FinancialReportingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -53,6 +54,21 @@ class FinancialReportController extends Controller
 
         return response()->json([
             'data' => $query->paginate(25),
+        ]);
+    }
+
+    public function reconciliation(Request $request, FinancialReconciliationService $reconciliation): JsonResponse
+    {
+        $validated = $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+        ]);
+
+        $from = isset($validated['from']) ? CarbonImmutable::parse($validated['from'])->startOfDay() : null;
+        $to = isset($validated['to']) ? CarbonImmutable::parse($validated['to'])->endOfDay() : null;
+
+        return response()->json([
+            'data' => $reconciliation->reconcile($from, $to),
         ]);
     }
 

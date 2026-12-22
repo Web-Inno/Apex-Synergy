@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class OrderItem extends Model
 {
@@ -18,6 +19,7 @@ class OrderItem extends Model
         'variant_name',
         'unit_price',
         'quantity',
+        'refunded_quantity',
         'addon_total',
         'line_total',
         'special_instructions',
@@ -28,6 +30,7 @@ class OrderItem extends Model
         return [
             'unit_price' => 'decimal:2',
             'quantity' => 'integer',
+            'refunded_quantity' => 'integer',
             'addon_total' => 'decimal:2',
             'line_total' => 'decimal:2',
         ];
@@ -46,5 +49,10 @@ class OrderItem extends Model
     public function variant(): BelongsTo
     {
         return $this->belongsTo(MenuItemVariant::class, 'menu_item_variant_id');
+    }
+
+    public function addons(): HasMany
+    {
+        return $this->hasMany(OrderItemAddon::class);
     }
 }

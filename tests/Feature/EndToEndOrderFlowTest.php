@@ -177,7 +177,7 @@ test('complete food ordering lifecycle works end to end across all four roles', 
         ->assertOk();
 
     $this->actingAs($bikerUser)
-        ->patchJson(route('delivery.deliveries.status', $deliveryId), ['status' => 'delivered'])
+        ->patchJson(route('delivery.deliveries.status', $deliveryId), ['status' => 'delivered', 'cash_collected' => 12000])
         ->assertOk()
         ->assertJsonPath('data.status', 'delivered')
         ->assertJsonPath('data.order.order_status', 'completed')

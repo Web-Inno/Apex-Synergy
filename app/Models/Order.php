@@ -106,6 +106,11 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function taxDetails(): HasMany
+    {
+        return $this->hasMany(OrderTaxDetail::class);
+    }
+
     public function statusHistories(): HasMany
     {
         return $this->hasMany(OrderStatusHistory::class);
