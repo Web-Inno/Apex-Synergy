@@ -24,6 +24,10 @@ class Voucher extends Model
         'maximum_discount',
         'usage_limit',
         'per_user_limit',
+        'claim_limit',
+        'per_customer_claim_limit',
+        'allow_multiple_customers',
+        'requires_claim',
         'funded_by',
         'restaurant_share_pct',
         'platform_share_pct',
@@ -33,6 +37,8 @@ class Voucher extends Model
         'starts_at',
         'expires_at',
         'is_active',
+        'is_revoked',
+        'allowed_payment_methods',
     ];
 
     protected function casts(): array
@@ -44,6 +50,10 @@ class Voucher extends Model
             'maximum_discount' => 'decimal:2',
             'usage_limit' => 'integer',
             'per_user_limit' => 'integer',
+            'claim_limit' => 'integer',
+            'per_customer_claim_limit' => 'integer',
+            'allow_multiple_customers' => 'boolean',
+            'requires_claim' => 'boolean',
             'restaurant_share_pct' => 'decimal:2',
             'platform_share_pct' => 'decimal:2',
             'sponsor_share_pct' => 'decimal:2',
@@ -51,6 +61,8 @@ class Voucher extends Model
             'starts_at' => 'datetime',
             'expires_at' => 'datetime',
             'is_active' => 'boolean',
+            'is_revoked' => 'boolean',
+            'allowed_payment_methods' => 'array',
         ];
     }
 
@@ -67,6 +79,11 @@ class Voucher extends Model
     public function usages(): HasMany
     {
         return $this->hasMany(VoucherUsage::class);
+    }
+
+    public function claims(): HasMany
+    {
+        return $this->hasMany(VoucherClaim::class);
     }
 
     public function calculateDiscount(float $subtotal): float

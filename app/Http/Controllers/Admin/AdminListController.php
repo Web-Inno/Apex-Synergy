@@ -9,12 +9,15 @@ use App\Models\RestaurantBranch;
 use App\Models\RestaurantProfile;
 use App\Models\RestaurantSubscription;
 use App\Models\User;
+use App\Services\RestaurantMarketplaceEligibilityService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminListController extends Controller
 {
@@ -31,7 +34,40 @@ class AdminListController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        $query = RestaurantProfile::query()
+        $baseQuery = RestaurantProfile::query();
+
+        if (! empty($filters['q']) && trim($filters['q']) !== '') {
+            $term = '%'.trim($filters['q']).'%';
+            $baseQuery->where(function (Builder $builder) use ($term): void {
+                $builder
+                    ->where('name', 'like', $term)
+                    ->orWhere('slug', 'like', $term)
+                    ->orWhere('phone', 'like', $term)
+                    ->orWhere('email', 'like', $term)
+                    ->orWhere('nrc_number', 'like', $term)
+                    ->orWhereHas('user', function (Builder $userQuery) use ($term): void {
+                        $userQuery
+                            ->where('name', 'like', $term)
+                            ->orWhere('email', 'like', $term)
+                            ->orWhere('phone', 'like', $term);
+                    });
+            });
+        }
+
+        $rawCounts = (clone $baseQuery)
+            ->selectRaw('approval_status, COUNT(*) as aggregate')
+            ->groupBy('approval_status')
+            ->pluck('aggregate', 'approval_status');
+
+        $counts = [
+            'all' => (int) $rawCounts->sum(),
+            'pending' => (int) ($rawCounts['pending'] ?? 0),
+            'approved' => (int) ($rawCounts['approved'] ?? 0),
+            'rejected' => (int) ($rawCounts['rejected'] ?? 0),
+            'suspended' => (int) ($rawCounts['suspended'] ?? 0),
+        ];
+
+        $query = (clone $baseQuery)
             ->select([
                 'id',
                 'user_id',
@@ -42,20 +78,184 @@ class AdminListController extends Controller
                 'cover_image',
                 'phone',
                 'email',
+                'nrc_number',
                 'commission_rate',
+                'commission_rate_override',
                 'approval_status',
                 'approved_by',
                 'approved_at',
                 'created_at',
                 'updated_at',
             ])
-            ->with('user:id,name,email,phone,status');
+            ->with('user:id,name,email,phone,status')
+            ->withCount(['branches', 'menuItems'])
+            ->when(
+                $filters['approval_status'] ?? null,
+                fn (Builder $builder, string $status) => $builder->where('approval_status', $status)
+            );
 
-        $this->applySearch($query, $filters['q'] ?? null, ['name', 'slug', 'phone', 'email']);
+        $paginator = $query->latest('id')->paginate($this->perPage($filters));
+        $paginator->getCollection()->transform(function (RestaurantProfile $restaurant): array {
+            $data = $restaurant->toArray();
+            $data['logo_url'] = $this->resolvePublicMediaUrl($restaurant->logo);
 
-        $query->when($filters['approval_status'] ?? null, fn (Builder $builder, string $status) => $builder->where('approval_status', $status));
+            return $data;
+        });
 
-        return $this->respond($query->latest('id')->paginate($this->perPage($filters)));
+        return $this->respond($paginator, ['counts' => $counts]);
+    }
+
+    public function showRestaurant(
+        Request $request,
+        RestaurantProfile $restaurant,
+        RestaurantMarketplaceEligibilityService $eligibility
+    ): JsonResponse|View {
+        $restaurant->load([
+            'user:id,name,email,phone,status,email_verified_at,phone_verified_at,last_login_at,created_at',
+            'approver:id,name,email',
+            'cuisineCategories:id,name,slug',
+            'branches' => fn ($q) => $q
+                ->select([
+                    'id',
+                    'restaurant_profile_id',
+                    'name',
+                    'slug',
+                    'phone',
+                    'email',
+                    'address',
+                    'city',
+                    'township',
+                    'landmark',
+                    'delivery_radius_km',
+                    'minimum_order_amount',
+                    'average_preparation_time',
+                    'is_main',
+                    'approval_status',
+                    'operating_status',
+                    'location_verification_status',
+                    'coverage_suspended',
+                    'approved_at',
+                    'created_at',
+                ])
+                ->orderByDesc('is_main')
+                ->latest('id'),
+            'activeSubscription.plan:id,name,slug,price,billing_cycle,is_lifetime',
+            'subscriptions' => fn ($q) => $q
+                ->with('plan:id,name,slug,price,billing_cycle,is_lifetime')
+                ->latest('id')
+                ->limit(5),
+            'policyAcceptances' => fn ($q) => $q
+                ->with('publicPage:id,slug,title,version')
+                ->latest('accepted_at')
+                ->limit(10),
+        ])->loadCount(['branches', 'menuCategories', 'menuItems']);
+
+        $payload = [
+            'id' => $restaurant->id,
+            'name' => $restaurant->name,
+            'slug' => $restaurant->slug,
+            'description' => $restaurant->description,
+            'logo_url' => $this->resolvePublicMediaUrl($restaurant->logo),
+            'cover_image_url' => $this->resolvePublicMediaUrl($restaurant->cover_image),
+            'phone' => $restaurant->phone,
+            'email' => $restaurant->email,
+            'nrc_number' => $restaurant->nrc_number,
+            'commission_rate' => $restaurant->commission_rate,
+            'commission_rate_override' => $restaurant->commission_rate_override,
+            'commission_override_approved_at' => $restaurant->commission_override_approved_at,
+            'approval_status' => $restaurant->approval_status,
+            'approved_at' => $restaurant->approved_at,
+            'approver' => $restaurant->approver ? [
+                'id' => $restaurant->approver->id,
+                'name' => $restaurant->approver->name,
+                'email' => $restaurant->approver->email,
+            ] : null,
+            'created_at' => $restaurant->created_at,
+            'updated_at' => $restaurant->updated_at,
+            'branches_count' => (int) ($restaurant->branches_count ?? 0),
+            'menu_categories_count' => (int) ($restaurant->menu_categories_count ?? 0),
+            'menu_items_count' => (int) ($restaurant->menu_items_count ?? 0),
+            'marketplace_eligible' => $eligibility->canAppearInMarketplace($restaurant),
+            'eligibility_failure_reason' => $eligibility->getEligibilityFailureReason($restaurant),
+            'user' => $restaurant->user ? [
+                'id' => $restaurant->user->id,
+                'name' => $restaurant->user->name,
+                'email' => $restaurant->user->email,
+                'phone' => $restaurant->user->phone,
+                'status' => $restaurant->user->status,
+                'email_verified_at' => $restaurant->user->email_verified_at,
+                'phone_verified_at' => $restaurant->user->phone_verified_at,
+                'last_login_at' => $restaurant->user->last_login_at,
+                'created_at' => $restaurant->user->created_at,
+            ] : null,
+            'documents' => [
+                'nrc_front' => $this->describeRestaurantDocument($restaurant, 'nrc_front', $restaurant->nrc_front_image),
+                'nrc_back' => $this->describeRestaurantDocument($restaurant, 'nrc_back', $restaurant->nrc_back_image),
+                'business_document' => $this->describeRestaurantDocument($restaurant, 'business_document', $restaurant->business_document),
+            ],
+            'cuisines' => $restaurant->cuisineCategories->map(fn ($cuisine) => [
+                'id' => $cuisine->id,
+                'name' => $cuisine->name,
+                'slug' => $cuisine->slug,
+            ])->values()->all(),
+            'branches' => $restaurant->branches->values()->all(),
+            'active_subscription' => $restaurant->activeSubscription,
+            'subscriptions' => $restaurant->subscriptions->values()->all(),
+            'policy_acceptances' => $restaurant->policyAcceptances->map(fn ($acceptance) => [
+                'id' => $acceptance->id,
+                'policy_version' => $acceptance->policy_version,
+                'accepted_at' => $acceptance->accepted_at,
+                'page_title' => $acceptance->publicPage?->title,
+                'page_slug' => $acceptance->publicPage?->slug,
+            ])->values()->all(),
+            'read_only' => true,
+        ];
+
+        if ($request->expectsJson()) {
+            return response()->json(['data' => $payload]);
+        }
+
+        return view('pages.admin.restaurants.show', [
+            'restaurantId' => $restaurant->id,
+            'restaurantData' => $payload,
+        ]);
+    }
+
+    public function restaurantDocument(Request $request, RestaurantProfile $restaurant, string $type): StreamedResponse
+    {
+        $columnMap = [
+            'nrc_front' => 'nrc_front_image',
+            'nrc_back' => 'nrc_back_image',
+            'business_document' => 'business_document',
+        ];
+
+        $column = $columnMap[$type] ?? null;
+        if (! $column) {
+            abort(404);
+        }
+
+        $path = $restaurant->{$column};
+        if (! is_string($path) || trim($path) === '') {
+            abort(404);
+        }
+
+        $disk = null;
+        if (Storage::disk('local')->exists($path)) {
+            $disk = 'local';
+        } elseif (Storage::disk('public')->exists($path)) {
+            $disk = 'public';
+        }
+
+        if (! $disk) {
+            abort(404);
+        }
+
+        $filename = basename($path);
+
+        return Storage::disk($disk)->response($path, $filename, [
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function branches(Request $request): JsonResponse|View
@@ -175,7 +375,7 @@ class AdminListController extends Controller
         }
 
         $filters = $request->validate([
-            'status' => ['nullable', 'string', Rule::in(['pending', 'active', 'cancelled', 'expired'])],
+            'status' => ['nullable', 'string', Rule::in(['pending', 'active', 'suspended', 'cancelled', 'expired'])],
             'restaurant_profile_id' => ['nullable', 'integer', 'exists:restaurant_profiles,id'],
             'subscription_plan_id' => ['nullable', 'integer', 'exists:subscription_plans,id'],
             'q' => ['nullable', 'string', 'max:100'],
@@ -186,7 +386,8 @@ class AdminListController extends Controller
         $query = RestaurantSubscription::query()
             ->with([
                 'restaurantProfile:id,name,slug,phone,email,approval_status',
-                'plan:id,name,slug,price,billing_cycle,is_lifetime,is_active',
+                'plan:id,name,slug,price,commission_rate,billing_cycle,is_lifetime,is_active',
+                'invoice:id,restaurant_subscription_id,invoice_number,amount,status,payment_method,payment_reference,paid_at',
             ]);
 
         if (! empty($filters['q'])) {
@@ -333,7 +534,10 @@ class AdminListController extends Controller
         return (int) ($filters['per_page'] ?? 15);
     }
 
-    private function respond(LengthAwarePaginator $paginator): JsonResponse
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function respond(LengthAwarePaginator $paginator, array $extra = []): JsonResponse
     {
         return response()->json([
             'data' => $paginator->items(),
@@ -351,6 +555,50 @@ class AdminListController extends Controller
                 'prev' => $paginator->previousPageUrl(),
                 'next' => $paginator->nextPageUrl(),
             ],
+            ...$extra,
         ]);
+    }
+
+    private function resolvePublicMediaUrl(?string $path): ?string
+    {
+        if (! is_string($path) || trim($path) === '') {
+            return null;
+        }
+
+        $trimmed = trim($path);
+
+        if (preg_match('/^(https?:\/\/|data:|\/)/i', $trimmed)) {
+            return $trimmed;
+        }
+
+        return '/storage/'.ltrim($trimmed, '/');
+    }
+
+    /**
+     * @return array{available: bool, exists: bool, url: ?string, is_pdf: bool, filename: ?string}
+     */
+    private function describeRestaurantDocument(RestaurantProfile $restaurant, string $type, ?string $path): array
+    {
+        if (! is_string($path) || trim($path) === '') {
+            return [
+                'available' => false,
+                'exists' => false,
+                'url' => null,
+                'is_pdf' => false,
+                'filename' => null,
+            ];
+        }
+
+        $exists = Storage::disk('local')->exists($path) || Storage::disk('public')->exists($path);
+        $filename = basename($path);
+        $isPdf = str_ends_with(strtolower($filename), '.pdf');
+
+        return [
+            'available' => true,
+            'exists' => $exists,
+            'url' => $exists ? route('admin.restaurants.document', ['restaurant' => $restaurant->id, 'type' => $type]) : null,
+            'is_pdf' => $isPdf,
+            'filename' => $filename,
+        ];
     }
 }

@@ -10,9 +10,12 @@ use App\Models\Delivery;
 use App\Models\DeliveryPartnerProfile;
 use App\Models\DeliveryRequest;
 use App\Models\Order;
+use App\Models\ServiceZone;
 use App\Notifications\OrderStatusNotification;
 use App\Services\AuditLogService;
 use App\Services\DeliveryDispatchService;
+use App\Services\DeliveryPricingService;
+use App\Services\LocationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -121,8 +124,11 @@ class DeliveryRequestController extends Controller
      * List pending offers for the authenticated partner.
      * Deliberately omits customer full address and phone prior to assignment.
      */
-    public function index(Request $request): JsonResponse|View
-    {
+    public function index(
+        Request $request,
+        LocationService $locationService,
+        DeliveryPricingService $deliveryPricing
+    ): JsonResponse|View {
         if (! $request->expectsJson()) {
             return view('pages.delivery.requests.index');
         }
@@ -130,29 +136,97 @@ class DeliveryRequestController extends Controller
         $profile = $request->user()?->deliveryPartnerProfile;
         abort_if(! $profile, 404, 'Delivery partner profile not found.');
 
+        $activeZones = ServiceZone::query()
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->get(['id', 'name', 'boundary']);
+
+        $baseEarning = (float) config('delivery.partner_compensation.base_earning', 1200.0);
+        $perKmRate = (float) config('delivery.partner_compensation.per_km_rate', 350.0);
+        $minPayout = (float) config('delivery.partner_compensation.minimum_payout', 1500.0);
+
         $requests = DeliveryRequest::query()
             ->where('delivery_partner_id', $profile->id)
             ->with([
-                'order:id,order_number,restaurant_branch_id,delivery_fee,order_status',
+                'order:id,order_number,restaurant_branch_id,delivery_fee,delivery_latitude,delivery_longitude,order_status',
                 'order.branch:id,name,address,city,township,latitude,longitude',
             ])
             ->latest('offered_at')
             ->get()
-            ->map(fn (DeliveryRequest $req) => [
-                'id' => $req->id,
-                'status' => $req->status,
-                'offered_at' => $req->offered_at?->toIso8601String(),
-                'expires_at' => $req->expires_at?->toIso8601String(),
-                'order' => [
-                    'id' => $req->order->id,
-                    'order_number' => $req->order->order_number,
-                    'delivery_fee' => (float) $req->order->delivery_fee,
-                    'order_status' => $req->order->order_status,
-                    'branch' => $req->order->branch,
-                ],
-            ]);
+            ->map(function (DeliveryRequest $req) use ($locationService, $deliveryPricing, $activeZones, $baseEarning, $perKmRate, $minPayout): array {
+                $branch = $req->order?->branch;
+                $orderLat = $req->order?->delivery_latitude;
+                $orderLng = $req->order?->delivery_longitude;
+
+                $distanceKm = null;
+                $zoneName = null;
+
+                if ($branch && $branch->latitude !== null && $branch->longitude !== null && $orderLat !== null && $orderLng !== null) {
+                    $distanceKm = round($locationService->distanceKm(
+                        (float) $branch->latitude,
+                        (float) $branch->longitude,
+                        (float) $orderLat,
+                        (float) $orderLng
+                    ), 2);
+
+                    $matchedZone = $activeZones->first(
+                        fn (ServiceZone $z) => $deliveryPricing->zoneContainsPoint($z->boundary ?? [], (float) $orderLat, (float) $orderLng)
+                    );
+                    $zoneName = $matchedZone?->name;
+                }
+
+                $estimatedEarning = $distanceKm !== null
+                    ? round(max($minPayout, $baseEarning + ($distanceKm * $perKmRate)), 2)
+                    : round($minPayout, 2);
+
+                return [
+                    'id' => $req->id,
+                    'status' => $req->status,
+                    'offered_at' => $req->offered_at?->toIso8601String(),
+                    'expires_at' => $req->expires_at?->toIso8601String(),
+                    'responded_at' => $req->responded_at?->toIso8601String(),
+                    'estimated_distance_km' => $distanceKm,
+                    'estimated_earning' => $estimatedEarning,
+                    'service_zone_name' => $zoneName,
+                    'order' => [
+                        'id' => $req->order->id,
+                        'order_number' => $req->order->order_number,
+                        'delivery_fee' => (float) $req->order->delivery_fee,
+                        'order_status' => $req->order->order_status,
+                        'branch' => $req->order->branch,
+                    ],
+                ];
+            });
 
         return response()->json(['data' => $requests]);
+    }
+
+    /**
+     * Read-only active service zones and rider compensation schedule for authenticated delivery partners.
+     */
+    public function serviceZones(): JsonResponse
+    {
+        $zones = ServiceZone::query()
+            ->where('is_active', true)
+            ->with([
+                'feeRules' => fn ($q) => $q
+                    ->where('is_active', true)
+                    ->orderBy('minimum_distance_km')
+                    ->orderBy('id'),
+            ])
+            ->orderBy('name')
+            ->get(['id', 'name', 'base_delivery_fee', 'is_active']);
+
+        return response()->json([
+            'data' => [
+                'compensation' => [
+                    'base_earning' => (float) config('delivery.partner_compensation.base_earning', 1200.0),
+                    'per_km_rate' => (float) config('delivery.partner_compensation.per_km_rate', 350.0),
+                    'minimum_payout' => (float) config('delivery.partner_compensation.minimum_payout', 1500.0),
+                ],
+                'zones' => $zones,
+            ],
+        ]);
     }
 
     public function respond(Request $request, DeliveryRequest $deliveryRequest): JsonResponse

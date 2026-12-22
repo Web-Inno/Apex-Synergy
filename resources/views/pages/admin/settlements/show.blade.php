@@ -37,8 +37,8 @@
 
             @if ($canManage)
                 <div x-show="settlement?.status === 'pending'" class="flex gap-2 pt-2">
-                    <button type="button" @click="process('processed')" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white">Mark Processed</button>
-                    <button type="button" @click="process('cancelled')" class="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white">Cancel Settlement</button>
+                    <button type="button" @click="process('processed')" :disabled="busyKey !== null" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">Mark Processed</button>
+                    <button type="button" @click="process('cancelled')" :disabled="busyKey !== null" class="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50">Cancel Settlement</button>
                 </div>
             @endif
         </div>

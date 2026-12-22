@@ -87,10 +87,10 @@
             </div>
 
             {{-- =========================================================
-                 HEADING + PILL SEARCH BAR + LOCATION FILTER
+                 HEADING + SINGLE-LINE SEARCH BAR, CATEGORY DROPDOWN & NEAR ME
             ========================================================== --}}
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-                <div>
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-7">
+                <div class="shrink-0">
                     <h1 class="font-display font-bold text-3xl sm:text-4xl tracking-tight text-[#171717]">
                         Restaurants
                     </h1>
@@ -99,11 +99,11 @@
                     </p>
                 </div>
 
-                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+                <div class="flex items-center gap-1.5 sm:gap-2.5 w-full lg:w-auto">
                     {{-- Pill Search Input --}}
-                    <div class="relative flex items-center flex-1 sm:w-80 lg:w-96">
+                    <div class="relative flex items-center flex-1 min-w-0 sm:w-64 lg:w-72 xl:w-80">
                         <label for="restaurant-search" class="sr-only">Search approved restaurants</label>
-                        <span class="pointer-events-none absolute left-4 text-[#888888]">
+                        <span class="pointer-events-none absolute left-3.5 sm:left-4 text-[#888888]">
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                             </svg>
@@ -114,17 +114,122 @@
                             x-model="searchQuery"
                             @input="onSearchInput()"
                             placeholder="Search restaurants or dishes..."
-                            class="w-full pl-11 pr-16 py-2.5 rounded-full bg-white border border-[#E6E2D8] focus:border-[#FFD900] focus:ring-2 focus:ring-[#FFD900]/40 text-sm font-medium text-[#171717] placeholder-[#999999] shadow-xs transition-all"
+                            class="w-full pl-9 sm:pl-11 pr-14 sm:pr-16 py-2.5 rounded-full bg-white border border-[#E6E2D8] focus:border-[#FFD900] focus:ring-2 focus:ring-[#FFD900]/40 text-xs sm:text-sm font-medium text-[#171717] placeholder-[#999999] shadow-xs transition-all"
                         />
                         <button
                             type="button"
                             x-show="isSearching"
                             x-cloak
                             @click="clearSearch()"
-                            class="absolute right-2.5 inline-flex items-center rounded-full bg-[#FFFBE6] hover:bg-[#FFD900] text-[#171717] font-bold text-[11px] px-2.5 py-1 transition-colors"
+                            class="absolute right-2 sm:right-2.5 inline-flex items-center rounded-full bg-[#FFFBE6] hover:bg-[#FFD900] text-[#171717] font-bold text-[11px] px-2 sm:px-2.5 py-1 transition-colors"
                         >
                             Clear
                         </button>
+                    </div>
+
+                    {{-- Combined Food Categories Dropdown Button --}}
+                    <div
+                        x-data="{
+                            categoryOpen: false,
+                            quickCategories: @js($quickKeywords),
+                            get activeCategoryLabel() {
+                                const q = (this.searchQuery || '').trim().toLowerCase();
+                                const found = this.quickCategories.find(c => c.value !== '' && c.value === q);
+                                return found ? found.label : 'Categories';
+                            },
+                            get hasActiveCategory() {
+                                const q = (this.searchQuery || '').trim().toLowerCase();
+                                return this.quickCategories.some(c => c.value !== '' && c.value === q);
+                            },
+                        }"
+                        @click.outside="categoryOpen = false"
+                        @keydown.escape.window="categoryOpen = false"
+                        class="relative shrink-0"
+                    >
+                        <button
+                            type="button"
+                            @click="categoryOpen = !categoryOpen"
+                            :aria-expanded="categoryOpen"
+                            aria-haspopup="listbox"
+                            :class="hasActiveCategory
+                                ? 'bg-[#FFD900] text-[#171717] border-[#FFD900] shadow-sm'
+                                : 'bg-white hover:bg-[#FFFBE6] text-[#171717] border-[#E6E2D8] hover:border-[#FFD900] shadow-xs'"
+                            class="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-full border font-bold text-xs sm:text-sm px-3 sm:px-4 py-2.5 whitespace-nowrap transition-all cursor-pointer"
+                        >
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+                            </svg>
+                            <span class="max-w-[92px] sm:max-w-[140px] truncate" x-text="activeCategoryLabel"></span>
+                            <svg
+                                :class="categoryOpen ? 'rotate-180' : ''"
+                                class="w-3.5 h-3.5 shrink-0 transition-transform duration-200"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                stroke-width="2.5"
+                                aria-hidden="true"
+                            >
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+
+                        {{-- Dropdown Options Panel --}}
+                        <div
+                            x-show="categoryOpen"
+                            x-cloak
+                            x-transition:enter="transition ease-out duration-150"
+                            x-transition:enter-start="opacity-0 -translate-y-1.5 scale-95"
+                            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                            x-transition:leave="transition ease-in duration-120"
+                            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                            x-transition:leave-end="opacity-0 -translate-y-1 scale-95"
+                            role="listbox"
+                            aria-label="Food categories"
+                            class="absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-[#ECE8DE] shadow-[0_14px_34px_-10px_rgba(23,23,23,0.18)] p-1.5 z-40"
+                        >
+                            @foreach ($quickKeywords as $chip)
+                                <button
+                                    type="button"
+                                    role="option"
+                                    @click="{{ $chip['value'] === '' ? 'clearSearch()' : 'setQuickFilter(' . \Illuminate\Support\Js::from($chip['value']) . ')' }}; categoryOpen = false"
+                                    :aria-selected="searchQuery.trim().toLowerCase() === @js($chip['value'])"
+                                    :class="(searchQuery.trim().toLowerCase() === @js($chip['value']))
+                                        ? 'bg-[#FFFBE6] text-[#171717] ring-1 ring-[#FFD900]/80'
+                                        : 'text-[#171717] hover:bg-[#FFFDF4]'"
+                                    class="w-full flex items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                                >
+                                    <span class="inline-flex items-center gap-2.5 min-w-0">
+                                        @if ($chip['icon'] === 'grid')
+                                            <svg class="w-4 h-4 shrink-0 text-[#171717]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                                        @elseif ($chip['icon'] === 'flame')
+                                            <svg class="w-4 h-4 shrink-0 text-[#FF665F]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"/></svg>
+                                        @elseif ($chip['icon'] === 'bowl')
+                                            <svg class="w-4 h-4 shrink-0 text-[#D99F00]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 11h16M5 11a7 7 0 0014 0M9 19h6"/></svg>
+                                        @elseif ($chip['icon'] === 'cup')
+                                            <svg class="w-4 h-4 shrink-0 text-[#D99F00]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8l-1 12H9L8 7zm4-4v4"/></svg>
+                                        @elseif ($chip['icon'] === 'leaf')
+                                            <svg class="w-4 h-4 shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 21c.5-4.5 2.5-8 7-10 4.5-2 7-5 7-8-3 0-6 .5-9 2.5S5 11 5 21z"/></svg>
+                                        @else
+                                            <svg class="w-4 h-4 shrink-0 text-[#D99F00]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                                        @endif
+                                        <span class="truncate">{{ $chip['label'] }}</span>
+                                    </span>
+
+                                    <svg
+                                        x-show="searchQuery.trim().toLowerCase() === @js($chip['value'])"
+                                        x-cloak
+                                        class="w-4 h-4 shrink-0 text-[#FF665F]"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                        stroke="currentColor"
+                                        stroke-width="2.6"
+                                        aria-hidden="true"
+                                    >
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                </button>
+                            @endforeach
+                        </div>
                     </div>
 
                     {{-- Location Filter Pill Button --}}
@@ -132,46 +237,15 @@
                         type="button"
                         @click="useMyLocation()"
                         :disabled="locationStatus === 'requesting' || loading"
-                        class="inline-flex items-center justify-center gap-2 rounded-full bg-white hover:bg-[#FFFBE6] border border-[#E6E2D8] hover:border-[#FFD900] disabled:opacity-50 text-[#171717] font-bold text-xs sm:text-sm px-4 py-2.5 shadow-xs transition-all shrink-0"
+                        class="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-full bg-white hover:bg-[#FFFBE6] border border-[#E6E2D8] hover:border-[#FFD900] disabled:opacity-50 text-[#171717] font-bold text-xs sm:text-sm px-3 sm:px-4 py-2.5 shadow-xs transition-all shrink-0 whitespace-nowrap"
                     >
-                        <svg class="w-4 h-4 text-[#FF665F]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <svg class="w-4 h-4 text-[#FF665F] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
                         </svg>
                         <span>Near Me</span>
                     </button>
                 </div>
-            </div>
-
-            {{-- =========================================================
-                 CATEGORY FILTER PILLS (Horizontal Pill Strip)
-            ========================================================== --}}
-            <div class="mb-7 flex items-center gap-2 overflow-x-auto pb-2">
-                @foreach ($quickKeywords as $chip)
-                    <button
-                        type="button"
-                        @click="{{ $chip['value'] === '' ? 'clearSearch()' : 'setQuickFilter(' . \Illuminate\Support\Js::from($chip['value']) . ')' }}"
-                        :class="(searchQuery.trim().toLowerCase() === @js($chip['value']))
-                            ? 'bg-[#FFD900] text-[#171717] border-[#FFD900] shadow-sm'
-                            : 'bg-white hover:bg-[#FFFBE6] text-[#171717] border-[#ECE8DE] hover:border-[#FFD900]'"
-                        class="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs sm:text-sm font-bold whitespace-nowrap transition-all shrink-0 cursor-pointer"
-                    >
-                        @if ($chip['icon'] === 'grid')
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
-                        @elseif ($chip['icon'] === 'flame')
-                            <svg class="w-4 h-4 text-[#FF665F]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"/></svg>
-                        @elseif ($chip['icon'] === 'bowl')
-                            <svg class="w-4 h-4 text-[#D99F00]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 11h16M5 11a7 7 0 0014 0M9 19h6"/></svg>
-                        @elseif ($chip['icon'] === 'cup')
-                            <svg class="w-4 h-4 text-[#D99F00]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8l-1 12H9L8 7zm4-4v4"/></svg>
-                        @elseif ($chip['icon'] === 'leaf')
-                            <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 21c.5-4.5 2.5-8 7-10 4.5-2 7-5 7-8-3 0-6 .5-9 2.5S5 11 5 21z"/></svg>
-                        @else
-                            <svg class="w-4 h-4 text-[#D99F00]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
-                        @endif
-                        <span>{{ $chip['label'] }}</span>
-                    </button>
-                @endforeach
             </div>
 
             {{-- Status / Count Strip --}}

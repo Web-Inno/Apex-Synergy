@@ -132,6 +132,131 @@
     }
 }
 
+@keyframes huhuFatFoodieTug {
+    0%, 100% {
+        transform: translateY(0px) scaleY(1);
+    }
+    50% {
+        transform: translateY(2px) scaleY(0.97) scaleX(1.02);
+    }
+}
+
+@keyframes huhuRopeVibrate {
+    0%, 100% {
+        transform: translateY(0px);
+    }
+    50% {
+        transform: translateY(-1.5px);
+    }
+}
+
+@keyframes huhuCardWalkBob {
+    0%, 100% {
+        transform: translateY(0px) rotate(-2.8deg);
+    }
+    25% {
+        transform: translateY(-7px) rotate(-1.2deg);
+    }
+    50% {
+        transform: translateY(0px) rotate(-2.4deg);
+    }
+    75% {
+        transform: translateY(-7px) rotate(-0.8deg);
+    }
+}
+
+@keyframes huhuWalkLegLeft {
+    0%, 100% {
+        transform: translateX(-8px) translateY(-4px) rotate(24deg);
+    }
+    25% {
+        transform: translateX(-2px) translateY(2px) rotate(6deg);
+    }
+    50% {
+        transform: translateX(9px) translateY(0px) rotate(-24deg);
+    }
+    75% {
+        transform: translateX(1px) translateY(-6px) rotate(2deg);
+    }
+}
+
+@keyframes huhuWalkLegRight {
+    0%, 100% {
+        transform: translateX(9px) translateY(0px) rotate(-24deg);
+    }
+    25% {
+        transform: translateX(1px) translateY(-6px) rotate(2deg);
+    }
+    50% {
+        transform: translateX(-8px) translateY(-4px) rotate(24deg);
+    }
+    75% {
+        transform: translateX(-2px) translateY(2px) rotate(6deg);
+    }
+}
+
+@keyframes huhuDustPuff {
+    0% {
+        opacity: 0;
+        transform: translate(0px, 0px) scale(0.45);
+    }
+    30% {
+        opacity: 0.85;
+        transform: translate(10px, -4px) scale(0.95);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(26px, -12px) scale(1.35);
+    }
+}
+
+@keyframes huhuEffortPop {
+    0%, 100% {
+        opacity: 0.35;
+        transform: scale(0.88) rotate(-6deg);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.12) rotate(4deg);
+    }
+}
+
+.huhu-fat-foodie-tug {
+    animation: huhuFatFoodieTug 0.44s ease-in-out infinite;
+    transform-origin: bottom center;
+}
+
+.huhu-rope-taut {
+    animation: huhuRopeVibrate 0.22s ease-in-out infinite;
+}
+
+.huhu-card-walking {
+    animation: huhuCardWalkBob 0.48s ease-in-out infinite;
+    transform-origin: center bottom;
+}
+
+.huhu-walk-leg-left {
+    animation: huhuWalkLegLeft 0.48s ease-in-out infinite;
+    transform-origin: top center;
+}
+
+.huhu-walk-leg-right {
+    animation: huhuWalkLegRight 0.48s ease-in-out infinite;
+    transform-origin: top center;
+}
+
+.huhu-dust-puff {
+    animation: huhuDustPuff 0.65s ease-out infinite;
+}
+
+.huhu-dust-puff-delayed {
+    animation: huhuDustPuff 0.65s ease-out 0.32s infinite;
+}
+
+.huhu-effort-pop {
+    animation: huhuEffortPop 0.42s ease-in-out infinite;
+}
+
 .huhu-steam {
     animation: huhuSteamRise 2.8s ease-in-out infinite;
 }
@@ -204,7 +329,15 @@
     .huhu-kid-reveal,
     .huhu-route-dash,
     .huhu-steam,
-    .huhu-steam-delayed {
+    .huhu-steam-delayed,
+    .huhu-fat-foodie-tug,
+    .huhu-rope-taut,
+    .huhu-card-walking,
+    .huhu-walk-leg-left,
+    .huhu-walk-leg-right,
+    .huhu-dust-puff,
+    .huhu-dust-puff-delayed,
+    .huhu-effort-pop {
         animation: none !important;
         transition: none !important;
     }

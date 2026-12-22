@@ -1,3 +1,13 @@
+import {
+    createEmptyBoundaryState,
+    createServiceZoneMapController,
+    detectOverlappingZones,
+    formatBoundarySummary,
+    parseStoredBoundary,
+    serializeBoundaryState,
+    validateBoundaryState,
+} from './service-zone-editor';
+
 const DEFAULT_PER_PAGE = 15;
 
 function csrfToken() {
@@ -33,13 +43,14 @@ function normalizeError(error) {
     };
 }
 
-async function request(method, url, { params, data } = {}) {
+async function request(method, url, { params, data, signal } = {}) {
     try {
         const response = await window.axios.request({
             method,
             url,
             params,
             data,
+            signal,
             headers: {
                 Accept: 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
@@ -49,6 +60,11 @@ async function request(method, url, { params, data } = {}) {
 
         return response.data;
     } catch (error) {
+        if (error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError' || error?.name === 'AbortError') {
+            const canceled = new Error('Request canceled');
+            canceled.canceled = true;
+            throw canceled;
+        }
         throw normalizeError(error);
     }
 }
@@ -454,7 +470,254 @@ export function adminApprovalList(config = {}) {
         canApprove: Boolean(config.canApprove),
 
         async setStatus(item, status) {
-            if (!this.canApprove) return;
+            if (!this.canApprove || !item?.id) return null;
+
+            const displayName = item.name || item.user?.name || `#${item.id}`;
+            const fieldLabel = this.statusField === 'verification_status' ? 'verification status' : 'approval status';
+            const confirmed = await (window.adminConfirm
+                ? window.adminConfirm({
+                    title: `${this.actionLabel}: ${displayName}`,
+                    message: `Set ${fieldLabel} to "${adminLabel(status)}"? This change is recorded in the audit log.`,
+                    confirmLabel: `Set ${adminLabel(status)}`,
+                    danger: ['rejected', 'suspended'].includes(status),
+                })
+                : Promise.resolve(window.confirm(`Set ${fieldLabel} to ${adminLabel(status)}?`)));
+
+            if (!confirmed) return null;
+
+            return this.mutate(
+                `approval-${item.id}`,
+                'patch',
+                this.actionUrlTemplate.replace('__ID__', item.id),
+                { [this.statusField]: status },
+                `${displayName} updated to ${adminLabel(status).toLowerCase()}.`
+            );
+        },
+
+        updateStatus(item, status) {
+            return this.setStatus(item, status);
+        },
+    };
+}
+
+function restaurantInitials(name) {
+    if (!name || typeof name !== 'string') return 'HH';
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'HH';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+export function adminRestaurants(config = {}) {
+    const base = adminApprovalList(config);
+    const initialFilters = { ...(config.filters || {}) };
+
+    return {
+        ...base,
+        detailUrlTemplate: config.detailUrlTemplate || '',
+        searchDebounceMs: Number(config.searchDebounceMs || 250),
+        searching: false,
+        searchTimer: null,
+        _requestSeq: 0,
+        _abortController: null,
+        statusCounts: {
+            all: 0,
+            pending: 0,
+            approved: 0,
+            rejected: 0,
+            suspended: 0,
+        },
+        reviewOpen: false,
+        reviewLoading: false,
+        reviewError: '',
+        selectedRestaurant: null,
+        _reviewRequestSeq: 0,
+
+        get hasActiveFilters() {
+            return Boolean(
+                String(this.filters.q || '').trim() !== '' ||
+                String(this.filters.approval_status || '').trim() !== ''
+            );
+        },
+
+        restaurantInitials,
+
+        detailPageUrl(item) {
+            if (!item?.id || !this.detailUrlTemplate) return '#';
+            return this.detailUrlTemplate.replace('__ID__', item.id);
+        },
+
+        onSearchInput() {
+            if (this.searchTimer) {
+                clearTimeout(this.searchTimer);
+            }
+            this.searchTimer = setTimeout(() => {
+                this.searchTimer = null;
+                this.appliedFilters = { ...this.filters };
+                this.fetchPage(1);
+            }, this.searchDebounceMs);
+        },
+
+        clearSearch() {
+            if (this.searchTimer) {
+                clearTimeout(this.searchTimer);
+                this.searchTimer = null;
+            }
+            this.filters.q = '';
+            return this.applyFilters();
+        },
+
+        setApprovalFilter(status) {
+            if (this.searchTimer) {
+                clearTimeout(this.searchTimer);
+                this.searchTimer = null;
+            }
+            this.filters.approval_status = status || '';
+            return this.applyFilters();
+        },
+
+        applyFilters() {
+            if (this.searchTimer) {
+                clearTimeout(this.searchTimer);
+                this.searchTimer = null;
+            }
+            this.appliedFilters = { ...this.filters };
+            this.feedback = '';
+            this.actionError = '';
+            this.actionErrors = {};
+            return this.fetchPage(1);
+        },
+
+        resetFilters() {
+            if (this.searchTimer) {
+                clearTimeout(this.searchTimer);
+                this.searchTimer = null;
+            }
+            this.filters = { ...initialFilters };
+            this.appliedFilters = { ...initialFilters };
+            this.feedback = '';
+            this.actionError = '';
+            this.actionErrors = {};
+            return this.fetchPage(1);
+        },
+
+        async fetchPage(page = 1) {
+            const seq = ++this._requestSeq;
+
+            if (this._abortController) {
+                this._abortController.abort();
+            }
+
+            const controller = new AbortController();
+            this._abortController = controller;
+
+            if (!this.loaded) {
+                this.loading = true;
+            }
+            this.searching = true;
+            this.loadError = '';
+
+            try {
+                const response = await adminHttp.get(this.endpoint, {
+                    params: this.buildParams(page),
+                    signal: controller.signal,
+                });
+
+                if (seq !== this._requestSeq) return;
+
+                this.items = Array.isArray(response?.data) ? response.data : [];
+
+                if (response?.counts && typeof response.counts === 'object') {
+                    this.statusCounts = {
+                        all: Number(response.counts.all ?? 0),
+                        pending: Number(response.counts.pending ?? 0),
+                        approved: Number(response.counts.approved ?? 0),
+                        rejected: Number(response.counts.rejected ?? 0),
+                        suspended: Number(response.counts.suspended ?? 0),
+                    };
+                }
+
+                const rawMeta = response?.meta || {};
+                const perPage = Number(rawMeta.per_page || this.perPage || DEFAULT_PER_PAGE);
+                const total = Number(rawMeta.total ?? this.items.length);
+                const lastPage = Number(
+                    rawMeta.last_page || Math.max(1, Math.ceil(total / Math.max(perPage, 1)))
+                );
+                const currentPage = Number(rawMeta.current_page || page);
+                const from = rawMeta.from ?? (total > 0 ? (currentPage - 1) * perPage + 1 : 0);
+                const to = rawMeta.to ?? Math.min(total, currentPage * perPage);
+
+                this.meta = {
+                    current_page: currentPage,
+                    per_page: perPage,
+                    last_page: lastPage,
+                    total,
+                    from,
+                    to,
+                };
+                this.page = currentPage;
+                this.syncUrl();
+            } catch (error) {
+                if (error?.canceled || seq !== this._requestSeq) return;
+                this.loadError = error.message || 'Unable to load restaurants.';
+                this.items = [];
+            } finally {
+                if (seq === this._requestSeq) {
+                    this.loading = false;
+                    this.searching = false;
+                    this.loaded = true;
+                    this._abortController = null;
+                }
+            }
+        },
+
+        goToPage(page) {
+            if (this.searching) return null;
+            const lastPage = Math.max(1, Number(this.meta.last_page || 1));
+            const target = Math.min(Math.max(1, Number(page) || 1), lastPage);
+            if (target === this.page) return null;
+            return this.fetchPage(target);
+        },
+
+        async openReview(item) {
+            if (!item?.id) return;
+            this.reviewOpen = true;
+            this.reviewError = '';
+            this.selectedRestaurant = { ...item, read_only: true };
+            document.body.classList.add('overflow-hidden');
+            await this.fetchRestaurantDetail(item.id);
+        },
+
+        async fetchRestaurantDetail(id) {
+            if (!id || !this.detailUrlTemplate) return;
+            const seq = ++this._reviewRequestSeq;
+            this.reviewLoading = true;
+            this.reviewError = '';
+
+            try {
+                const response = await adminHttp.get(
+                    this.detailUrlTemplate.replace('__ID__', id)
+                );
+                if (seq !== this._reviewRequestSeq) return;
+                this.selectedRestaurant = response?.data || this.selectedRestaurant;
+            } catch (error) {
+                if (seq !== this._reviewRequestSeq) return;
+                this.reviewError = error.message || 'Unable to load full restaurant details.';
+            } finally {
+                if (seq === this._reviewRequestSeq) {
+                    this.reviewLoading = false;
+                }
+            }
+        },
+
+        closeReview() {
+            this.reviewOpen = false;
+            this.reviewError = '';
+            document.body.classList.remove('overflow-hidden');
+        },
+
+        async setStatus(item, status) {
+            if (!this.canApprove || !item?.id) return;
 
             const displayName = item.name || item.user?.name || `#${item.id}`;
             const confirmed = await (window.adminConfirm
@@ -468,23 +731,210 @@ export function adminApprovalList(config = {}) {
 
             if (!confirmed) return;
 
-            await this.mutate(
+            const response = await this.mutate(
                 `approval-${item.id}`,
                 'patch',
                 this.actionUrlTemplate.replace('__ID__', item.id),
                 { [this.statusField]: status },
                 `${displayName} updated to ${adminLabel(status).toLowerCase()}.`
             );
+
+            if (response && this.reviewOpen && this.selectedRestaurant?.id === item.id) {
+                await this.fetchRestaurantDetail(item.id);
+            }
+        },
+    };
+}
+
+export function adminRestaurantShow(config = {}) {
+    return {
+        endpoint: config.endpoint,
+        approvalUrl: config.approvalUrl,
+        canApprove: Boolean(config.canApprove),
+        restaurant: config.initialData || null,
+        loading: false,
+        busyKey: null,
+        loadError: '',
+        feedback: '',
+        actionError: '',
+        actionErrors: {},
+
+        restaurantInitials,
+
+        async refresh() {
+            if (!this.endpoint) return;
+            this.loading = true;
+            this.loadError = '';
+
+            try {
+                const response = await adminHttp.get(this.endpoint);
+                this.restaurant = response?.data || this.restaurant;
+            } catch (error) {
+                this.loadError = error.message || 'Unable to refresh restaurant details.';
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        async setStatus(status) {
+            if (!this.canApprove || !this.restaurant?.id || this.busyKey) return;
+
+            const displayName = this.restaurant.name || `#${this.restaurant.id}`;
+            const confirmed = await (window.adminConfirm
+                ? window.adminConfirm({
+                    title: `Restaurant: ${displayName}`,
+                    message: `Set approval status to "${adminLabel(status)}"? This change is recorded in the audit log.`,
+                    confirmLabel: `Set ${adminLabel(status)}`,
+                    danger: ['rejected', 'suspended'].includes(status),
+                })
+                : Promise.resolve(window.confirm(`Set status to ${adminLabel(status)}?`)));
+
+            if (!confirmed) return;
+
+            this.busyKey = `approval-${this.restaurant.id}`;
+            this.feedback = '';
+            this.actionError = '';
+            this.actionErrors = {};
+
+            try {
+                await adminHttp.patch(this.approvalUrl, { approval_status: status });
+                this.feedback = `${displayName} updated to ${adminLabel(status).toLowerCase()}.`;
+                await this.refresh();
+            } catch (error) {
+                this.actionError = error.message || 'Unable to update approval status.';
+                this.actionErrors = error.errors || {};
+            } finally {
+                this.busyKey = null;
+            }
         },
     };
 }
 
 export function adminSubscriptions(config = {}) {
+    const emptyPlanForm = () => ({
+        name: '',
+        slug: '',
+        description: '',
+        price: '',
+        commission_rate: '15',
+        billing_cycle: 'monthly',
+        is_lifetime: false,
+        max_branches: '1',
+        max_menu_items: '',
+        is_active: true,
+        analytics_enabled: false,
+        promotional_tools_enabled: false,
+        priority_support: false,
+    });
+
     return {
         ...adminCollection(config),
         actionUrlTemplate: config.actionUrlTemplate,
+        plansEndpoint: config.plansEndpoint || '',
+        planStoreUrl: config.planStoreUrl || '',
+        planUpdateUrlTemplate: config.planUpdateUrlTemplate || '',
+        invoicesEndpoint: config.invoicesEndpoint || '',
+        invoicePayUrlTemplate: config.invoicePayUrlTemplate || '',
         canManage: Boolean(config.canManage),
+        canManagePlans: Boolean(config.canManagePlans),
+        canViewInvoices: Boolean(config.canViewInvoices),
+        canManagePayments: Boolean(config.canManagePayments),
+        activeTab: 'subscriptions',
+        subSearchTimer: null,
+        invoiceSearchTimer: null,
         statusForms: {},
+
+        // Activation modal state
+        activateModalOpen: false,
+        activatingItem: null,
+        activateForm: {
+            is_complimentary: false,
+            payment_method: 'bank_transfer',
+            payment_reference: '',
+            starts_at: '',
+            ends_at: '',
+            activation_reason: '',
+        },
+
+        // Plans tab state
+        plans: [],
+        plansLoading: false,
+        plansLoaded: false,
+        plansError: '',
+        planModalOpen: false,
+        editingPlanId: null,
+        planForm: emptyPlanForm(),
+
+        // Invoices tab state
+        invoices: [],
+        invoicesLoading: false,
+        invoicesLoaded: false,
+        invoicesError: '',
+        invoiceFilters: {
+            q: '',
+            status: '',
+        },
+        invoicesMeta: {
+            current_page: 1,
+            last_page: 1,
+            total: 0,
+            from: 0,
+            to: 0,
+        },
+        payModalOpen: false,
+        payingInvoice: null,
+        payForm: {
+            payment_method: 'bank_transfer',
+            payment_reference: '',
+        },
+
+        async afterInit() {
+            const url = new URL(window.location.href);
+            const tab = url.searchParams.get('tab');
+            if (tab === 'plans' && this.canManagePlans) {
+                this.activeTab = 'plans';
+            } else if (tab === 'invoices' && this.canViewInvoices) {
+                this.activeTab = 'invoices';
+            }
+
+            if (this.canManagePlans && this.plansEndpoint) {
+                await this.loadPlans();
+            }
+            if (this.activeTab === 'invoices' && this.canViewInvoices && this.invoicesEndpoint) {
+                await this.loadInvoices(1);
+            }
+        },
+
+        async switchTab(tab) {
+            if (tab === 'plans' && !this.canManagePlans) return;
+            if (tab === 'invoices' && !this.canViewInvoices) return;
+
+            this.activeTab = tab;
+            this.clearMessages();
+
+            const url = new URL(window.location.href);
+            if (tab === 'subscriptions') {
+                url.searchParams.delete('tab');
+            } else {
+                url.searchParams.set('tab', tab);
+            }
+            window.history.replaceState({}, '', url);
+
+            if (tab === 'plans' && !this.plansLoaded && this.plansEndpoint) {
+                await this.loadPlans();
+            }
+            if (tab === 'invoices' && !this.invoicesLoaded && this.invoicesEndpoint) {
+                await this.loadInvoices(1);
+            }
+        },
+
+        onSubSearchInput() {
+            if (this.subSearchTimer) clearTimeout(this.subSearchTimer);
+            this.subSearchTimer = setTimeout(() => {
+                this.subSearchTimer = null;
+                this.applyFilters();
+            }, 250);
+        },
 
         openStatusForm(item) {
             this.clearMessages();
@@ -500,6 +950,109 @@ export function adminSubscriptions(config = {}) {
 
         closeStatusForm(item) {
             this.statusForms = { ...this.statusForms, [item.id]: null };
+        },
+
+        openActivateModal(item) {
+            if (!this.canManage || !item?.id) return;
+            this.clearMessages();
+            this.activatingItem = item;
+            const alreadyPaid = item.invoice?.status === 'paid';
+            const isFree = Number(item.plan?.price || 0) <= 0;
+            this.activateForm = {
+                is_complimentary: Boolean(item.is_complimentary) || isFree,
+                payment_method: item.invoice?.payment_method || 'bank_transfer',
+                payment_reference: item.invoice?.payment_reference || '',
+                starts_at: '',
+                ends_at: '',
+                activation_reason: alreadyPaid ? 'Invoice already paid' : '',
+            };
+            this.activateModalOpen = true;
+        },
+
+        closeActivateModal() {
+            this.activateModalOpen = false;
+            this.activatingItem = null;
+        },
+
+        async submitActivation() {
+            if (!this.canManage || !this.activatingItem?.id) return;
+            const item = this.activatingItem;
+            const form = this.activateForm;
+            const alreadyPaid = item.invoice?.status === 'paid';
+            const isPaidPlan = Number(item.plan?.price || 0) > 0;
+
+            if (
+                isPaidPlan &&
+                !form.is_complimentary &&
+                !alreadyPaid &&
+                !String(form.payment_reference || '').trim()
+            ) {
+                this.reportLocalError(
+                    'Enter a verified payment reference or mark this activation as complimentary.'
+                );
+                return;
+            }
+
+            const payload = {
+                status: 'active',
+                is_complimentary: Boolean(form.is_complimentary),
+            };
+            if (form.payment_method) payload.payment_method = form.payment_method;
+            if (String(form.payment_reference || '').trim() !== '') {
+                payload.payment_reference = String(form.payment_reference).trim();
+            }
+            if (form.starts_at) payload.starts_at = form.starts_at;
+            if (form.ends_at) payload.ends_at = form.ends_at;
+            if (String(form.activation_reason || '').trim() !== '') {
+                payload.activation_reason = String(form.activation_reason).trim();
+            }
+
+            const name = item.restaurant_profile?.name || `Subscription #${item.id}`;
+            const response = await this.mutate(
+                `subscription-${item.id}`,
+                'patch',
+                this.actionUrlTemplate.replace('__ID__', item.id),
+                payload,
+                `${name} subscription activated.`
+            );
+
+            if (response) {
+                this.closeActivateModal();
+                if (this.invoicesLoaded) {
+                    await this.loadInvoices(this.invoicesMeta.current_page || 1);
+                }
+            }
+        },
+
+        async setStatus(item, status) {
+            if (!this.canManage || !item?.id) return null;
+
+            if (status === 'active') {
+                this.openActivateModal(item);
+                return null;
+            }
+
+            const name = item.restaurant_profile?.name || `Subscription #${item.id}`;
+
+            return this.mutate(
+                `subscription-${item.id}`,
+                'patch',
+                this.actionUrlTemplate.replace('__ID__', item.id),
+                { status },
+                `${name} subscription set to ${adminLabel(status).toLowerCase()}.`,
+                {
+                    confirm: {
+                        title: `Update subscription for ${name}`,
+                        message: `Set subscription status to "${adminLabel(status)}"? This immediately changes access for the restaurant.`,
+                        confirmLabel: `Set ${adminLabel(status)}`,
+                        danger: true,
+                    },
+                }
+            );
+        },
+
+        updateStatus(item, status) {
+            return this.setStatus(item, status);
         },
 
         async submitStatus(item) {
@@ -540,13 +1093,250 @@ export function adminSubscriptions(config = {}) {
                 this.closeStatusForm(item);
             }
         },
+
+        // --- Plans & Benefits CRUD ---
+        async loadPlans() {
+            if (!this.plansEndpoint) return;
+            this.plansLoading = true;
+            this.plansError = '';
+
+            try {
+                const response = await adminHttp.get(this.plansEndpoint);
+                this.plans = Array.isArray(response?.data) ? response.data : [];
+                this.plansLoaded = true;
+            } catch (error) {
+                this.plansError = error.message || 'Unable to load subscription plans.';
+                this.plans = [];
+            } finally {
+                this.plansLoading = false;
+            }
+        },
+
+        openCreatePlan() {
+            if (!this.canManagePlans) return;
+            this.clearMessages();
+            this.editingPlanId = null;
+            this.planForm = emptyPlanForm();
+            this.planModalOpen = true;
+        },
+
+        openEditPlan(plan) {
+            if (!this.canManagePlans || !plan?.id) return;
+            this.clearMessages();
+            this.editingPlanId = plan.id;
+            this.planForm = {
+                name: plan.name || '',
+                slug: plan.slug || '',
+                description: plan.description || '',
+                price: plan.price ?? '',
+                commission_rate: plan.commission_rate ?? '15',
+                billing_cycle: plan.billing_cycle || 'monthly',
+                is_lifetime: Boolean(plan.is_lifetime),
+                max_branches: plan.max_branches ?? '1',
+                max_menu_items: plan.max_menu_items ?? '',
+                is_active: Boolean(plan.is_active),
+                analytics_enabled: Boolean(plan.analytics_enabled),
+                promotional_tools_enabled: Boolean(plan.promotional_tools_enabled),
+                priority_support: Boolean(plan.priority_support),
+            };
+            this.planModalOpen = true;
+        },
+
+        closePlanModal() {
+            this.planModalOpen = false;
+            this.editingPlanId = null;
+        },
+
+        onPlanCycleChange() {
+            this.planForm.is_lifetime = this.planForm.billing_cycle === 'lifetime';
+        },
+
+        async savePlan() {
+            if (!this.canManagePlans || this.busyKey) return;
+
+            const form = this.planForm;
+            const payload = {
+                name: String(form.name || '').trim(),
+                description: String(form.description || '').trim() || null,
+                price: Number(form.price),
+                commission_rate: Number(form.commission_rate),
+                billing_cycle: form.billing_cycle,
+                is_lifetime: form.billing_cycle === 'lifetime' || Boolean(form.is_lifetime),
+                max_branches: Number(form.max_branches),
+                max_menu_items:
+                    form.max_menu_items === '' || form.max_menu_items === null
+                        ? null
+                        : Number(form.max_menu_items),
+                is_active: Boolean(form.is_active),
+                analytics_enabled: Boolean(form.analytics_enabled),
+                promotional_tools_enabled: Boolean(form.promotional_tools_enabled),
+                priority_support: Boolean(form.priority_support),
+            };
+
+            if (!this.editingPlanId && String(form.slug || '').trim() !== '') {
+                payload.slug = String(form.slug).trim();
+            }
+
+            const isEditing = Boolean(this.editingPlanId);
+            const url = isEditing
+                ? this.planUpdateUrlTemplate.replace('__ID__', this.editingPlanId)
+                : this.planStoreUrl;
+            const method = isEditing ? 'patch' : 'post';
+
+            this.busyKey = isEditing ? `plan-${this.editingPlanId}` : 'plan-create';
+            this.clearMessages();
+
+            try {
+                await adminHttp.request(method, url, { data: payload });
+                this.feedback = isEditing
+                    ? `Plan "${payload.name}" updated.`
+                    : `Plan "${payload.name}" created.`;
+                this.closePlanModal();
+                await this.loadPlans();
+            } catch (error) {
+                this.actionError = error.message || 'Unable to save subscription plan.';
+                this.actionErrors = error.errors || {};
+            } finally {
+                this.busyKey = null;
+            }
+        },
+
+        async togglePlanActive(plan) {
+            if (!this.canManagePlans || !plan?.id || this.busyKey) return;
+            const next = !plan.is_active;
+
+            const confirmed = await (window.adminConfirm
+                ? window.adminConfirm({
+                    title: `${next ? 'Activate' : 'Deactivate'} plan "${plan.name}"`,
+                    message: next
+                        ? 'Restaurants will be able to subscribe to this plan.'
+                        : 'Deactivating hides this plan from new subscriptions without affecting existing subscribers.',
+                    confirmLabel: next ? 'Activate plan' : 'Deactivate plan',
+                    danger: !next,
+                })
+                : Promise.resolve(window.confirm(`${next ? 'Activate' : 'Deactivate'} plan?`)));
+
+            if (!confirmed) return;
+
+            this.busyKey = `plan-toggle-${plan.id}`;
+            this.clearMessages();
+
+            try {
+                await adminHttp.patch(
+                    this.planUpdateUrlTemplate.replace('__ID__', plan.id),
+                    { is_active: next }
+                );
+                this.feedback = `Plan "${plan.name}" ${next ? 'activated' : 'deactivated'}.`;
+                await this.loadPlans();
+            } catch (error) {
+                this.actionError = error.message || 'Unable to update plan status.';
+                this.actionErrors = error.errors || {};
+            } finally {
+                this.busyKey = null;
+            }
+        },
+
+        // --- Invoices & Payments ---
+        async loadInvoices(page = 1) {
+            if (!this.invoicesEndpoint) return;
+            this.invoicesLoading = true;
+            this.invoicesError = '';
+
+            try {
+                const params = { page };
+                if (String(this.invoiceFilters.q || '').trim() !== '') {
+                    params.q = String(this.invoiceFilters.q).trim();
+                }
+                if (this.invoiceFilters.status) {
+                    params.status = this.invoiceFilters.status;
+                }
+
+                const response = await adminHttp.get(this.invoicesEndpoint, { params });
+                const paginated = response?.data || {};
+                this.invoices = Array.isArray(paginated.data) ? paginated.data : [];
+                this.invoicesMeta = {
+                    current_page: Number(paginated.current_page || 1),
+                    last_page: Number(paginated.last_page || 1),
+                    total: Number(paginated.total ?? this.invoices.length),
+                    from: Number(paginated.from || 0),
+                    to: Number(paginated.to || 0),
+                };
+                this.invoicesLoaded = true;
+            } catch (error) {
+                this.invoicesError = error.message || 'Unable to load subscription invoices.';
+                this.invoices = [];
+            } finally {
+                this.invoicesLoading = false;
+            }
+        },
+
+        onInvoiceSearchInput() {
+            if (this.invoiceSearchTimer) clearTimeout(this.invoiceSearchTimer);
+            this.invoiceSearchTimer = setTimeout(() => {
+                this.invoiceSearchTimer = null;
+                this.loadInvoices(1);
+            }, 250);
+        },
+
+        resetInvoiceFilters() {
+            this.invoiceFilters = { q: '', status: '' };
+            return this.loadInvoices(1);
+        },
+
+        openPayModal(invoice) {
+            if (!this.canManagePayments || !invoice?.id) return;
+            this.clearMessages();
+            this.payingInvoice = invoice;
+            this.payForm = {
+                payment_method: invoice.payment_method || 'bank_transfer',
+                payment_reference: invoice.payment_reference || '',
+            };
+            this.payModalOpen = true;
+        },
+
+        closePayModal() {
+            this.payModalOpen = false;
+            this.payingInvoice = null;
+        },
+
+        async submitMarkPaid() {
+            if (!this.canManagePayments || !this.payingInvoice?.id || this.busyKey) return;
+
+            const invoice = this.payingInvoice;
+            const payload = {};
+            if (this.payForm.payment_method) {
+                payload.payment_method = this.payForm.payment_method;
+            }
+            if (String(this.payForm.payment_reference || '').trim() !== '') {
+                payload.payment_reference = String(this.payForm.payment_reference).trim();
+            }
+
+            this.busyKey = `invoice-pay-${invoice.id}`;
+            this.clearMessages();
+
+            try {
+                await adminHttp.patch(
+                    this.invoicePayUrlTemplate.replace('__ID__', invoice.id),
+                    payload
+                );
+                this.feedback = `Invoice ${invoice.invoice_number || `#${invoice.id}`} marked as paid.`;
+                this.closePayModal();
+                await this.loadInvoices(this.invoicesMeta.current_page || 1);
+                await this.fetchPage(this.page);
+            } catch (error) {
+                this.actionError = error.message || 'Unable to mark invoice as paid.';
+                this.actionErrors = error.errors || {};
+            } finally {
+                this.busyKey = null;
+            }
+        },
     };
 }
 
 export function adminOrders(config = {}) {
     return {
         ...adminCollection(config),
-        canDispatch: Boolean(config.canDispatch),
+        canDispatch: Boolean(config.canDispatch ?? config.canAssign),
         canManagePayments: Boolean(config.canManagePayments),
         canRefundPayments: Boolean(config.canRefundPayments),
         assignUrlTemplate: config.assignUrlTemplate,
@@ -562,7 +1352,7 @@ export function adminOrders(config = {}) {
         orderActions: {},
 
         async afterInit() {
-            if (this.canDispatch) {
+            if (this.canDispatch && this.partnersEndpoint) {
                 await this.loadPartners();
             }
         },
@@ -803,21 +1593,402 @@ export function adminDashboard(config = {}) {
 }
 
 export function adminMenuModeration(config = {}) {
-    return {
-        ...adminCollection(config),
-        setStatusTemplate: config.setStatusTemplate,
-        canModerate: Boolean(config.canModerate),
-        reasons: {},
-        async moderate(item, status) {
-            if (!this.canModerate) return;
+    const defaultStatus = config.defaultStatus || '';
+    const initialFilters = {
+        q: '',
+        restaurant_profile_id: '',
+        moderation_status: defaultStatus,
+        menu_category_id: '',
+        is_available: '',
+        is_featured: '',
+        date_from: '',
+        date_to: '',
+        sort: 'newest',
+        ...(config.filters || {}),
+    };
 
-            const reason = String(this.reasons[item.id] || '').trim();
-            if (['rejected', 'suspended'].includes(status) && !reason) {
-                this.reportLocalError('A reason is required when rejecting or suspending a menu item.');
+    return {
+        ...adminCollection({ ...config, filters: initialFilters }),
+        setStatusTemplate: config.setStatusTemplate,
+        restaurantsEndpoint: config.restaurantsEndpoint || '',
+        canModerate: Boolean(config.canModerate),
+        defaultStatus,
+        searching: false,
+        searchTimer: null,
+        restaurantSearchTimer: null,
+        _requestSeq: 0,
+        _abortController: null,
+        counts: {
+            all: 0,
+            pending: 0,
+            approved: 0,
+            rejected: 0,
+            suspended: 0,
+        },
+        categories: [],
+        selectedRestaurant: null,
+        restaurantSearch: '',
+        restaurantDropdownOpen: false,
+        restaurantOptions: [],
+        restaurantLoading: false,
+        reasons: {},
+
+        // Detail drawer state
+        detailOpen: false,
+        selectedItem: null,
+
+        // Reject / Suspend reason modal state
+        reasonModalOpen: false,
+        reasonTargetItem: null,
+        reasonTargetStatus: 'rejected',
+        reasonText: '',
+
+        get hasActiveFilters() {
+            return Boolean(
+                String(this.filters.q || '').trim() !== '' ||
+                String(this.filters.restaurant_profile_id || '').trim() !== '' ||
+                String(this.filters.moderation_status || '').trim() !== '' ||
+                String(this.filters.menu_category_id || '').trim() !== '' ||
+                String(this.filters.is_available || '').trim() !== '' ||
+                String(this.filters.is_featured || '').trim() !== '' ||
+                String(this.filters.date_from || '').trim() !== '' ||
+                String(this.filters.date_to || '').trim() !== '' ||
+                (this.filters.sort && this.filters.sort !== 'newest')
+            );
+        },
+
+        get isRestaurantEmpty() {
+            return Boolean(
+                this.selectedRestaurant &&
+                Number(this.selectedRestaurant.menu_items_count ?? 0) === 0
+            );
+        },
+
+        get activeFilterChips() {
+            const chips = [];
+            if (this.selectedRestaurant) {
+                chips.push({ key: 'restaurant_profile_id', label: `Restaurant: ${this.selectedRestaurant.name}` });
+            }
+            if (this.filters.moderation_status) {
+                chips.push({ key: 'moderation_status', label: `Status: ${adminLabel(this.filters.moderation_status)}` });
+            }
+            if (String(this.filters.q || '').trim() !== '') {
+                chips.push({ key: 'q', label: `Search: "${String(this.filters.q).trim()}"` });
+            }
+            if (this.filters.menu_category_id) {
+                const cat = this.categories.find((c) => String(c.id) === String(this.filters.menu_category_id));
+                chips.push({ key: 'menu_category_id', label: `Category: ${cat?.name || '#' + this.filters.menu_category_id}` });
+            }
+            if (this.filters.is_available !== '') {
+                chips.push({
+                    key: 'is_available',
+                    label: this.filters.is_available === '1' ? 'Available only' : 'Unavailable only',
+                });
+            }
+            if (this.filters.is_featured !== '') {
+                chips.push({
+                    key: 'is_featured',
+                    label: this.filters.is_featured === '1' ? 'Featured only' : 'Not featured',
+                });
+            }
+            if (this.filters.date_from) {
+                chips.push({ key: 'date_from', label: `From: ${this.filters.date_from}` });
+            }
+            if (this.filters.date_to) {
+                chips.push({ key: 'date_to', label: `To: ${this.filters.date_to}` });
+            }
+            return chips;
+        },
+
+        removeFilterChip(key) {
+            if (key === 'restaurant_profile_id') {
+                return this.clearRestaurant();
+            }
+            this.filters[key] = '';
+            return this.applyFilters();
+        },
+
+        onSearchInput() {
+            if (this.searchTimer) clearTimeout(this.searchTimer);
+            this.searchTimer = setTimeout(() => {
+                this.searchTimer = null;
+                this.applyFilters();
+            }, 250);
+        },
+
+        setStatusFilter(status) {
+            if (this.searchTimer) {
+                clearTimeout(this.searchTimer);
+                this.searchTimer = null;
+            }
+            this.filters.moderation_status = status || '';
+            return this.applyFilters();
+        },
+
+        applyFilters() {
+            if (this.searchTimer) {
+                clearTimeout(this.searchTimer);
+                this.searchTimer = null;
+            }
+            this.appliedFilters = { ...this.filters };
+            this.feedback = '';
+            this.actionError = '';
+            this.actionErrors = {};
+            return this.fetchPage(1);
+        },
+
+        resetFilters() {
+            if (this.searchTimer) {
+                clearTimeout(this.searchTimer);
+                this.searchTimer = null;
+            }
+            this.filters = {
+                q: '',
+                restaurant_profile_id: '',
+                moderation_status: '',
+                menu_category_id: '',
+                is_available: '',
+                is_featured: '',
+                date_from: '',
+                date_to: '',
+                sort: 'newest',
+            };
+            this.appliedFilters = { ...this.filters };
+            this.selectedRestaurant = null;
+            this.restaurantSearch = '';
+            this.feedback = '';
+            this.actionError = '';
+            this.actionErrors = {};
+            return this.fetchPage(1);
+        },
+
+        async fetchPage(page = 1) {
+            const seq = ++this._requestSeq;
+            if (this._abortController) {
+                this._abortController.abort();
+            }
+            const controller = new AbortController();
+            this._abortController = controller;
+
+            if (!this.loaded) {
+                this.loading = true;
+            }
+            this.searching = true;
+            this.loadError = '';
+
+            try {
+                const response = await adminHttp.get(this.endpoint, {
+                    params: this.buildParams(page),
+                    signal: controller.signal,
+                });
+
+                if (seq !== this._requestSeq) return;
+
+                this.items = Array.isArray(response?.data) ? response.data : [];
+
+                if (response?.counts && typeof response.counts === 'object') {
+                    this.counts = {
+                        all: Number(response.counts.all ?? 0),
+                        pending: Number(response.counts.pending ?? 0),
+                        approved: Number(response.counts.approved ?? 0),
+                        rejected: Number(response.counts.rejected ?? 0),
+                        suspended: Number(response.counts.suspended ?? 0),
+                    };
+                }
+
+                if (Array.isArray(response?.categories)) {
+                    this.categories = response.categories;
+                }
+
+                if (response?.selected_restaurant) {
+                    this.selectedRestaurant = response.selected_restaurant;
+                } else if (!this.appliedFilters.restaurant_profile_id) {
+                    this.selectedRestaurant = null;
+                }
+
+                const rawMeta = response?.meta || {};
+                const perPage = Number(rawMeta.per_page || this.perPage || DEFAULT_PER_PAGE);
+                const total = Number(rawMeta.total ?? this.items.length);
+                const lastPage = Number(
+                    rawMeta.last_page || Math.max(1, Math.ceil(total / Math.max(perPage, 1)))
+                );
+                const currentPage = Number(rawMeta.current_page || page);
+                const from = rawMeta.from ?? (total > 0 ? (currentPage - 1) * perPage + 1 : 0);
+                const to = rawMeta.to ?? Math.min(total, currentPage * perPage);
+
+                this.meta = {
+                    current_page: currentPage,
+                    per_page: perPage,
+                    last_page: lastPage,
+                    total,
+                    from,
+                    to,
+                };
+                this.page = currentPage;
+                this.syncUrl();
+
+                if (this.detailOpen && this.selectedItem?.id) {
+                    const refreshed = this.items.find((i) => i.id === this.selectedItem.id);
+                    if (refreshed) {
+                        this.selectedItem = refreshed;
+                    }
+                }
+            } catch (error) {
+                if (error?.canceled || seq !== this._requestSeq) return;
+                this.loadError = error.message || 'Unable to load menu items.';
+                this.items = [];
+            } finally {
+                if (seq === this._requestSeq) {
+                    this.loading = false;
+                    this.searching = false;
+                    this.loaded = true;
+                    this._abortController = null;
+                }
+            }
+        },
+
+        goToPage(page) {
+            if (this.searching) return null;
+            const lastPage = Math.max(1, Number(this.meta.last_page || 1));
+            const target = Math.min(Math.max(1, Number(page) || 1), lastPage);
+            if (target === this.page) return null;
+            return this.fetchPage(target);
+        },
+
+        // --- Searchable Restaurant Picker ---
+        async openRestaurantDropdown() {
+            this.restaurantDropdownOpen = true;
+            if (this.restaurantOptions.length === 0) {
+                await this.fetchRestaurantOptions();
+            }
+        },
+
+        closeRestaurantDropdown() {
+            this.restaurantDropdownOpen = false;
+        },
+
+        onRestaurantSearchInput() {
+            this.restaurantDropdownOpen = true;
+            if (this.restaurantSearchTimer) clearTimeout(this.restaurantSearchTimer);
+            this.restaurantSearchTimer = setTimeout(() => {
+                this.restaurantSearchTimer = null;
+                this.fetchRestaurantOptions();
+            }, 200);
+        },
+
+        async fetchRestaurantOptions() {
+            if (!this.restaurantsEndpoint) return;
+            this.restaurantLoading = true;
+            try {
+                const params = { limit: 25 };
+                if (String(this.restaurantSearch || '').trim() !== '') {
+                    params.q = String(this.restaurantSearch).trim();
+                }
+                const response = await adminHttp.get(this.restaurantsEndpoint, { params });
+                this.restaurantOptions = Array.isArray(response?.data) ? response.data : [];
+            } catch (error) {
+                this.restaurantOptions = [];
+            } finally {
+                this.restaurantLoading = false;
+            }
+        },
+
+        selectRestaurant(restaurant) {
+            if (!restaurant?.id) return;
+            this.selectedRestaurant = restaurant;
+            this.filters.restaurant_profile_id = String(restaurant.id);
+            this.filters.menu_category_id = '';
+            this.restaurantSearch = restaurant.name || '';
+            this.restaurantDropdownOpen = false;
+            return this.applyFilters();
+        },
+
+        clearRestaurant() {
+            this.selectedRestaurant = null;
+            this.filters.restaurant_profile_id = '';
+            this.filters.menu_category_id = '';
+            this.restaurantSearch = '';
+            this.restaurantDropdownOpen = false;
+            return this.applyFilters();
+        },
+
+        // --- Detail Review Drawer ---
+        openDetail(item) {
+            if (!item) return;
+            this.selectedItem = item;
+            this.detailOpen = true;
+            document.body.classList.add('overflow-hidden');
+        },
+
+        closeDetail() {
+            this.detailOpen = false;
+            document.body.classList.remove('overflow-hidden');
+        },
+
+        // --- Moderation Actions ---
+        openReasonModal(item, status) {
+            if (!this.canModerate || !item?.id) return;
+            this.clearMessages();
+            this.reasonTargetItem = item;
+            this.reasonTargetStatus = status;
+            this.reasonText = item.moderation_reason || this.reasons[item.id] || '';
+            this.reasonModalOpen = true;
+        },
+
+        closeReasonModal() {
+            this.reasonModalOpen = false;
+            this.reasonTargetItem = null;
+            this.reasonText = '';
+        },
+
+        async submitReasonModeration() {
+            if (!this.canModerate || !this.reasonTargetItem?.id) return;
+            const reason = String(this.reasonText || '').trim();
+            if (!reason) {
+                this.reportLocalError('A moderation reason is required when rejecting or suspending a menu item.');
                 return;
             }
 
-            await this.mutate(
+            const item = this.reasonTargetItem;
+            const status = this.reasonTargetStatus;
+            const response = await this.mutate(
+                `moderate-${item.id}`,
+                'patch',
+                this.setStatusTemplate.replace('__ID__', item.id),
+                { status, reason },
+                `Menu item "${item.name}" marked ${adminLabel(status).toLowerCase()}.`,
+                {
+                    confirm: {
+                        title: `${adminLabel(status)} "${item.name}"`,
+                        message: `Set moderation status to "${adminLabel(status)}"? Customers will not be able to order this item.`,
+                        confirmLabel: `Confirm ${adminLabel(status)}`,
+                        danger: true,
+                    },
+                }
+            );
+
+            if (response) {
+                if (this.selectedItem?.id === item.id && response.data) {
+                    this.selectedItem = response.data;
+                }
+                this.closeReasonModal();
+            }
+        },
+
+        async moderate(item, status) {
+            if (!this.canModerate || !item?.id) return;
+
+            if (['rejected', 'suspended'].includes(status)) {
+                const inlineReason = String(this.reasons[item.id] || '').trim();
+                if (!inlineReason) {
+                    this.openReasonModal(item, status);
+                    return;
+                }
+            }
+
+            const reason = String(this.reasons[item.id] || '').trim();
+
+            const response = await this.mutate(
                 `moderate-${item.id}`,
                 'patch',
                 this.setStatusTemplate.replace('__ID__', item.id),
@@ -826,7 +1997,10 @@ export function adminMenuModeration(config = {}) {
                 {
                     confirm: {
                         title: `Moderate menu item: ${item.name}`,
-                        message: `Set moderation status to "${adminLabel(status)}"?`,
+                        message:
+                            status === 'approved'
+                                ? 'Approve this menu item so it can appear on the restaurant menu (and clear any prior moderation reason)?'
+                                : `Set moderation status to "${adminLabel(status)}"?`,
                         confirmLabel: `Set ${adminLabel(status)}`,
                         danger: status !== 'approved',
                     },
@@ -835,6 +2009,10 @@ export function adminMenuModeration(config = {}) {
                     },
                 }
             );
+
+            if (response && this.selectedItem?.id === item.id && response.data) {
+                this.selectedItem = response.data;
+            }
         },
     };
 }
@@ -867,13 +2045,35 @@ export function adminRefunds(config = {}) {
 }
 
 export function adminVouchers(config = {}) {
+    const emptyCreateForm = () => ({
+        code: '',
+        name: '',
+        discount_type: 'fixed',
+        discount_value: '',
+        minimum_order_amount: '',
+        maximum_discount: '',
+        usage_limit: '',
+        per_user_limit: '1',
+        claim_limit: '',
+        per_customer_claim_limit: '1',
+        allow_multiple_customers: true,
+        requires_claim: false,
+        funded_by: 'platform',
+        starts_at: '',
+        expires_at: '',
+        is_active: true,
+        restaurant_profile_id: '',
+    });
+
     return {
         endpoint: config.endpoint,
         storeUrl: config.storeUrl,
         updateUrlTemplate: config.updateUrlTemplate,
         deleteUrlTemplate: config.deleteUrlTemplate,
+        claimsUrlTemplate: config.claimsUrlTemplate || '',
         canManage: Boolean(config.canManage),
         items: [],
+        analytics: null,
         loading: true,
         loaded: false,
         loadError: '',
@@ -882,22 +2082,16 @@ export function adminVouchers(config = {}) {
         actionErrors: {},
         busyKey: null,
         createOpen: false,
-        createForm: {
-            code: '',
-            name: '',
-            discount_type: 'fixed',
-            discount_value: '',
-            minimum_order_amount: '',
-            maximum_discount: '',
-            usage_limit: '',
-            per_user_limit: '',
-            funded_by: 'platform',
-            starts_at: '',
-            expires_at: '',
-            is_active: true,
-            restaurant_profile_id: '',
-        },
-        editForms: {},
+        createForm: emptyCreateForm(),
+        editModalOpen: false,
+        editingItem: null,
+        editForm: null,
+
+        // Claims & Usage report modal
+        reportModalOpen: false,
+        reportLoading: false,
+        reportError: '',
+        reportData: null,
 
         async init() {
             await this.load();
@@ -910,6 +2104,7 @@ export function adminVouchers(config = {}) {
             try {
                 const response = await adminHttp.get(this.endpoint);
                 this.items = Array.isArray(response?.data) ? response.data : [];
+                this.analytics = response?.analytics || null;
             } catch (error) {
                 this.loadError = error.message || 'Unable to load vouchers.';
                 this.items = [];
@@ -927,6 +2122,7 @@ export function adminVouchers(config = {}) {
 
         buildCreatePayload() {
             const form = this.createForm;
+            const allowMultiple = Boolean(form.allow_multiple_customers);
             const payload = {
                 code: String(form.code || '').trim(),
                 name: String(form.name || '').trim(),
@@ -934,6 +2130,12 @@ export function adminVouchers(config = {}) {
                 discount_value: Number(form.discount_value),
                 funded_by: form.funded_by,
                 is_active: Boolean(form.is_active),
+                allow_multiple_customers: allowMultiple,
+                requires_claim: Boolean(form.requires_claim),
+                usage_limit: form.usage_limit === '' ? null : Number(form.usage_limit),
+                per_user_limit: form.per_user_limit === '' ? null : Number(form.per_user_limit),
+                claim_limit: !allowMultiple ? 1 : (form.claim_limit === '' ? null : Number(form.claim_limit)),
+                per_customer_claim_limit: form.per_customer_claim_limit === '' ? null : Number(form.per_customer_claim_limit),
             };
 
             if (form.minimum_order_amount !== '') {
@@ -941,12 +2143,6 @@ export function adminVouchers(config = {}) {
             }
             if (form.maximum_discount !== '') {
                 payload.maximum_discount = Number(form.maximum_discount);
-            }
-            if (form.usage_limit !== '') {
-                payload.usage_limit = Number(form.usage_limit);
-            }
-            if (form.per_user_limit !== '') {
-                payload.per_user_limit = Number(form.per_user_limit);
             }
             if (form.starts_at) payload.starts_at = form.starts_at;
             if (form.expires_at) payload.expires_at = form.expires_at;
@@ -966,21 +2162,7 @@ export function adminVouchers(config = {}) {
             try {
                 const response = await adminHttp.post(this.storeUrl, this.buildCreatePayload());
                 this.feedback = `Voucher ${response?.data?.code || ''} created.`;
-                this.createForm = {
-                    code: '',
-                    name: '',
-                    discount_type: 'fixed',
-                    discount_value: '',
-                    minimum_order_amount: '',
-                    maximum_discount: '',
-                    usage_limit: '',
-                    per_user_limit: '',
-                    funded_by: 'platform',
-                    starts_at: '',
-                    expires_at: '',
-                    is_active: true,
-                    restaurant_profile_id: '',
-                };
+                this.createForm = emptyCreateForm();
                 this.createOpen = false;
                 await this.load();
             } catch (error) {
@@ -993,30 +2175,44 @@ export function adminVouchers(config = {}) {
 
         openEdit(item) {
             this.resetMessages();
-            this.editForms = {
-                ...this.editForms,
-                [item.id]: {
-                    name: item.name || '',
-                    is_active: Boolean(item.is_active),
-                    usage_limit: item.usage_limit ?? '',
-                    expires_at: item.expires_at ? String(item.expires_at).slice(0, 16) : '',
-                },
+            this.editingItem = item;
+            this.editForm = {
+                name: item.name || '',
+                is_active: Boolean(item.is_active),
+                is_revoked: Boolean(item.is_revoked),
+                usage_limit: item.usage_limit ?? '',
+                per_user_limit: item.per_user_limit ?? '',
+                claim_limit: item.claim_limit ?? '',
+                per_customer_claim_limit: item.per_customer_claim_limit ?? '',
+                allow_multiple_customers: Boolean(item.allow_multiple_customers),
+                requires_claim: Boolean(item.requires_claim),
+                expires_at: item.expires_at ? String(item.expires_at).slice(0, 16) : '',
             };
+            this.editModalOpen = true;
         },
 
-        closeEdit(item) {
-            this.editForms = { ...this.editForms, [item.id]: null };
+        closeEdit() {
+            this.editModalOpen = false;
+            this.editingItem = null;
+            this.editForm = null;
         },
 
-        async updateVoucher(item) {
-            if (!this.canManage || this.busyKey) return;
-            const form = this.editForms[item.id];
-            if (!form) return;
+        async saveEdit() {
+            if (!this.canManage || this.busyKey || !this.editingItem || !this.editForm) return;
+            const item = this.editingItem;
+            const form = this.editForm;
+            const allowMultiple = Boolean(form.allow_multiple_customers);
 
             const payload = {
                 name: String(form.name || '').trim(),
                 is_active: Boolean(form.is_active),
+                is_revoked: Boolean(form.is_revoked),
                 usage_limit: form.usage_limit === '' ? null : Number(form.usage_limit),
+                per_user_limit: form.per_user_limit === '' ? null : Number(form.per_user_limit),
+                claim_limit: !allowMultiple ? 1 : (form.claim_limit === '' ? null : Number(form.claim_limit)),
+                per_customer_claim_limit: form.per_customer_claim_limit === '' ? null : Number(form.per_customer_claim_limit),
+                allow_multiple_customers: allowMultiple,
+                requires_claim: Boolean(form.requires_claim),
                 expires_at: form.expires_at ? form.expires_at : null,
             };
 
@@ -1026,7 +2222,7 @@ export function adminVouchers(config = {}) {
             try {
                 await adminHttp.patch(this.updateUrlTemplate.replace('__ID__', item.id), payload);
                 this.feedback = `Voucher ${item.code} updated.`;
-                this.closeEdit(item);
+                this.closeEdit();
                 await this.load();
             } catch (error) {
                 this.actionError = error.message || 'Unable to update voucher.';
@@ -1034,6 +2230,29 @@ export function adminVouchers(config = {}) {
             } finally {
                 this.busyKey = null;
             }
+        },
+
+        async openReport(item) {
+            if (!item?.id || !this.claimsUrlTemplate) return;
+            this.reportModalOpen = true;
+            this.reportLoading = true;
+            this.reportError = '';
+            this.reportData = null;
+
+            try {
+                const res = await adminHttp.get(this.claimsUrlTemplate.replace('__ID__', item.id));
+                this.reportData = res?.data || null;
+            } catch (error) {
+                this.reportError = error.message || 'Unable to load voucher claim & usage report.';
+            } finally {
+                this.reportLoading = false;
+            }
+        },
+
+        closeReport() {
+            this.reportModalOpen = false;
+            this.reportData = null;
+            this.reportError = '';
         },
 
         async deactivateVoucher(item) {
@@ -1302,12 +2521,20 @@ export function adminAuditLogs(config = {}) {
 }
 
 export function adminServiceZones(config = {}) {
-    const emptyCreateForm = () => ({
+    const mapCfg = config.mapConfig || {};
+    const defaultCenter = [
+        Number(mapCfg.defaultLat ?? 16.805),
+        Number(mapCfg.defaultLng ?? 96.15),
+    ];
+    const defaultZoom = Number(mapCfg.defaultZoom ?? 13);
+
+    const emptyZoneForm = () => ({
         name: '',
-        boundary: '',
         base_delivery_fee: '',
         is_active: true,
     });
+
+    const cloneState = (state) => JSON.parse(JSON.stringify(state));
 
     return {
         endpoint: config.endpoint,
@@ -1320,6 +2547,13 @@ export function adminServiceZones(config = {}) {
         feeStatusUrlTemplate: config.feeStatusUrlTemplate,
         feeDeleteUrlTemplate: config.feeDeleteUrlTemplate,
         canManage: Boolean(config.canManage),
+        mapConfig: {
+            defaultCenter,
+            defaultZoom,
+            tileUrl: mapCfg.tileUrl || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+            tileAttribution: mapCfg.tileAttribution || '&copy; OpenStreetMap contributors',
+            geocodeUrl: mapCfg.geocodeUrl || '/location/geocode/search',
+        },
         zones: [],
         loading: true,
         loaded: false,
@@ -1328,9 +2562,31 @@ export function adminServiceZones(config = {}) {
         actionError: '',
         actionErrors: {},
         busyKey: null,
-        createOpen: false,
-        createForm: emptyCreateForm(),
-        editForms: {},
+
+        // Unified visual Create / Edit Zone Modal state
+        editorOpen: false,
+        editingZoneId: null,
+        zoneForm: emptyZoneForm(),
+        boundaryState: createEmptyBoundaryState(defaultCenter),
+        boundaryHistory: [],
+        rectFirstCorner: null,
+        boundaryError: '',
+        tileWarning: '',
+        advancedOpen: false,
+        importJsonText: '',
+        importJsonError: '',
+        copyFeedback: '',
+
+        // Location search state inside editor
+        locationQuery: '',
+        locationResults: [],
+        locationSearching: false,
+        locationSearchTimer: null,
+
+        // Internal Leaflet controller (non-reactive ref)
+        _mapCtrl: null,
+
+        // Fee rule forms
         feeEditForms: {},
         newFeeForms: {},
 
@@ -1345,6 +2601,9 @@ export function adminServiceZones(config = {}) {
             try {
                 const response = await adminHttp.get(this.endpoint);
                 this.zones = Array.isArray(response?.data) ? response.data : [];
+                if (this._mapCtrl && this.editorOpen) {
+                    this._mapCtrl.renderExistingZones(this.zones, this.editingZoneId);
+                }
             } catch (error) {
                 this.loadError = error.message || 'Unable to load service zones.';
                 this.zones = [];
@@ -1358,17 +2617,341 @@ export function adminServiceZones(config = {}) {
             this.feedback = '';
             this.actionError = '';
             this.actionErrors = {};
+            this.boundaryError = '';
+            this.importJsonError = '';
         },
 
-        parseJsonBoundary(raw) {
-            if (!String(raw || '').trim()) {
-                throw new Error('Boundary JSON is required.');
+        get boundarySummary() {
+            return formatBoundarySummary(this.boundaryState);
+        },
+
+        get boundaryValidation() {
+            return validateBoundaryState(this.boundaryState);
+        },
+
+        get overlappingZones() {
+            return detectOverlappingZones(this.boundaryState, this.zones, this.editingZoneId);
+        },
+
+        get advancedJsonPreview() {
+            const serialized = serializeBoundaryState(this.boundaryState);
+            if (!serialized.ok) {
+                return '// Boundary incomplete: ' + serialized.error;
+            }
+            return JSON.stringify(serialized.payload, null, 2);
+        },
+
+        zoneSummary(zone) {
+            if (!zone?.boundary) return '—';
+            const parsed = parseStoredBoundary(zone.boundary, defaultCenter);
+            return formatBoundarySummary(parsed);
+        },
+
+        pushHistory() {
+            this.boundaryHistory = [
+                ...this.boundaryHistory.slice(-24),
+                cloneState(this.boundaryState),
+            ];
+        },
+
+        undoBoundary() {
+            if (this.boundaryHistory.length === 0) return;
+            const prev = this.boundaryHistory[this.boundaryHistory.length - 1];
+            this.boundaryHistory = this.boundaryHistory.slice(0, -1);
+            this.boundaryState = prev;
+            this.rectFirstCorner = null;
+            this.boundaryError = '';
+            this.syncMapShape();
+        },
+
+        clearBoundary() {
+            this.pushHistory();
+            const currentType = this.boundaryState.type;
+            this.boundaryState = {
+                ...createEmptyBoundaryState(defaultCenter),
+                type: currentType,
+            };
+            if (currentType === 'circle') {
+                this.boundaryState.circle = { lat: '', lng: '', radiusKm: 5 };
+            }
+            this.rectFirstCorner = null;
+            this.boundaryError = '';
+            this.syncMapShape();
+        },
+
+        setBoundaryType(type) {
+            if (!['polygon', 'circle', 'rectangle'].includes(type)) return;
+            if (this.boundaryState.type === type) return;
+            this.pushHistory();
+            this.boundaryState.type = type;
+            this.rectFirstCorner = null;
+            this.boundaryError = '';
+
+            if (type === 'circle' && (this.boundaryState.circle.lat === '' || this.boundaryState.circle.lng === '')) {
+                const c = this._mapCtrl?.map?.getCenter();
+                this.boundaryState.circle = {
+                    lat: c ? Number(c.lat.toFixed(6)) : defaultCenter[0],
+                    lng: c ? Number(c.lng.toFixed(6)) : defaultCenter[1],
+                    radiusKm: Number(this.boundaryState.circle.radiusKm) > 0 ? Number(this.boundaryState.circle.radiusKm) : 5,
+                };
             }
 
+            this.syncMapShape();
+        },
+
+        useCurrentMapBoundsForRect() {
+            if (!this._mapCtrl) return;
+            this.pushHistory();
+            const bounds = this._mapCtrl.getCurrentBounds();
+            const latPad = (bounds.maxLat - bounds.minLat) * 0.15;
+            const lngPad = (bounds.maxLng - bounds.minLng) * 0.15;
+            this.boundaryState.type = 'rectangle';
+            this.boundaryState.rect = {
+                minLat: Number((bounds.minLat + latPad).toFixed(6)),
+                maxLat: Number((bounds.maxLat - latPad).toFixed(6)),
+                minLng: Number((bounds.minLng + lngPad).toFixed(6)),
+                maxLng: Number((bounds.maxLng - lngPad).toFixed(6)),
+            };
+            this.rectFirstCorner = null;
+            this.boundaryError = '';
+            this.syncMapShape();
+        },
+
+        removePolygonVertex(index) {
+            if (!Array.isArray(this.boundaryState.vertices)) return;
+            this.pushHistory();
+            this.boundaryState.vertices = this.boundaryState.vertices.filter((_, idx) => idx !== index);
+            this.boundaryError = '';
+            this.syncMapShape();
+        },
+
+        onBoundaryFieldInput() {
+            this.boundaryError = '';
+            this.syncMapShape();
+        },
+
+        syncMapShape() {
+            if (!this._mapCtrl) return;
+            this._mapCtrl.renderActiveShape(this.boundaryState, {
+                rectFirstCorner: this.rectFirstCorner,
+                onMoveVertex: (idx, lat, lng) => {
+                    this.pushHistory();
+                    const next = [...this.boundaryState.vertices];
+                    next[idx] = [lat, lng];
+                    this.boundaryState.vertices = next;
+                    this.boundaryError = '';
+                    this.syncMapShape();
+                },
+                onRemoveVertex: (idx) => {
+                    this.removePolygonVertex(idx);
+                },
+                onMoveCircleCenter: (lat, lng) => {
+                    this.pushHistory();
+                    this.boundaryState.circle = {
+                        ...this.boundaryState.circle,
+                        lat,
+                        lng,
+                    };
+                    this.boundaryError = '';
+                    this.syncMapShape();
+                },
+                onDragRectCorner: (corner, lat, lng) => {
+                    this.pushHistory();
+                    const r = this.boundaryState.rect;
+                    const otherLat = corner === 'sw' ? Number(r.maxLat) : Number(r.minLat);
+                    const otherLng = corner === 'sw' ? Number(r.maxLng) : Number(r.minLng);
+                    this.boundaryState.rect = {
+                        minLat: Math.min(lat, otherLat),
+                        maxLat: Math.max(lat, otherLat),
+                        minLng: Math.min(lng, otherLng),
+                        maxLng: Math.max(lng, otherLng),
+                    };
+                    this.boundaryError = '';
+                    this.syncMapShape();
+                },
+            });
+        },
+
+        handleMapClick(lat, lng) {
+            this.boundaryError = '';
+
+            if (this.boundaryState.type === 'polygon') {
+                this.pushHistory();
+                this.boundaryState.vertices = [...(this.boundaryState.vertices || []), [lat, lng]];
+                this.syncMapShape();
+                return;
+            }
+
+            if (this.boundaryState.type === 'circle') {
+                this.pushHistory();
+                this.boundaryState.circle = {
+                    ...this.boundaryState.circle,
+                    lat,
+                    lng,
+                    radiusKm: Number(this.boundaryState.circle.radiusKm) > 0 ? Number(this.boundaryState.circle.radiusKm) : 5,
+                };
+                this.syncMapShape();
+                return;
+            }
+
+            if (this.boundaryState.type === 'rectangle') {
+                if (!this.rectFirstCorner) {
+                    this.rectFirstCorner = [lat, lng];
+                    this.syncMapShape();
+                } else {
+                    this.pushHistory();
+                    const [lat1, lng1] = this.rectFirstCorner;
+                    this.boundaryState.rect = {
+                        minLat: Math.min(lat1, lat),
+                        maxLat: Math.max(lat1, lat),
+                        minLng: Math.min(lng1, lng),
+                        maxLng: Math.max(lng1, lng),
+                    };
+                    this.rectFirstCorner = null;
+                    this.syncMapShape();
+                }
+            }
+        },
+
+        mountMap(containerEl) {
+            if (!containerEl) return;
+            if (this._mapCtrl) {
+                this._mapCtrl.destroy();
+                this._mapCtrl = null;
+            }
+
+            this.tileWarning = '';
+            this._mapCtrl = createServiceZoneMapController({
+                container: containerEl,
+                tileUrl: this.mapConfig.tileUrl,
+                tileAttribution: this.mapConfig.tileAttribution,
+                defaultCenter: this.mapConfig.defaultCenter,
+                defaultZoom: this.mapConfig.defaultZoom,
+                onMapClick: (lat, lng) => this.handleMapClick(lat, lng),
+                onTileError: (message) => {
+                    this.tileWarning = message;
+                },
+            });
+
+            this._mapCtrl.renderExistingZones(this.zones, this.editingZoneId);
+            this.syncMapShape();
+            this._mapCtrl.fitToState(this.boundaryState);
+            this._mapCtrl.invalidateSize();
+        },
+
+        openCreate() {
+            if (!this.canManage) return;
+            this.resetMessages();
+            this.editingZoneId = null;
+            this.zoneForm = emptyZoneForm();
+            this.boundaryState = createEmptyBoundaryState(defaultCenter);
+            this.boundaryHistory = [];
+            this.rectFirstCorner = null;
+            this.advancedOpen = false;
+            this.importJsonText = '';
+            this.locationQuery = '';
+            this.locationResults = [];
+            this.editorOpen = true;
+            document.body.classList.add('overflow-hidden');
+            this.$nextTick(() => this.mountMap(this.$refs.zoneBoundaryMap));
+        },
+
+        openEdit(zone) {
+            if (!this.canManage || !zone?.id) return;
+            this.resetMessages();
+            this.editingZoneId = zone.id;
+            this.zoneForm = {
+                name: zone.name || '',
+                base_delivery_fee: zone.base_delivery_fee ?? '',
+                is_active: Boolean(zone.is_active),
+            };
+            this.boundaryState = parseStoredBoundary(zone.boundary, defaultCenter);
+            this.boundaryHistory = [];
+            this.rectFirstCorner = null;
+            this.advancedOpen = false;
+            this.importJsonText = '';
+            this.locationQuery = '';
+            this.locationResults = [];
+            this.editorOpen = true;
+            document.body.classList.add('overflow-hidden');
+            this.$nextTick(() => this.mountMap(this.$refs.zoneBoundaryMap));
+        },
+
+        closeEditor() {
+            this.editorOpen = false;
+            this.editingZoneId = null;
+            this.rectFirstCorner = null;
+            this.locationResults = [];
+            document.body.classList.remove('overflow-hidden');
+            if (this._mapCtrl) {
+                this._mapCtrl.destroy();
+                this._mapCtrl = null;
+            }
+        },
+
+        onLocationSearchInput() {
+            if (this.locationSearchTimer) clearTimeout(this.locationSearchTimer);
+            const q = String(this.locationQuery || '').trim();
+            if (q.length < 2) {
+                this.locationResults = [];
+                return;
+            }
+            this.locationSearchTimer = setTimeout(async () => {
+                this.locationSearching = true;
+                try {
+                    const res = await adminHttp.get(this.mapConfig.geocodeUrl, { params: { q } });
+                    this.locationResults = Array.isArray(res?.data) ? res.data : [];
+                } catch (error) {
+                    this.locationResults = [];
+                } finally {
+                    this.locationSearching = false;
+                }
+            }, 350);
+        },
+
+        selectLocationResult(item) {
+            if (!item || !this._mapCtrl) return;
+            this._mapCtrl.panTo(item.latitude, item.longitude, 14);
+            this.locationQuery = item.display_name || item.name || this.locationQuery;
+            this.locationResults = [];
+        },
+
+        importAdvancedJson() {
+            this.importJsonError = '';
+            const raw = String(this.importJsonText || '').trim();
+            if (!raw) {
+                this.importJsonError = 'Paste valid boundary JSON before importing.';
+                return;
+            }
             try {
-                return JSON.parse(raw);
+                const parsedJson = JSON.parse(raw);
+                const nextState = parseStoredBoundary(parsedJson, defaultCenter);
+                const check = validateBoundaryState(nextState);
+                if (!check.valid) {
+                    this.importJsonError = check.error;
+                    return;
+                }
+                this.pushHistory();
+                this.boundaryState = nextState;
+                this.rectFirstCorner = null;
+                this.boundaryError = '';
+                this.importJsonText = '';
+                this.syncMapShape();
+                this._mapCtrl?.fitToState(this.boundaryState);
             } catch (error) {
-                throw new Error('Boundary must be valid JSON (bounding box, circle, GeoJSON polygon, or vertex list).');
+                this.importJsonError = 'Invalid JSON syntax. Please check the JSON format.';
+            }
+        },
+
+        async copyAdvancedJson() {
+            const text = this.advancedJsonPreview;
+            try {
+                await navigator.clipboard.writeText(text);
+                this.copyFeedback = 'Copied!';
+                setTimeout(() => { this.copyFeedback = ''; }, 2000);
+            } catch (error) {
+                this.copyFeedback = 'Copy failed';
+                setTimeout(() => { this.copyFeedback = ''; }, 2000);
             }
         },
 
@@ -1392,83 +2975,39 @@ export function adminServiceZones(config = {}) {
             }
         },
 
-        async createZone() {
+        async saveZone() {
             if (!this.canManage) return;
 
-            let boundary;
-            try {
-                boundary = this.parseJsonBoundary(this.createForm.boundary);
-            } catch (error) {
-                this.resetMessages();
-                this.actionError = error.message;
+            const serialized = serializeBoundaryState(this.boundaryState);
+            if (!serialized.ok) {
+                this.boundaryError = serialized.error;
                 return;
             }
 
-            const response = await this.run(
-                'create-zone',
-                'post',
-                this.storeUrl,
-                {
-                    name: String(this.createForm.name || '').trim(),
-                    boundary,
-                    base_delivery_fee: Number(this.createForm.base_delivery_fee),
-                    is_active: Boolean(this.createForm.is_active),
-                },
-                `Service zone "${this.createForm.name}" created.`
-            );
-
-            if (response) {
-                this.createForm = emptyCreateForm();
-                this.createOpen = false;
-            }
-        },
-
-        openEdit(zone) {
-            this.resetMessages();
-            this.editForms = {
-                ...this.editForms,
-                [zone.id]: {
-                    name: zone.name || '',
-                    boundary: adminPrettyJson(zone.boundary),
-                    base_delivery_fee: zone.base_delivery_fee ?? '',
-                    is_active: Boolean(zone.is_active),
-                },
+            const isEditing = Boolean(this.editingZoneId);
+            const name = String(this.zoneForm.name || '').trim();
+            const payload = {
+                name,
+                boundary: serialized.payload,
+                base_delivery_fee: Number(this.zoneForm.base_delivery_fee),
+                is_active: Boolean(this.zoneForm.is_active),
             };
-        },
 
-        closeEdit(zone) {
-            this.editForms = { ...this.editForms, [zone.id]: null };
-        },
-
-        async updateZone(zone) {
-            if (!this.canManage) return;
-            const form = this.editForms[zone.id];
-            if (!form) return;
-
-            let boundary;
-            try {
-                boundary = this.parseJsonBoundary(form.boundary);
-            } catch (error) {
-                this.resetMessages();
-                this.actionError = error.message;
-                return;
-            }
+            const url = isEditing
+                ? this.updateUrlTemplate.replace('__ID__', this.editingZoneId)
+                : this.storeUrl;
+            const method = isEditing ? 'patch' : 'post';
 
             const response = await this.run(
-                `zone-${zone.id}`,
-                'patch',
-                this.updateUrlTemplate.replace('__ID__', zone.id),
-                {
-                    name: String(form.name || '').trim(),
-                    boundary,
-                    base_delivery_fee: Number(form.base_delivery_fee),
-                    is_active: Boolean(form.is_active),
-                },
-                `Service zone "${form.name}" updated.`
+                isEditing ? `zone-${this.editingZoneId}` : 'create-zone',
+                method,
+                url,
+                payload,
+                isEditing ? `Service zone "${name}" updated.` : `Service zone "${name}" created.`
             );
 
             if (response) {
-                this.closeEdit(zone);
+                this.closeEditor();
             }
         },
 
@@ -1565,7 +3104,9 @@ export function adminServiceZones(config = {}) {
             const response = await this.run(
                 `fee-create-${zone.id}`,
                 'post',
-                this.feeStoreUrlTemplate.replace('__ZONE__', zone.id),
+                this.feeStoreUrlTemplate
+                    .replace('__ZONE__', zone.id)
+                    .replace('__ID__', zone.id),
                 payload,
                 `Delivery fee rule added to "${zone.name}".`
             );
@@ -1679,6 +3220,18 @@ export function adminSettlements(config = {}) {
         openCreate() {
             this.clearMessages();
             this.createOpen = !this.createOpen;
+        },
+
+        onRecipientTypeChange() {
+            if (this.createForm.recipient_type === 'restaurant') {
+                this.createForm.settlement_type = 'restaurant_payout';
+                this.createForm.delivery_partner_id = '';
+            } else {
+                if (this.createForm.settlement_type === 'restaurant_payout') {
+                    this.createForm.settlement_type = 'biker_payout';
+                }
+                this.createForm.restaurant_profile_id = '';
+            }
         },
 
         async createSettlement() {
@@ -2021,6 +3574,10 @@ export function adminPublicPageEdit(config = {}) {
             }
         },
 
+        savePage() {
+            return this.updatePage();
+        },
+
         async deletePage() {
             if (this.busyKey || !this.page) return;
 
@@ -2076,6 +3633,10 @@ export function adminPublicPageEdit(config = {}) {
             } finally {
                 this.busyKey = null;
             }
+        },
+
+        addFaq() {
+            return this.createFaq();
         },
 
         async updateFaq(faq) {

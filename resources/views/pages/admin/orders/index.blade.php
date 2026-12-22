@@ -7,9 +7,11 @@
     <div
         x-data="adminOrders(@js([
             'endpoint' => route('admin.orders.index'),
+            'filters' => ['q' => '', 'order_status' => ''],
+            'perPage' => 15,
             'dispatchUrlTemplate' => route('admin.orders.dispatch', ['order' => '__ID__']),
             'assignUrlTemplate' => route('admin.orders.assign-delivery', ['order' => '__ID__']),
-            'canAssign' => $canAssign,
+            'canDispatch' => $canAssign,
         ]))"
         class="space-y-6"
     >
@@ -79,7 +81,7 @@
                                 </td>
                                 @if ($canAssign)
                                     <td class="px-4 py-4">
-                                        <button type="button" x-show="!item.delivery && ['accepted','preparing','ready_for_pickup'].includes(item.order_status)" @click="dispatchNearby(item)" class="rounded-lg bg-[#FFD900] px-2.5 py-1 text-xs font-bold text-[#171717]">Dispatch Nearby</button>
+                                        <button type="button" x-show="!item.delivery && ['accepted','preparing','ready_for_pickup'].includes(item.order_status)" @click="dispatchNearby(item)" :disabled="busyKey === `dispatch-${item.id}`" class="rounded-lg bg-[#FFD900] px-2.5 py-1.5 text-xs font-bold text-[#171717] hover:bg-[#FFC400] disabled:opacity-50">Dispatch Nearby</button>
                                         <span x-show="item.delivery" class="text-xs text-[#777777]" x-text="item.delivery?.tracking_token || 'Assigned'"></span>
                                     </td>
                                 @endif
@@ -89,5 +91,7 @@
                 </table>
             </div>
         </div>
+
+        <x-admin.pagination label="orders" />
     </div>
 </x-admin-layout>

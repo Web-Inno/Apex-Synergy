@@ -159,7 +159,7 @@
             </div>
 
             {{-- Restaurant Name --}}
-            <h3 class="mt-1.5 font-display font-bold text-[17px] text-[#171717] leading-snug truncate group-hover:text-[#FF665F] transition-colors">
+            <h3 class="mt-1.5 font-display font-bold text-[17px] text-[#171717] leading-snug truncate group-hover:text-yellow-400 transition-colors">
                 <a :href="detailUrl(restaurant.slug)" x-text="restaurant.name"></a>
             </h3>
 

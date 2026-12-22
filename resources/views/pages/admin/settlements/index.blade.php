@@ -28,12 +28,19 @@
         <x-admin.feedback />
 
         @if ($canManage)
-            <form x-show="createOpen" x-cloak @submit.prevent="createSettlement()" class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <form x-show="createOpen" x-cloak @submit.prevent="createSettlement()" class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
                 <div>
                     <label class="block text-xs font-bold uppercase text-[#777777] mb-1">Recipient Type</label>
-                    <select x-model="createForm.recipient_type" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-2 text-sm">
+                    <select x-model="createForm.recipient_type" @change="onRecipientTypeChange()" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-2 text-sm">
                         <option value="restaurant">Restaurant</option>
                         <option value="delivery_partner">Delivery Partner</option>
+                    </select>
+                </div>
+                <div x-show="createForm.recipient_type === 'delivery_partner'">
+                    <label class="block text-xs font-bold uppercase text-[#777777] mb-1">Settlement Type</label>
+                    <select x-model="createForm.settlement_type" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-2 text-sm">
+                        <option value="biker_payout">Biker Payout</option>
+                        <option value="cash_remittance">Cash Remittance</option>
                     </select>
                 </div>
                 <div x-show="createForm.recipient_type === 'restaurant'">
@@ -48,7 +55,7 @@
                     <label class="block text-xs font-bold uppercase text-[#777777] mb-1">Amount (MMK)</label>
                     <input type="number" step="0.01" min="0.01" required x-model="createForm.amount" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-2 text-sm" />
                 </div>
-                <button type="submit" :disabled="busyKey === 'create-settlement'" class="rounded-xl bg-[#FFD900] text-[#171717] px-4 py-2.5 text-xs font-extrabold">Create</button>
+                <button type="submit" :disabled="busyKey === 'create-settlement'" class="rounded-xl bg-[#FFD900] text-[#171717] px-4 py-2.5 text-xs font-extrabold disabled:opacity-50">Create</button>
             </form>
         @endif
 
@@ -80,8 +87,8 @@
                                 <td class="px-4 py-4">
                                     @if ($canManage)
                                         <div x-show="item.status === 'pending'" class="flex flex-wrap gap-1.5">
-                                            <button type="button" @click="processSettlement(item, 'processed')" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">Process</button>
-                                            <button type="button" @click="processSettlement(item, 'cancelled')" class="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-bold text-white">Cancel</button>
+                                            <button type="button" @click="processSettlement(item, 'processed')" :disabled="busyKey === `settlement-${item.id}`" class="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">Process</button>
+                                            <button type="button" @click="processSettlement(item, 'cancelled')" :disabled="busyKey === `settlement-${item.id}`" class="rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50">Cancel</button>
                                         </div>
                                     @endif
                                 </td>
@@ -91,5 +98,7 @@
                 </table>
             </div>
         </div>
+
+        <x-admin.pagination label="settlements" />
     </div>
 </x-admin-layout>

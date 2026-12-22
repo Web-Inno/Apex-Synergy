@@ -183,9 +183,10 @@
                             <div class="rounded-xl bg-[#FFFBE6] border border-[#FFD900] p-3 text-xs space-y-1">
                                 <div class="flex items-center justify-between font-bold text-[#171717]">
                                     <span x-text="req.order?.order_number || ('Offer #' + req.id)"></span>
-                                    <span x-text="formatMoney(req.order?.delivery_fee)"></span>
+                                    <span x-text="'Est. ' + formatMoney(req.estimated_earning ?? req.order?.delivery_fee)"></span>
                                 </div>
-                                <div class="text-[#777777] truncate" x-text="req.order?.branch?.name || 'Restaurant'"></div>
+                                <div class="text-[#777777] truncate" x-text="(req.order?.branch?.name || 'Restaurant') + (req.estimated_distance_km !== null && req.estimated_distance_km !== undefined ? ' • ' + Number(req.estimated_distance_km).toFixed(1) + ' km' : '')"></div>
+                                <div x-show="req.service_zone_name" class="text-[11px] font-semibold text-[#555555]" x-text="'Zone: ' + req.service_zone_name"></div>
                             </div>
                         </template>
                     </div>

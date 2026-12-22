@@ -20,6 +20,7 @@
                 ? route('customer.restaurants.index')
                 : (Route::has('restaurants.index') ? route('restaurants.index') : url('/restaurants'));
             $ordersUrl = Route::has('customer.orders.index') ? route('customer.orders.index') : url('/customer/orders');
+            $vouchersUrl = Route::has('customer.vouchers.index') ? route('customer.vouchers.index') : url('/customer/vouchers');
             $favouritesUrl = Route::has('customer.favourites.index') ? route('customer.favourites.index') : url('/customer/favourites');
             $cartUrl = Route::has('customer.cart.index') ? route('customer.cart.index') : url('/customer/cart');
             $addressesUrl = Route::has('customer.addresses.index') ? route('customer.addresses.index') : url('/customer/addresses');
@@ -33,6 +34,7 @@
 
             $isRestaurants = $activeNav === 'restaurants' || request()->routeIs('customer.restaurants.*', 'restaurants.*');
             $isOrders = $activeNav === 'orders' || request()->routeIs('customer.orders.*');
+            $isVouchers = $activeNav === 'vouchers' || request()->routeIs('customer.vouchers.*');
             $isFavourites = $activeNav === 'favourites' || request()->routeIs('customer.favourites.*');
             $isCart = $activeNav === 'cart' || request()->routeIs('customer.cart.*');
             $isAccount = in_array($activeNav, ['addresses', 'reviews', 'profile'], true)
@@ -74,6 +76,13 @@
                                 class="px-3.5 py-1.5 rounded-full text-sm font-bold transition-colors {{ $isOrders ? 'bg-[#FFD900] text-[#171717] shadow-sm' : 'text-[#171717]/80 hover:bg-[#FFFBE6] hover:text-[#171717]' }}"
                             >
                                 Orders
+                            </a>
+
+                            <a
+                                href="{{ $vouchersUrl }}"
+                                class="px-3.5 py-1.5 rounded-full text-sm font-bold transition-colors {{ $isVouchers ? 'bg-[#FFD900] text-[#171717] shadow-sm' : 'text-[#171717]/80 hover:bg-[#FFFBE6] hover:text-[#171717]' }}"
+                            >
+                                Vouchers
                             </a>
 
                             <a

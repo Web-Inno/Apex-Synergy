@@ -67,8 +67,8 @@
                                 @if ($canProcess)
                                     <td class="px-4 py-4">
                                         <div x-show="item.status === 'pending'" class="flex flex-wrap gap-1.5">
-                                            <button type="button" @click="processRefund(item, 'processed')" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">Process</button>
-                                            <button type="button" @click="processRefund(item, 'rejected')" class="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-bold text-white">Reject</button>
+                                            <button type="button" @click="processRefund(item, 'processed')" :disabled="busyKey === `refund-${item.id}`" class="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">Process</button>
+                                            <button type="button" @click="processRefund(item, 'rejected')" :disabled="busyKey === `refund-${item.id}`" class="rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50">Reject</button>
                                         </div>
                                     </td>
                                 @endif
@@ -78,5 +78,7 @@
                 </table>
             </div>
         </div>
+
+        <x-admin.pagination label="refunds" />
     </div>
 </x-admin-layout>
