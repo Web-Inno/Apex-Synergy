@@ -344,7 +344,7 @@
                             aria-hidden="true"
                         >
                             <span class="w-2 h-2 rounded-full bg-[#FFD900]"></span>
-                            <span>Interactive 3D Composer</span>
+                            <span>Feedback</span>
                         </div>
 
                         <div class="relative huhu-3d-depth-sm">

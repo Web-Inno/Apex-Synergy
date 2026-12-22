@@ -29,6 +29,7 @@
                 ? route('customer.profile.show')
                 : (Route::has('profile.edit') ? route('profile.edit') : url('/profile'));
             $dashboardUrl = Route::has('dashboard') ? route('dashboard') : url('/dashboard');
+            $publicHomeUrl = Route::has('home') ? route('home') : url('/');
             $homeUrl = Route::has('customer.dashboard')
                 ? route('customer.dashboard')
                 : $dashboardUrl;
@@ -38,8 +39,19 @@
             $isVouchers = $activeNav === 'vouchers' || request()->routeIs('customer.vouchers.*');
             $isFavourites = $activeNav === 'favourites' || request()->routeIs('customer.favourites.*');
             $isCart = $activeNav === 'cart' || request()->routeIs('customer.cart.*');
-            $isAccount = in_array($activeNav, ['addresses', 'reviews', 'profile'], true)
-                || request()->routeIs('customer.addresses.*', 'customer.reviews.*', 'customer.profile.*', 'profile.*');
+            $isAddresses = $activeNav === 'addresses' || request()->routeIs('customer.addresses.*', 'addresses.*');
+            $isReviews = $activeNav === 'reviews' || request()->routeIs('customer.reviews.*', 'reviews.*');
+            $isProfile = $activeNav === 'profile' || request()->routeIs('customer.profile.*', 'profile.*');
+            $isDashboard = $activeNav === 'dashboard' || request()->routeIs('customer.dashboard', 'dashboard');
+            $isAccount = $isAddresses || $isReviews || $isProfile || $isDashboard;
+
+            $activeDropdownLabel = match (true) {
+                $isAddresses => 'Saved Addresses',
+                $isReviews => 'My Reviews',
+                $isProfile => 'Account Profile',
+                $isDashboard => 'Dashboard',
+                default => null,
+            };
         @endphp
 
         <div
@@ -118,13 +130,15 @@
                                     @click="accountMenuOpen = !accountMenuOpen"
                                     :aria-expanded="accountMenuOpen.toString()"
                                     aria-haspopup="true"
-                                    class="inline-flex items-center gap-2 rounded-full bg-[#171717] hover:bg-[#2a2a2a] text-white text-sm font-bold pl-2 pr-3.5 py-1 shadow-sm transition-colors cursor-pointer"
+                                    class="inline-flex items-center gap-2 rounded-full text-sm font-bold pl-2 pr-3.5 py-1 shadow-sm transition-colors cursor-pointer {{ $isAccount ? 'bg-[#FFD900] hover:bg-[#FFC400] text-[#171717] ring-1 ring-[#171717]/15' : 'bg-[#171717] hover:bg-[#2a2a2a] text-white' }}"
                                 >
-                                    <span class="w-7 h-7 rounded-full bg-[#FFD900] text-[#171717] font-display font-bold text-xs inline-flex items-center justify-center uppercase">
+                                    <span class="w-7 h-7 rounded-full font-display font-bold text-xs inline-flex items-center justify-center uppercase {{ $isAccount ? 'bg-[#171717] text-[#FFD900]' : 'bg-[#FFD900] text-[#171717]' }}">
                                         {{ auth()->check() ? substr(auth()->user()->name, 0, 1) : 'C' }}
                                     </span>
-                                    <span class="max-w-[110px] truncate">{{ auth()->check() ? auth()->user()->name : 'Account' }}</span>
-                                    <svg :class="accountMenuOpen ? 'rotate-180' : ''" class="w-3.5 h-3.5 text-[#FFD900] transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                                    <span class="max-w-[130px] truncate">
+                                        {{ $activeDropdownLabel ?? (auth()->check() ? auth()->user()->name : 'Account') }}
+                                    </span>
+                                    <svg :class="accountMenuOpen ? 'rotate-180' : ''" class="w-3.5 h-3.5 transition-transform duration-200 {{ $isAccount ? 'text-[#171717]' : 'text-[#FFD900]' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/>
                                     </svg>
                                 </button>
@@ -139,28 +153,82 @@
                                     x-transition:leave-end="opacity-0 -translate-y-1 scale-95"
                                     x-cloak
                                     role="menu"
-                                    class="absolute right-0 mt-3 w-56 bg-white/95 backdrop-blur-md rounded-2xl shadow-huhu-card py-2 border border-[#FFD900]/50"
+                                    class="absolute right-0 mt-3 w-60 bg-white/95 backdrop-blur-md rounded-2xl shadow-huhu-card p-2 border border-[#FFD900]/50 space-y-0.5"
                                 >
-                                    <a href="{{ $favouritesUrl }}" role="menuitem" class="lg:hidden block px-4 py-2 text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
-                                        Favourites
+                                    @auth
+                                        <div class="px-3 py-2 border-b border-[#ECE8DE] mb-1">
+                                            <div class="text-xs font-extrabold text-[#171717] truncate">{{ auth()->user()->name }}</div>
+                                            <div class="text-[11px] text-[#777777] truncate">{{ auth()->user()->email }}</div>
+                                        </div>
+                                    @endauth
+
+                                    <a
+                                        href="{{ $publicHomeUrl }}"
+                                        role="menuitem"
+                                        class="flex items-center justify-between px-3 py-2 rounded-xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors"
+                                    >
+                                        <span>Home Page</span>
                                     </a>
-                                    <a href="{{ $addressesUrl }}" role="menuitem" class="block px-4 py-2 text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
-                                        Saved Addresses
+                                    <a
+                                        href="{{ $favouritesUrl }}"
+                                        role="menuitem"
+                                        @if ($isFavourites) aria-current="page" @endif
+                                        class="lg:hidden flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-colors {{ $isFavourites ? 'bg-[#FFD900] text-[#171717] font-bold shadow-sm' : 'font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717]' }}"
+                                    >
+                                        <span>Favourites</span>
+                                        @if ($isFavourites)
+                                            <span class="w-2 h-2 rounded-full bg-[#171717]" aria-hidden="true"></span>
+                                        @endif
                                     </a>
-                                    <a href="{{ $reviewsUrl }}" role="menuitem" class="block px-4 py-2 text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
-                                        My Reviews
+                                    <a
+                                        href="{{ $addressesUrl }}"
+                                        role="menuitem"
+                                        @if ($isAddresses) aria-current="page" @endif
+                                        class="flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-colors {{ $isAddresses ? 'bg-[#FFD900] text-[#171717] font-bold shadow-sm' : 'font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717]' }}"
+                                    >
+                                        <span>Saved Addresses</span>
+                                        @if ($isAddresses)
+                                            <span class="w-2 h-2 rounded-full bg-[#171717]" aria-hidden="true"></span>
+                                        @endif
                                     </a>
-                                    <a href="{{ $profileUrl }}" role="menuitem" class="block px-4 py-2 text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
-                                        Account Profile
+                                    <a
+                                        href="{{ $reviewsUrl }}"
+                                        role="menuitem"
+                                        @if ($isReviews) aria-current="page" @endif
+                                        class="flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-colors {{ $isReviews ? 'bg-[#FFD900] text-[#171717] font-bold shadow-sm' : 'font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717]' }}"
+                                    >
+                                        <span>My Reviews</span>
+                                        @if ($isReviews)
+                                            <span class="w-2 h-2 rounded-full bg-[#171717]" aria-hidden="true"></span>
+                                        @endif
                                     </a>
-                                    <a href="{{ $dashboardUrl }}" role="menuitem" class="block px-4 py-2 text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
-                                        Customer Dashboard
+                                    <a
+                                        href="{{ $profileUrl }}"
+                                        role="menuitem"
+                                        @if ($isProfile) aria-current="page" @endif
+                                        class="flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-colors {{ $isProfile ? 'bg-[#FFD900] text-[#171717] font-bold shadow-sm' : 'font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717]' }}"
+                                    >
+                                        <span>Account Profile</span>
+                                        @if ($isProfile)
+                                            <span class="w-2 h-2 rounded-full bg-[#171717]" aria-hidden="true"></span>
+                                        @endif
+                                    </a>
+                                    <a
+                                        href="{{ $dashboardUrl }}"
+                                        role="menuitem"
+                                        @if ($isDashboard) aria-current="page" @endif
+                                        class="flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-colors {{ $isDashboard ? 'bg-[#FFD900] text-[#171717] font-bold shadow-sm' : 'font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717]' }}"
+                                    >
+                                        <span>Customer Dashboard</span>
+                                        @if ($isDashboard)
+                                            <span class="w-2 h-2 rounded-full bg-[#171717]" aria-hidden="true"></span>
+                                        @endif
                                     </a>
 
                                     @auth
                                         @if (Route::has('logout'))
                                             <div class="my-1.5 border-t border-[#ECE8DE]"></div>
-                                            <form method="POST" action="{{ route('logout') }}" class="px-2">
+                                            <form method="POST" action="{{ route('logout') }}">
                                                 @csrf
                                                 <button
                                                     type="submit"
@@ -217,17 +285,56 @@
                             </div>
                         @endauth
 
-                        <a href="{{ $addressesUrl }}" @click="mobileDrawerOpen = false" class="px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6]">
-                            Saved Addresses
+                        <a
+                            href="{{ $publicHomeUrl }}"
+                            @click="mobileDrawerOpen = false"
+                            class="flex items-center justify-between px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] transition-colors"
+                        >
+                            <span>Home Page</span>
                         </a>
-                        <a href="{{ $reviewsUrl }}" @click="mobileDrawerOpen = false" class="px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6]">
-                            My Reviews
+                        <a
+                            href="{{ $addressesUrl }}"
+                            @click="mobileDrawerOpen = false"
+                            @if ($isAddresses) aria-current="page" @endif
+                            class="flex items-center justify-between px-3.5 py-2 rounded-2xl text-sm transition-colors {{ $isAddresses ? 'bg-[#FFD900] text-[#171717] font-bold shadow-sm' : 'font-semibold text-[#171717]/85 hover:bg-[#FFFBE6]' }}"
+                        >
+                            <span>Saved Addresses</span>
+                            @if ($isAddresses)
+                                <span class="w-2 h-2 rounded-full bg-[#171717]" aria-hidden="true"></span>
+                            @endif
                         </a>
-                        <a href="{{ $profileUrl }}" @click="mobileDrawerOpen = false" class="px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6]">
-                            Profile Settings
+                        <a
+                            href="{{ $reviewsUrl }}"
+                            @click="mobileDrawerOpen = false"
+                            @if ($isReviews) aria-current="page" @endif
+                            class="flex items-center justify-between px-3.5 py-2 rounded-2xl text-sm transition-colors {{ $isReviews ? 'bg-[#FFD900] text-[#171717] font-bold shadow-sm' : 'font-semibold text-[#171717]/85 hover:bg-[#FFFBE6]' }}"
+                        >
+                            <span>My Reviews</span>
+                            @if ($isReviews)
+                                <span class="w-2 h-2 rounded-full bg-[#171717]" aria-hidden="true"></span>
+                            @endif
                         </a>
-                        <a href="{{ $dashboardUrl }}" @click="mobileDrawerOpen = false" class="px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6]">
-                            Customer Dashboard
+                        <a
+                            href="{{ $profileUrl }}"
+                            @click="mobileDrawerOpen = false"
+                            @if ($isProfile) aria-current="page" @endif
+                            class="flex items-center justify-between px-3.5 py-2 rounded-2xl text-sm transition-colors {{ $isProfile ? 'bg-[#FFD900] text-[#171717] font-bold shadow-sm' : 'font-semibold text-[#171717]/85 hover:bg-[#FFFBE6]' }}"
+                        >
+                            <span>Profile Settings</span>
+                            @if ($isProfile)
+                                <span class="w-2 h-2 rounded-full bg-[#171717]" aria-hidden="true"></span>
+                            @endif
+                        </a>
+                        <a
+                            href="{{ $dashboardUrl }}"
+                            @click="mobileDrawerOpen = false"
+                            @if ($isDashboard) aria-current="page" @endif
+                            class="flex items-center justify-between px-3.5 py-2 rounded-2xl text-sm transition-colors {{ $isDashboard ? 'bg-[#FFD900] text-[#171717] font-bold shadow-sm' : 'font-semibold text-[#171717]/85 hover:bg-[#FFFBE6]' }}"
+                        >
+                            <span>Customer Dashboard</span>
+                            @if ($isDashboard)
+                                <span class="w-2 h-2 rounded-full bg-[#171717]" aria-hidden="true"></span>
+                            @endif
                         </a>
 
                         @auth

@@ -332,7 +332,7 @@
         </div>
 
         {{-- Cancel Order Modal --}}
-        <div x-show="showCancelModal" x-cloak role="dialog" aria-modal="true" class="fixed inset-0 z-[1100] flex items-center justify-center bg-[#171717]/60 p-4">
+        <div x-show="showCancelModal" x-cloak role="dialog" aria-modal="true" class="!mt-0 fixed inset-0 z-[1100] flex items-center justify-center bg-[#171717]/60 backdrop-blur-sm p-4">
             <div @click.outside="showCancelModal = false" class="w-full max-w-md bg-white rounded-[28px] border border-[#ECE8DE] shadow-huhu-card p-6 space-y-4">
                 <h3 class="font-display font-bold text-2xl text-[#171717]">Cancel this order?</h3>
                 <p class="text-xs sm:text-sm text-[#777777]">Orders can only be cancelled before the restaurant accepts your order.</p>

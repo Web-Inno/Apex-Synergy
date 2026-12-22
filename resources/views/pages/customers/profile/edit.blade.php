@@ -1,5 +1,6 @@
 @php
     $user = auth()->user();
+    $phoneVerified = $user?->phone_verified_at !== null;
     $profileShowUrl = Route::has('customer.profile.show') ? route('customer.profile.show') : route('profile.edit');
 @endphp
 
@@ -9,6 +10,31 @@
             <a href="{{ $profileShowUrl }}" class="text-xs font-bold text-[#777777] hover:text-[#171717]">&larr; Back to Profile</a>
             <h1 class="mt-1 font-display font-bold text-3xl text-[#171717] tracking-tight">Account &amp; Security Settings</h1>
         </div>
+
+        {{-- Delivery Contact Phone Verification Status --}}
+        <section aria-label="Delivery Contact Phone Status" class="rounded-[28px] bg-white border border-[#ECE8DE] p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+                <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Delivery Contact Phone</div>
+                @if ($phoneVerified)
+                    <div class="flex flex-wrap items-center gap-2 text-sm font-bold text-[#171717]">
+                        <span class="inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-bold">Verified</span>
+                        <span>{{ $user->phone }}</span>
+                    </div>
+                @else
+                    <div class="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#171717]">
+                        <span class="inline-flex items-center rounded-full bg-[#FFFBE6] border border-[#FFD900] px-2.5 py-0.5 text-xs font-bold">Action Needed</span>
+                        <span>Verify a phone number before placing an order.</span>
+                    </div>
+                @endif
+            </div>
+
+            <a
+                href="{{ route('profile.edit') }}"
+                class="shrink-0 inline-flex items-center justify-center rounded-xl bg-[#FFFDF8] border border-[#E6E2D8] hover:border-[#FFD900] px-4 py-2 text-xs font-bold text-[#171717] transition-colors"
+            >
+                Manage Account &amp; Phone
+            </a>
+        </section>
 
         {{-- 1. Profile Information (PATCH /profile -> route('profile.update')) --}}
         <section class="bg-white rounded-[28px] border border-[#ECE8DE] p-6 sm:p-8 shadow-huhu-soft space-y-5">
