@@ -341,15 +341,13 @@ it('activates lifetime subscriptions with null ends_at and blocks duplicate subs
             ->assertCreated()
             ->json('data.id');
 
-        // Seed an extra pending subscription row to also test the admin-side lifetime guard
-        $extraPendingId = RestaurantSubscription::create([
-            'restaurant_profile_id' => $ctx['restaurant']->id,
-            'subscription_plan_id' => $ctx['monthlyPlan']->id,
-            'max_branches_snapshot' => $ctx['monthlyPlan']->max_branches,
-            'max_menu_items_snapshot' => $ctx['monthlyPlan']->max_menu_items,
-            'commission_rate_snapshot' => $ctx['monthlyPlan']->commission_rate,
-            'status' => 'pending',
-        ])->id;
+        $extraPendingId = $this->actingAs($ctx['owner'])
+            ->postJson(route('restaurant.subscriptions.store'), [
+                'subscription_plan_id' => $ctx['monthlyPlan']->id,
+                'payment_method' => 'kbzpay',
+            ])
+            ->assertCreated()
+            ->json('data.id');
 
         // Even if ends_at is provided on a lifetime plan, backend forces ends_at = null
         $this->actingAs($ctx['admin'])

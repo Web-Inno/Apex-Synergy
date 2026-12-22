@@ -11,7 +11,6 @@ use App\Models\SubscriptionInvoice;
 use App\Services\AuditLogService;
 use App\Services\Finance\SubscriptionBillingService;
 use App\Services\RestaurantMarketplaceEligibilityService;
-use App\Services\Subscription\SubscriptionBenefitService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -151,11 +150,8 @@ class ApprovalController extends Controller
                 $isComplimentary = (bool) ($updates['is_complimentary'] ?? $locked->is_complimentary);
                 $existingInvoice = $locked->invoice;
                 $alreadyPaid = $existingInvoice !== null && $existingInvoice->status === SubscriptionInvoice::STATUS_PAID;
-                $payableAmount = $existingInvoice !== null
-                    ? (float) $existingInvoice->amount
-                    : (float) ($plan?->price ?? 0);
 
-                if (! $isComplimentary && $payableAmount > 0 && ! $alreadyPaid && empty($validated['payment_reference'])) {
+                if (! $isComplimentary && (float) ($plan?->price ?? 0) > 0 && ! $alreadyPaid && empty($validated['payment_reference'])) {
                     return [
                         'error' => 'Verified payment reference or a paid subscription invoice is required before activating a paid subscription.',
                         'status' => 422,
@@ -167,24 +163,6 @@ class ApprovalController extends Controller
                         'error' => 'This restaurant already has an active lifetime subscription.',
                         'status' => 422,
                     ];
-                }
-
-                $isNewImmediateUpgrade = $locked->upgrade_type === RestaurantSubscription::UPGRADE_TYPE_IMMEDIATE
-                    && $locked->status !== 'active';
-
-                $previousToSupersede = null;
-                if ($isNewImmediateUpgrade && $locked->previous_subscription_id !== null) {
-                    $previousToSupersede = RestaurantSubscription::query()
-                        ->whereKey($locked->previous_subscription_id)
-                        ->lockForUpdate()
-                        ->first();
-
-                    if ($previousToSupersede !== null && $previousToSupersede->superseded_at !== null) {
-                        return [
-                            'error' => 'The previous subscription has already been superseded and its prorated credit cannot be applied twice.',
-                            'status' => 422,
-                        ];
-                    }
                 }
 
                 $explicitStartsAt = isset($validated['starts_at']) ? Carbon::parse($validated['starts_at']) : null;
@@ -201,17 +179,9 @@ class ApprovalController extends Controller
 
                 $updates['starts_at'] = $window['starts_at'];
                 $updates['ends_at'] = $window['ends_at'];
-
-                if ($isNewImmediateUpgrade && $previousToSupersede !== null && $previousToSupersede->status === 'active') {
-                    $previousToSupersede->forceFill([
-                        'status' => 'expired',
-                        'ends_at' => $window['starts_at'],
-                        'superseded_at' => $window['starts_at'],
-                    ])->save();
-                }
             }
 
-            $old = $locked->only(['status', 'starts_at', 'ends_at', 'is_complimentary', 'upgrade_type']);
+            $old = $locked->only(['status', 'starts_at', 'ends_at', 'is_complimentary']);
 
             $locked->forceFill($updates)->save();
 
@@ -227,10 +197,6 @@ class ApprovalController extends Controller
 
             $eligibility->invalidateCache($locked->restaurant_profile_id);
 
-            if ($validated['status'] === 'active' && $locked->restaurantProfile !== null) {
-                app(SubscriptionBenefitService::class)->handleSubscriptionDowngrade($locked->restaurantProfile);
-            }
-
             $this->audit->record(
                 $request,
                 'subscription.status.updated',
@@ -238,14 +204,14 @@ class ApprovalController extends Controller
                 $locked,
                 $old,
                 [
-                    ...$locked->only(['status', 'starts_at', 'ends_at', 'is_complimentary', 'upgrade_type', 'proration_credit_amount', 'upgrade_reference', 'previous_subscription_id']),
+                    ...$locked->only(['status', 'starts_at', 'ends_at', 'is_complimentary']),
                     'payment_method' => $validated['payment_method'] ?? null,
                     'payment_reference' => $validated['payment_reference'] ?? null,
                     'activation_reason' => $validated['activation_reason'] ?? null,
                 ]
             );
 
-            return ['subscription' => $locked->refresh()->load(['plan', 'previousPlan', 'invoice'])];
+            return ['subscription' => $locked->refresh()->load(['plan', 'invoice'])];
         });
 
         if (isset($result['error'])) {

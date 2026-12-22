@@ -6,7 +6,7 @@
         <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
                 <h1 class="font-display font-bold text-2xl sm:text-3xl text-[#171717]">Subscriptions &amp; Plans</h1>
-                <p class="mt-1 text-sm text-[#777777]">Manage your active plan, queued renewals, immediate upgrades, marketplace eligibility, and billing invoices.</p>
+                <p class="mt-1 text-sm text-[#777777]">Manage your active plan, queued renewals, marketplace eligibility, and billing invoices.</p>
             </div>
             <div class="flex items-center gap-2.5">
                 <a
@@ -45,75 +45,6 @@
                 Try Again
             </button>
         </div>
-
-        {{-- Unresolved Pending Request Banner (Duplicate Pending Protection + Safe Unpaid Cancellation) --}}
-        <section
-            x-show="loadedOnce && pendingSubscription"
-            x-cloak
-            class="rounded-[24px] bg-[#FFFBE6] border-2 border-[#FFD900] p-5 sm:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-        >
-            <div class="space-y-1.5 min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#171717] px-2.5 py-0.5 text-[11px] font-extrabold text-[#FFD900]">
-                        Pending Verification
-                    </span>
-                    <span
-                        class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
-                        :class="upgradeTypeClasses(pendingSubscription?.upgrade_type)"
-                        x-text="upgradeTypeLabel(pendingSubscription?.upgrade_type)"
-                    ></span>
-                    <template x-if="pendingSubscription?.upgrade_reference">
-                        <span class="font-mono text-[11px] font-bold text-[#555555]" x-text="pendingSubscription.upgrade_reference"></span>
-                    </template>
-                </div>
-
-                <h2 class="font-display font-bold text-lg text-[#171717]">
-                    Pending Request: <span x-text="pendingSubscription?.plan?.name || 'Subscription Plan'"></span>
-                </h2>
-
-                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#555555]">
-                    <span x-show="pendingSubscription?.invoice">
-                        <strong class="text-[#171717]">Invoice:</strong>
-                        <span class="font-mono font-semibold text-[#171717]" x-text="pendingSubscription?.invoice?.invoice_number"></span>
-                        (<span class="uppercase font-bold" x-text="pendingSubscription?.invoice?.status"></span>)
-                    </span>
-                    <span>
-                        <strong class="text-[#171717]">Payable:</strong>
-                        <span class="font-bold text-[#171717]" x-text="formatMoney(pendingSubscription?.invoice?.amount ?? pendingSubscription?.plan?.price)"></span>
-                    </span>
-                    <template x-if="Number(pendingSubscription?.proration_credit_amount || 0) > 0">
-                        <span class="font-bold text-purple-800">
-                            Proration Credit Applied: -<span x-text="formatMoney(pendingSubscription?.proration_credit_amount)"></span>
-                        </span>
-                    </template>
-                    <span x-show="pendingSubscription?.invoice?.due_at">
-                        <strong class="text-[#171717]">Due:</strong>
-                        <span x-text="formatDate(pendingSubscription?.invoice?.due_at)"></span>
-                    </span>
-                </div>
-
-                <p class="text-xs text-[#555555]">
-                    Only one unresolved pending subscription request is allowed at a time. Complete payment verification or cancel this unpaid request before choosing a different plan.
-                </p>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <a
-                    :href="pendingSubscription ? subscriptionDetailUrl(pendingSubscription.id) : '#'"
-                    class="rounded-xl bg-white border border-[#171717]/20 hover:border-[#171717] px-3.5 py-2 text-xs font-bold text-[#171717] transition-colors"
-                >
-                    View Request
-                </a>
-                <button
-                    x-show="pendingSubscription && pendingSubscription.invoice?.status !== 'paid'"
-                    type="button"
-                    @click="openCancelPendingModal(pendingSubscription)"
-                    class="rounded-xl bg-[#FFF2F1] border border-[#FF665F]/40 hover:bg-[#FF665F] hover:text-white px-3.5 py-2 text-xs font-extrabold text-[#D9382F] transition-colors"
-                >
-                    Cancel Pending Request
-                </button>
-            </div>
-        </section>
 
         {{-- Loading Skeleton --}}
         <div x-show="loading && !loadedOnce" class="grid grid-cols-1 lg:grid-cols-12 gap-5" aria-busy="true">
@@ -158,11 +89,6 @@
                                     <template x-if="active.is_complimentary">
                                         <span class="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold text-white/90">
                                             Complimentary
-                                        </span>
-                                    </template>
-                                    <template x-if="active.upgrade_type === 'immediate_upgrade'">
-                                        <span class="inline-flex items-center rounded-full bg-purple-400/20 border border-purple-400/40 px-2.5 py-0.5 text-[11px] font-bold text-purple-200">
-                                            Upgraded
                                         </span>
                                     </template>
                                 </div>
@@ -216,10 +142,10 @@
                                     <span>Lifetime coverage is active on your store. No renewals are required.</span>
                                 </template>
                                 <template x-if="!hasLifetimePlan && scheduledSubscriptions.length > 0">
-                                    <span>Your queued plan will activate automatically when this period ends with zero downtime.</span>
+                                    <span>Your next renewal is queued and will activate automatically when this period ends.</span>
                                 </template>
                                 <template x-if="!hasLifetimePlan && scheduledSubscriptions.length === 0">
-                                    <span>Renew seamlessly with Standard Stacking or upgrade immediately to a higher tier with prorated credit.</span>
+                                    <span>Renew early to stack your next billing period seamlessly without losing remaining days.</span>
                                 </template>
                             </p>
                             <a
@@ -249,7 +175,7 @@
                                 </template>
                                 <template x-if="!scheduledSubscription && pendingCount > 0">
                                     <span>
-                                        You have a pending subscription request awaiting administrator payment verification and activation.
+                                        You have <strong class="text-[#FFD900]" x-text="pendingCount"></strong> pending subscription request(s) awaiting administrator payment verification and activation.
                                     </span>
                                 </template>
                                 <template x-if="!scheduledSubscription && pendingCount === 0">
@@ -333,54 +259,68 @@
             </div>
         </section>
 
-        {{-- Section 2: Subscription Timeline & Queued Renewals / Scheduled Downgrades --}}
-        <section x-show="loadedOnce && (active || scheduledSubscriptions.length > 0 || pendingSubscription)" x-cloak class="rounded-[26px] bg-white border border-[#ECE8DE] p-6 shadow-sm space-y-4">
+        {{-- Section 2: Scheduled / Queued Subscriptions Queue (Chronological Order) --}}
+        <section x-show="loadedOnce && scheduledSubscriptions.length > 0" x-cloak class="rounded-[26px] bg-white border border-[#ECE8DE] p-6 shadow-sm space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h2 class="font-display font-bold text-xl text-[#171717]">Subscription Timeline &amp; Upcoming Stacked Subscriptions</h2>
-                    <p class="text-xs text-[#777777]">Sequential non-overlapping coverage from your active plan through queued renewals, scheduled downgrades, and pending requests.</p>
+                    <div class="flex items-center gap-2">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-bold text-indigo-800">
+                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-500" aria-hidden="true"></span>
+                            Queued Renewals
+                        </span>
+                        <span class="text-xs font-bold text-[#777777]" x-text="scheduledSubscriptions.length + (scheduledSubscriptions.length === 1 ? ' scheduled plan' : ' scheduled plans')"></span>
+                    </div>
+                    <h2 class="mt-1 font-display font-bold text-xl text-[#171717]">Upcoming Stacked Subscriptions</h2>
+                    <p class="text-xs text-[#777777]">Queued plans activate automatically in chronological order with zero downtime.</p>
                 </div>
-                <span class="text-xs font-bold text-[#777777]" x-text="timelineSteps.length + (timelineSteps.length === 1 ? ' stage' : ' stages')"></span>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                <template x-for="(step, idx) in timelineSteps" :key="step.key">
+            <div class="space-y-3">
+                <template x-for="(sub, idx) in scheduledSubscriptions" :key="sub.id">
                     <div
-                        class="rounded-2xl border p-4 flex flex-col justify-between gap-3"
-                        :class="step.stage === 'active'
-                            ? 'bg-emerald-50/50 border-emerald-200'
-                            : (step.stage === 'scheduled' ? 'bg-indigo-50/50 border-indigo-200' : 'bg-[#FFFBE6]/70 border-[#FFD900]')"
+                        class="rounded-2xl border p-4 sm:p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 transition-colors"
+                        :class="idx === 0 ? 'bg-[#FFFBE6]/70 border-[#FFD900]' : 'bg-[#FFFDF8] border-[#ECE8DE]'"
                     >
-                        <div class="space-y-1.5">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="space-y-1.5 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <span
-                                    class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold uppercase"
-                                    :class="statusBadgeClasses(step.stage)"
-                                    x-text="step.badge"
+                                    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-extrabold"
+                                    :class="idx === 0 ? 'bg-[#171717] text-[#FFD900]' : 'bg-[#ECE8DE] text-[#171717]'"
+                                    x-text="idx === 0 ? 'Next Up (#1)' : ('Queued #' + (idx + 1))"
                                 ></span>
-                                <span
-                                    x-show="step.sub.upgrade_type && step.sub.upgrade_type !== 'standard_stacking'"
-                                    class="inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold"
-                                    :class="upgradeTypeClasses(step.sub.upgrade_type)"
-                                    x-text="upgradeTypeLabel(step.sub.upgrade_type)"
-                                ></span>
-                            </div>
-                            <div class="font-display font-bold text-base text-[#171717]" x-text="step.sub.plan?.name || ('Plan #' + step.sub.subscription_plan_id)"></div>
-                            <div class="text-xs text-[#555555]">
-                                <template x-if="step.sub.starts_at">
-                                    <span x-text="formatDate(step.sub.starts_at) + ' → ' + (isLifetime(step.sub) ? 'Lifetime' : formatDate(step.sub.ends_at))"></span>
+                                <span class="font-display font-bold text-base text-[#171717]" x-text="sub.plan?.name || ('Plan #' + sub.subscription_plan_id)"></span>
+                                <template x-if="isLifetime(sub)">
+                                    <span class="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-800">Lifetime</span>
                                 </template>
-                                <template x-if="!step.sub.starts_at">
-                                    <span>Awaiting payment verification</span>
-                                </template>
+                                <span class="text-xs font-semibold text-[#777777]" x-text="formatMoney(sub.plan?.price) + ' • ' + formatCycle(sub.plan?.billing_cycle, sub.plan?.is_lifetime)"></span>
                             </div>
-                            <div class="text-[11px] text-[#777777]" x-text="(step.sub.max_branches_snapshot ?? 0) + ' branches • ' + (step.sub.max_menu_items_snapshot ?? 'Unlimited') + ' items • ' + formatCommission(step.sub.commission_rate_snapshot ?? step.sub.plan?.commission_rate)"></div>
+
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#555555]">
+                                <span>
+                                    <strong class="text-[#171717]">Starts:</strong>
+                                    <span x-text="formatDateTime(sub.starts_at)"></span>
+                                </span>
+                                <span>
+                                    <strong class="text-[#171717]">Ends:</strong>
+                                    <span x-text="isLifetime(sub) ? 'Lifetime (No Expiry)' : formatDateTime(sub.ends_at)"></span>
+                                </span>
+                                <span>
+                                    <strong class="text-[#171717]">Commission:</strong>
+                                    <span x-text="formatCommission(sub.commission_rate_snapshot ?? sub.plan?.commission_rate)"></span>
+                                </span>
+                                <span>
+                                    <strong class="text-[#171717]">Quotas:</strong>
+                                    <span x-text="(sub.max_branches_snapshot ?? sub.plan?.max_branches ?? 0) + ' branches • ' + ((sub.max_menu_items_snapshot ?? sub.plan?.max_menu_items) ?? 'Unlimited') + ' items'"></span>
+                                </span>
+                            </div>
                         </div>
 
-                        <div class="pt-2 border-t border-black/5 flex items-center justify-between text-xs">
-                            <span class="font-bold text-[#171717]" x-text="formatMoney(step.sub.invoice?.amount ?? step.sub.plan?.price)"></span>
-                            <a :href="subscriptionDetailUrl(step.sub.id)" class="font-bold text-[#171717] underline">Details</a>
-                        </div>
+                        <a
+                            :href="subscriptionDetailUrl(sub.id)"
+                            class="inline-flex items-center justify-center rounded-xl bg-white border border-[#ECE8DE] hover:border-[#171717] px-3.5 py-2 text-xs font-bold text-[#171717] transition-colors shrink-0"
+                        >
+                            Details
+                        </a>
                     </div>
                 </template>
             </div>
@@ -395,13 +335,10 @@
                         <template x-if="hasLifetimePlan">
                             <span>Your store already has Lifetime coverage. Plan requests are disabled to prevent duplicate subscriptions.</span>
                         </template>
-                        <template x-if="!hasLifetimePlan && pendingSubscription">
-                            <span>Complete or cancel your pending subscription request above before requesting another plan.</span>
+                        <template x-if="!hasLifetimePlan && active">
+                            <span>New requests will stack automatically after <strong class="text-[#171717]" x-text="formatDate(latestStackEndDate)"></strong> once approved.</span>
                         </template>
-                        <template x-if="!hasLifetimePlan && !pendingSubscription && active">
-                            <span>Choose Standard Stacking (starts <strong class="text-[#171717]" x-text="formatDate(latestStackEndDate)"></strong>) or Immediate Upgrade with prorated credit on eligible higher-tier plans.</span>
-                        </template>
-                        <template x-if="!hasLifetimePlan && !pendingSubscription && !active">
+                        <template x-if="!hasLifetimePlan && !active">
                             <span>Choose a plan that matches your branch count, menu catalog, and growth tools.</span>
                         </template>
                     </p>
@@ -488,29 +425,48 @@
                                 </li>
                                 <li class="flex items-center justify-between gap-2">
                                     <span class="text-[#666666]">Analytics &amp; Reports</span>
-                                    <span class="font-bold text-xs" :class="plan.analytics_enabled ? 'text-emerald-700' : 'text-[#999999]'" x-text="plan.analytics_enabled ? 'Included' : 'Not Included'"></span>
+                                    <span
+                                        class="inline-flex items-center gap-1 font-bold text-xs"
+                                        :class="plan.analytics_enabled ? 'text-emerald-700' : 'text-[#999999]'"
+                                    >
+                                        <span x-text="plan.analytics_enabled ? 'Included' : 'Not Included'"></span>
+                                    </span>
                                 </li>
                                 <li class="flex items-center justify-between gap-2">
                                     <span class="text-[#666666]">Promotional Tools</span>
-                                    <span class="font-bold text-xs" :class="plan.promotional_tools_enabled ? 'text-emerald-700' : 'text-[#999999]'" x-text="plan.promotional_tools_enabled ? 'Included' : 'Not Included'"></span>
+                                    <span
+                                        class="inline-flex items-center gap-1 font-bold text-xs"
+                                        :class="plan.promotional_tools_enabled ? 'text-emerald-700' : 'text-[#999999]'"
+                                    >
+                                        <span x-text="plan.promotional_tools_enabled ? 'Included' : 'Not Included'"></span>
+                                    </span>
                                 </li>
                                 <li class="flex items-center justify-between gap-2">
                                     <span class="text-[#666666]">Priority Support</span>
-                                    <span class="font-bold text-xs" :class="plan.priority_support ? 'text-emerald-700' : 'text-[#999999]'" x-text="plan.priority_support ? 'Included' : 'Standard'"></span>
+                                    <span
+                                        class="inline-flex items-center gap-1 font-bold text-xs"
+                                        :class="plan.priority_support ? 'text-emerald-700' : 'text-[#999999]'"
+                                    >
+                                        <span x-text="plan.priority_support ? 'Included' : 'Standard'"></span>
+                                    </span>
                                 </li>
                             </ul>
                         </div>
 
-                        <button
-                            type="button"
-                            @click="openSubscribeModal(plan)"
-                            :disabled="hasLifetimePlan || Boolean(pendingSubscription)"
-                            class="w-full rounded-xl py-3 px-4 text-xs sm:text-sm font-extrabold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                            :class="plan.is_lifetime
-                                ? 'bg-[#FFD900] hover:bg-[#F5CE00] text-[#171717]'
-                                : 'bg-[#171717] hover:bg-[#2A2A2A] text-[#FFD900]'"
-                            x-text="planButtonLabel(plan)"
-                        ></button>
+                        <div class="space-y-2">
+                            <button
+                                type="button"
+                                @click="openSubscribeModal(plan)"
+                                :disabled="hasLifetimePlan"
+                                class="w-full rounded-xl py-3 px-4 text-xs sm:text-sm font-extrabold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                :class="plan.is_lifetime
+                                    ? 'bg-[#FFD900] hover:bg-[#F5CE00] text-[#171717]'
+                                    : 'bg-[#171717] hover:bg-[#2A2A2A] text-[#FFD900]'"
+                                x-text="hasLifetimePlan
+                                    ? 'Lifetime Plan Active'
+                                    : (active ? (isCurrentPlan(plan.id) ? 'Renew & Stack Plan' : 'Queue Plan Upgrade') : 'Request Subscription')"
+                            ></button>
+                        </div>
                     </article>
                 </template>
             </div>
@@ -545,6 +501,7 @@
                     </button>
                 </div>
 
+                {{-- Status Filter Pills --}}
                 <div x-show="recordsTab === 'history'" class="flex flex-wrap items-center gap-1.5">
                     <template x-for="f in historyFilters" :key="f.value">
                         <button
@@ -580,19 +537,20 @@
                     <div class="py-6">
                         <x-restaurant-empty-state
                             title="No subscription records found"
-                            description="Subscription requests, active plans, queued renewals, upgrades, and expired history will appear here."
+                            description="Subscription requests, active plans, queued renewals, and expired history will appear here."
                         />
                     </div>
                 </template>
 
+                {{-- Desktop Table --}}
                 <div x-show="filteredHistory.length > 0" class="hidden md:block overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="border-b border-[#ECE8DE] text-[11px] font-bold uppercase tracking-wider text-[#777777]">
-                                <th class="pb-3 pr-4">Plan &amp; Type</th>
+                                <th class="pb-3 pr-4">Plan</th>
                                 <th class="pb-3 pr-4">Status</th>
                                 <th class="pb-3 pr-4">Active Window</th>
-                                <th class="pb-3 pr-4">Quotas &amp; Credit</th>
+                                <th class="pb-3 pr-4">Quotas &amp; Commission</th>
                                 <th class="pb-3 pr-4">Invoice</th>
                                 <th class="pb-3 text-right">Action</th>
                             </tr>
@@ -601,23 +559,13 @@
                             <template x-for="sub in filteredHistory" :key="sub.id">
                                 <tr class="hover:bg-[#FFFDF8] transition-colors">
                                     <td class="py-4 pr-4">
-                                        <div class="font-bold text-[#171717] flex items-center gap-1.5 flex-wrap">
+                                        <div class="font-bold text-[#171717] flex items-center gap-2 flex-wrap">
                                             <span x-text="sub.plan?.name || ('Plan #' + sub.subscription_plan_id)"></span>
                                             <template x-if="isLifetime(sub)">
                                                 <span class="inline-flex rounded-full bg-[#171717] px-2 py-0.5 text-[10px] font-bold text-[#FFD900]">Lifetime</span>
                                             </template>
-                                            <template x-if="sub.upgrade_type && sub.upgrade_type !== 'standard_stacking'">
-                                                <span
-                                                    class="inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold"
-                                                    :class="upgradeTypeClasses(sub.upgrade_type)"
-                                                    x-text="upgradeTypeLabel(sub.upgrade_type)"
-                                                ></span>
-                                            </template>
                                         </div>
                                         <div class="text-xs text-[#777777] mt-0.5" x-text="'#' + sub.id + ' • ' + formatMoney(sub.plan?.price) + ' • ' + formatCycle(sub.plan?.billing_cycle, sub.plan?.is_lifetime)"></div>
-                                        <div x-show="sub.previous_plan" class="text-[11px] text-[#555555]">
-                                            From: <span class="font-semibold" x-text="sub.previous_plan?.name"></span>
-                                        </div>
                                     </td>
                                     <td class="py-4 pr-4">
                                         <span
@@ -642,17 +590,16 @@
                                     <td class="py-4 pr-4 text-xs text-[#555555]">
                                         <div class="font-semibold text-[#171717]" x-text="(sub.max_branches_snapshot ?? 0) + ' branches • ' + (sub.max_menu_items_snapshot ?? 'Unlimited') + ' items'"></div>
                                         <div class="text-[#777777]" x-text="formatCommission(sub.commission_rate_snapshot ?? sub.plan?.commission_rate) + ' commission'"></div>
-                                        <div x-show="Number(sub.proration_credit_amount || 0) > 0" class="text-purple-700 font-bold">
-                                            Credit: -<span x-text="formatMoney(sub.proration_credit_amount)"></span>
-                                        </div>
                                     </td>
                                     <td class="py-4 pr-4 text-xs">
                                         <template x-if="sub.invoice">
                                             <div>
                                                 <div class="font-mono font-semibold text-[#171717]" x-text="sub.invoice.invoice_number"></div>
-                                                <div class="mt-0.5 flex items-center gap-1.5 flex-wrap">
+                                                <div class="mt-0.5 flex items-center gap-1.5">
                                                     <span class="font-bold uppercase text-[10px]" :class="sub.invoice.status === 'paid' ? 'text-emerald-700' : 'text-[#777777]'" x-text="sub.invoice.status"></span>
-                                                    <span class="font-semibold text-[#171717]" x-text="formatMoney(sub.invoice.amount)"></span>
+                                                    <template x-if="sub.invoice.payment_reference">
+                                                        <span class="text-[#777777] truncate max-w-[120px]" x-text="'• ' + sub.invoice.payment_reference"></span>
+                                                    </template>
                                                 </div>
                                             </div>
                                         </template>
@@ -661,22 +608,12 @@
                                         </template>
                                     </td>
                                     <td class="py-4 text-right">
-                                        <div class="inline-flex items-center gap-1.5">
-                                            <button
-                                                x-show="sub.status === 'pending' && sub.invoice?.status !== 'paid'"
-                                                type="button"
-                                                @click="openCancelPendingModal(sub)"
-                                                class="rounded-xl bg-[#FFF2F1] text-[#D9382F] hover:bg-[#FF665F] hover:text-white px-2.5 py-1.5 text-xs font-bold transition-colors"
-                                            >
-                                                Cancel
-                                            </button>
-                                            <a
-                                                :href="subscriptionDetailUrl(sub.id)"
-                                                class="inline-flex items-center rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] hover:border-[#171717] px-3 py-1.5 text-xs font-bold text-[#171717] transition-colors"
-                                            >
-                                                View
-                                            </a>
-                                        </div>
+                                        <a
+                                            :href="subscriptionDetailUrl(sub.id)"
+                                            class="inline-flex items-center rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] hover:border-[#171717] px-3 py-1.5 text-xs font-bold text-[#171717] transition-colors"
+                                        >
+                                            View
+                                        </a>
                                     </td>
                                 </tr>
                             </template>
@@ -691,7 +628,7 @@
                             <div class="flex items-start justify-between gap-2">
                                 <div>
                                     <div class="font-display font-bold text-base text-[#171717]" x-text="sub.plan?.name || ('Plan #' + sub.subscription_plan_id)"></div>
-                                    <div class="text-xs text-[#777777]" x-text="'#' + sub.id + ' • ' + upgradeTypeLabel(sub.upgrade_type)"></div>
+                                    <div class="text-xs text-[#777777]" x-text="'#' + sub.id + ' • ' + formatMoney(sub.plan?.price)"></div>
                                 </div>
                                 <span
                                     class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap"
@@ -708,26 +645,19 @@
                                     <span class="font-semibold text-[#171717]" x-text="sub.starts_at ? (formatDate(sub.starts_at) + ' → ' + (isLifetime(sub) ? 'Lifetime' : formatDate(sub.ends_at))) : 'Pending activation'"></span>
                                 </div>
                                 <div>
-                                    <span class="block text-[10px] font-bold uppercase text-[#777777]">Payable</span>
-                                    <span class="font-semibold text-[#171717]" x-text="formatMoney(sub.invoice?.amount ?? sub.plan?.price)"></span>
+                                    <span class="block text-[10px] font-bold uppercase text-[#777777]">Commission</span>
+                                    <span class="font-semibold text-[#171717]" x-text="formatCommission(sub.commission_rate_snapshot ?? sub.plan?.commission_rate)"></span>
                                 </div>
                             </div>
 
                             <div class="pt-2 border-t border-[#ECE8DE] flex items-center justify-between gap-2">
                                 <span class="text-[11px] font-mono text-[#555555] truncate" x-text="sub.invoice?.invoice_number || 'No invoice'"></span>
-                                <div class="flex items-center gap-2">
-                                    <button
-                                        x-show="sub.status === 'pending' && sub.invoice?.status !== 'paid'"
-                                        type="button"
-                                        @click="openCancelPendingModal(sub)"
-                                        class="rounded-lg bg-[#FFF2F1] text-[#D9382F] px-2.5 py-1 text-xs font-bold"
-                                    >
-                                        Cancel
-                                    </button>
-                                    <a :href="subscriptionDetailUrl(sub.id)" class="inline-flex items-center rounded-lg bg-white border border-[#ECE8DE] px-3 py-1 text-xs font-bold text-[#171717]">
-                                        View
-                                    </a>
-                                </div>
+                                <a
+                                    :href="subscriptionDetailUrl(sub.id)"
+                                    class="inline-flex items-center rounded-lg bg-white border border-[#ECE8DE] px-3 py-1 text-xs font-bold text-[#171717]"
+                                >
+                                    View Details
+                                </a>
                             </div>
                         </div>
                     </template>
@@ -740,18 +670,19 @@
                     <div class="py-6">
                         <x-restaurant-empty-state
                             title="No subscription invoices yet"
-                            description="Invoices generated for your subscription requests, upgrades, and renewals will appear here."
+                            description="Invoices generated for your subscription requests and renewals will appear here."
                         />
                     </div>
                 </template>
 
+                {{-- Desktop Table --}}
                 <div x-show="filteredInvoices.length > 0" class="hidden md:block overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="border-b border-[#ECE8DE] text-[11px] font-bold uppercase tracking-wider text-[#777777]">
                                 <th class="pb-3 pr-4">Invoice Number</th>
-                                <th class="pb-3 pr-4">Plan &amp; Type</th>
-                                <th class="pb-3 pr-4">Amount &amp; Credit</th>
+                                <th class="pb-3 pr-4">Plan &amp; Cycle</th>
+                                <th class="pb-3 pr-4">Amount</th>
                                 <th class="pb-3 pr-4">Due Date</th>
                                 <th class="pb-3 pr-4">Payment Status</th>
                                 <th class="pb-3">Method &amp; Reference</th>
@@ -763,18 +694,12 @@
                                     <td class="py-4 pr-4">
                                         <div class="font-mono font-bold text-[#171717]" x-text="inv.invoice_number"></div>
                                         <div class="text-[11px] text-[#777777]" x-text="inv.issued_at ? ('Issued ' + formatDate(inv.issued_at)) : ''"></div>
-                                        <div x-show="inv.upgrade_reference" class="font-mono text-[10px] text-purple-700" x-text="inv.upgrade_reference"></div>
                                     </td>
                                     <td class="py-4 pr-4">
                                         <div class="font-bold text-[#171717]" x-text="inv.plan?.name || ('Plan #' + inv.subscription_plan_id)"></div>
-                                        <div class="text-xs text-[#777777]" x-text="formatCycle(inv.billing_cycle, inv.billing_cycle === 'lifetime') + ' • ' + upgradeTypeLabel(inv.upgrade_type)"></div>
+                                        <div class="text-xs text-[#777777]" x-text="formatCycle(inv.billing_cycle, inv.billing_cycle === 'lifetime')"></div>
                                     </td>
-                                    <td class="py-4 pr-4">
-                                        <div class="font-display font-bold text-[#171717]" x-text="formatMoney(inv.amount)"></div>
-                                        <div x-show="Number(inv.proration_credit_amount || 0) > 0" class="text-[11px] text-purple-700 font-semibold">
-                                            Orig <span x-text="formatMoney(inv.original_plan_amount)"></span> &bull; Credit -<span x-text="formatMoney(inv.proration_credit_amount)"></span>
-                                        </div>
-                                    </td>
+                                    <td class="py-4 pr-4 font-display font-bold text-[#171717]" x-text="formatMoney(inv.amount)"></td>
                                     <td class="py-4 pr-4 text-xs">
                                         <div class="font-semibold text-[#171717]" x-text="formatDate(inv.due_at)"></div>
                                         <template x-if="inv.paid_at">
@@ -820,11 +745,8 @@
 
                             <div class="grid grid-cols-2 gap-2 text-xs">
                                 <div>
-                                    <span class="block text-[10px] font-bold uppercase text-[#777777]">Payable</span>
+                                    <span class="block text-[10px] font-bold uppercase text-[#777777]">Amount</span>
                                     <span class="font-display font-bold text-sm text-[#171717]" x-text="formatMoney(inv.amount)"></span>
-                                    <div x-show="Number(inv.proration_credit_amount || 0) > 0" class="text-[10px] text-purple-700 font-bold">
-                                        Credit -<span x-text="formatMoney(inv.proration_credit_amount)"></span>
-                                    </div>
                                 </div>
                                 <div>
                                     <span class="block text-[10px] font-bold uppercase text-[#777777]">Due Date</span>
@@ -845,133 +767,49 @@
             </div>
         </section>
 
-        {{-- Confirmation Modal for Subscription Request (Standard Stacking vs Immediate Upgrade Preview) --}}
+        {{-- Confirmation Modal for Subscription Request --}}
         <x-restaurant-modal
             show="confirmModalOpen"
             title="Confirm Subscription Request"
-            description="Review plan terms, choose activation mode, and select your payment method before submitting for admin verification."
-            max-width="xl"
+            description="Review plan terms and select your payment method before submitting for admin verification."
+            max-width="lg"
             close-action="closeSubscribeModal()"
         >
             <div x-show="selectedPlan" class="space-y-5">
                 {{-- Selected Plan Summary --}}
-                <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 flex items-start justify-between gap-3">
-                    <div>
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <h3 class="font-display font-bold text-lg text-[#171717]" x-text="selectedPlan?.name"></h3>
-                            <span
-                                class="inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase"
-                                :class="selectedPlan?.is_lifetime ? 'bg-[#171717] text-[#FFD900]' : 'bg-[#FFFBE6] text-[#171717] border border-[#FFD900]'"
-                                x-text="selectedPlan?.is_lifetime ? 'Lifetime' : formatCycleBadge(selectedPlan?.billing_cycle)"
-                            ></span>
+                <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 class="font-display font-bold text-lg text-[#171717]" x-text="selectedPlan?.name"></h3>
+                                <span
+                                    class="inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase"
+                                    :class="selectedPlan?.is_lifetime ? 'bg-[#171717] text-[#FFD900]' : 'bg-[#FFFBE6] text-[#171717] border border-[#FFD900]'"
+                                    x-text="selectedPlan?.is_lifetime ? 'Lifetime' : formatCycleBadge(selectedPlan?.billing_cycle)"
+                                ></span>
+                            </div>
+                            <p class="text-xs text-[#777777] mt-0.5" x-text="formatCommission(selectedPlan?.commission_rate) + ' commission • ' + (selectedPlan?.max_branches ?? 0) + ' branches • ' + (selectedPlan?.max_menu_items ?? 'Unlimited') + ' menu items'"></p>
                         </div>
-                        <p class="text-xs text-[#777777] mt-0.5" x-text="formatCommission(selectedPlan?.commission_rate) + ' commission • ' + (selectedPlan?.max_branches ?? 0) + ' branches • ' + (selectedPlan?.max_menu_items ?? 'Unlimited') + ' menu items'"></p>
+                        <div class="text-right shrink-0">
+                            <div class="font-display font-bold text-xl text-[#171717]" x-text="formatMoney(selectedPlan?.price)"></div>
+                            <div class="text-[11px] text-[#777777]" x-text="formatCycleSuffix(selectedPlan?.billing_cycle, selectedPlan?.is_lifetime)"></div>
+                        </div>
                     </div>
-                    <div class="text-right shrink-0">
-                        <div class="font-display font-bold text-xl text-[#171717]" x-text="formatMoney(selectedPlan?.price)"></div>
-                        <div class="text-[11px] text-[#777777]" x-text="formatCycleSuffix(selectedPlan?.billing_cycle, selectedPlan?.is_lifetime)"></div>
+
+                    <div class="rounded-xl bg-[#FFFBE6] border border-[#FFD900]/70 px-3.5 py-2.5 text-xs text-[#171717] leading-relaxed">
+                        <template x-if="active && !hasLifetimePlan">
+                            <span>
+                                <strong>Automatic Stacking:</strong> Once an administrator verifies payment and activates this plan, it will automatically start on
+                                <strong x-text="formatDateTime(latestStackEndDate)"></strong> right after your current coverage ends.
+                            </span>
+                        </template>
+                        <template x-if="!active">
+                            <span>
+                                An invoice will be issued immediately. Your plan activates as soon as an administrator verifies your payment.
+                            </span>
+                        </template>
                     </div>
                 </div>
-
-                {{-- Authoritative Backend Preview Loading --}}
-                <div x-show="previewLoading" class="rounded-2xl bg-[#F5F3EE] p-4 text-xs font-semibold text-[#777777] animate-pulse">
-                    Calculating exact billing schedule and prorated credit from backend...
-                </div>
-
-                {{-- Activation Mode Choices: Standard Stacking vs Immediate Upgrade --}}
-                <fieldset x-show="!previewLoading && upgradePreview" class="space-y-3">
-                    <legend class="text-xs font-extrabold uppercase tracking-wider text-[#171717]">Activation Mode</legend>
-
-                    {{-- Choice A: Standard Stacking (Default) --}}
-                    <label
-                        class="block rounded-2xl border p-4 cursor-pointer transition-colors"
-                        :class="upgradeMode === 'standard_stacking'
-                            ? 'bg-[#FFFBE6] border-[#171717] ring-1 ring-[#171717]'
-                            : 'bg-white border-[#ECE8DE] hover:border-[#171717]/40'"
-                    >
-                        <div class="flex items-start gap-3">
-                            <input type="radio" name="upgrade_mode" value="standard_stacking" x-model="upgradeMode" class="mt-1 text-[#171717] focus:ring-[#FFD900]" />
-                            <div class="flex-1 min-w-0 space-y-1">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-sm font-extrabold text-[#171717]">Standard Stacking (Default)</span>
-                                        <span x-show="upgradePreview?.is_downgrade" class="rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-900">Scheduled Downgrade</span>
-                                    </div>
-                                    <span class="font-display font-bold text-sm text-[#171717]" x-text="formatMoney(upgradePreview?.standard_stacking?.payable_amount)"></span>
-                                </div>
-                                <p class="text-xs text-[#555555] leading-relaxed">
-                                    <template x-if="active">
-                                        <span>
-                                            Your current plan continues with full benefits until <strong x-text="formatDateTime(upgradePreview?.standard_stacking?.estimated_starts_at)"></strong>.
-                                            This plan starts automatically right after—zero wasted days.
-                                        </span>
-                                    </template>
-                                    <template x-if="!active">
-                                        <span>Starts immediately upon administrator payment verification.</span>
-                                    </template>
-                                </p>
-                            </div>
-                        </div>
-                    </label>
-
-                    {{-- Choice B: Immediate Upgrade (Prorated Credit) --}}
-                    <label
-                        class="block rounded-2xl border p-4 transition-colors"
-                        :class="!upgradePreview?.immediate_upgrade?.eligible
-                            ? 'bg-[#F9F8F5] border-[#ECE8DE] opacity-75 cursor-not-allowed'
-                            : (upgradeMode === 'immediate_upgrade'
-                                ? 'bg-purple-50 border-purple-700 ring-1 ring-purple-700 cursor-pointer'
-                                : 'bg-white border-[#ECE8DE] hover:border-purple-400 cursor-pointer')"
-                    >
-                        <div class="flex items-start gap-3">
-                            <input
-                                type="radio"
-                                name="upgrade_mode"
-                                value="immediate_upgrade"
-                                x-model="upgradeMode"
-                                :disabled="!upgradePreview?.immediate_upgrade?.eligible"
-                                class="mt-1 text-purple-700 focus:ring-purple-500 disabled:opacity-40"
-                            />
-                            <div class="flex-1 min-w-0 space-y-2">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-sm font-extrabold text-[#171717]">Immediate Upgrade (Prorated Credit)</span>
-                                        <span x-show="upgradePreview?.immediate_upgrade?.eligible" class="rounded-full bg-purple-100 border border-purple-300 px-2 py-0.5 text-[10px] font-bold text-purple-900">Eligible</span>
-                                    </div>
-                                    <span
-                                        x-show="upgradePreview?.immediate_upgrade?.eligible"
-                                        class="font-display font-bold text-sm text-purple-900"
-                                        x-text="formatMoney(upgradePreview?.immediate_upgrade?.final_payable_amount)"
-                                    ></span>
-                                </div>
-
-                                <template x-if="upgradePreview?.immediate_upgrade?.eligible">
-                                    <div class="rounded-xl bg-white/90 border border-purple-200 p-3 text-xs space-y-1">
-                                        <div class="flex justify-between text-[#555555]">
-                                            <span>New Plan Price</span>
-                                            <span class="font-bold text-[#171717]" x-text="formatMoney(upgradePreview.immediate_upgrade.original_plan_amount)"></span>
-                                        </div>
-                                        <div class="flex justify-between text-purple-800">
-                                            <span>Unused Credit (<span x-text="upgradePreview.current_plan?.name"></span>)</span>
-                                            <span class="font-bold">-<span x-text="formatMoney(upgradePreview.immediate_upgrade.applied_credit)"></span></span>
-                                        </div>
-                                        <div class="pt-1 border-t border-purple-100 flex justify-between font-extrabold text-[#171717]">
-                                            <span>Final Payable Amount</span>
-                                            <span x-text="formatMoney(upgradePreview.immediate_upgrade.final_payable_amount)"></span>
-                                        </div>
-                                        <p class="pt-1 text-[11px] text-[#666666]">
-                                            Your current plan remains active until an administrator verifies payment. Once confirmed, the new plan takes effect immediately.
-                                        </p>
-                                    </div>
-                                </template>
-
-                                <template x-if="!upgradePreview?.immediate_upgrade?.eligible">
-                                    <p class="text-xs text-[#666666]" x-text="upgradePreview?.immediate_upgrade?.reason || 'Not eligible for immediate upgrade.'"></p>
-                                </template>
-                            </div>
-                        </div>
-                    </label>
-                </fieldset>
 
                 {{-- Payment Method Selection --}}
                 <fieldset class="space-y-2.5">
@@ -1000,7 +838,6 @@
                     </div>
                     <p x-show="modalFieldErrors.payment_method" x-cloak class="text-xs font-bold text-[#D9382F]" x-text="modalFieldErrors.payment_method"></p>
                     <p x-show="modalFieldErrors.subscription_plan_id" x-cloak class="text-xs font-bold text-[#D9382F]" x-text="modalFieldErrors.subscription_plan_id"></p>
-                    <p x-show="modalFieldErrors.upgrade_mode" x-cloak class="text-xs font-bold text-[#D9382F]" x-text="modalFieldErrors.upgrade_mode"></p>
                 </fieldset>
 
                 {{-- Modal Error Alert --}}
@@ -1025,38 +862,15 @@
                 <button
                     type="button"
                     @click="submitSubscriptionRequest()"
-                    :disabled="submitting || previewLoading || !selectedPlan"
+                    :disabled="submitting || !selectedPlan"
                     class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#171717] hover:bg-[#2A2A2A] px-5 py-2.5 text-xs font-extrabold text-[#FFD900] transition-colors disabled:opacity-50"
                 >
                     <svg x-show="submitting" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
                     </svg>
-                    <span x-text="submitting ? 'Submitting Request...' : (upgradeMode === 'immediate_upgrade' ? 'Request Immediate Upgrade' : 'Confirm & Request Subscription')"></span>
+                    <span x-text="submitting ? 'Submitting Request...' : 'Confirm & Request Subscription'"></span>
                 </button>
-            </x-slot:footer>
-        </x-restaurant-modal>
-
-        {{-- Cancel Pending Subscription Confirmation Modal --}}
-        <x-restaurant-modal
-            show="cancelModalOpen"
-            title="Cancel Pending Subscription Request"
-            description="Only unpaid pending requests can be cancelled. Active or paid subscriptions are never affected."
-            max-width="md"
-            close-action="closeCancelPendingModal()"
-        >
-            <div class="space-y-3 text-sm text-[#171717]">
-                <p>
-                    Cancel your pending request for <strong x-text="cancellingSubscription?.plan?.name || 'this plan'"></strong>
-                    and void invoice <strong class="font-mono" x-text="cancellingSubscription?.invoice?.invoice_number || ''"></strong>?
-                </p>
-                <div x-show="cancelError" x-cloak role="alert" class="rounded-xl bg-[#FFF2F1] border border-[#FF665F]/40 px-3.5 py-2.5 text-xs font-bold text-[#D9382F]" x-text="cancelError"></div>
-            </div>
-            <x-slot:footer>
-                <button type="button" @click="closeCancelPendingModal()" :disabled="cancelling" class="w-full sm:w-auto rounded-xl bg-white border border-[#ECE8DE] px-4 py-2 text-xs font-bold text-[#171717]">
-                    Keep Request
-                </button>
-                <button type="button" @click="confirmCancelPending()" :disabled="cancelling" class="w-full sm:w-auto rounded-xl bg-[#FF665F] hover:bg-[#E54D46] text-white px-5 py-2 text-xs font-extrabold disabled:opacity-50" x-text="cancelling ? 'Cancelling...' : 'Yes, Cancel Request'"></button>
             </x-slot:footer>
         </x-restaurant-modal>
     </div>
@@ -1069,8 +883,6 @@
                 'X-CSRF-TOKEN': csrfToken,
             };
             const detailUrlTemplate = @js(route('restaurant.pages.subscriptions.show', ['subscription' => '__ID__']));
-            const previewEndpoint = @js(route('restaurant.subscriptions.upgrade-preview'));
-            const cancelUrlTemplate = @js(route('restaurant.subscriptions.cancel', ['subscription' => '__ID__']));
 
             return {
                 loading: false,
@@ -1082,7 +894,6 @@
                 active: null,
                 scheduledSubscription: null,
                 scheduledSubscriptions: [],
-                pendingSubscription: null,
                 eligibility: {
                     marketplace_eligible: false,
                     failure_reason: null,
@@ -1102,18 +913,10 @@
 
                 confirmModalOpen: false,
                 selectedPlan: null,
-                previewLoading: false,
-                upgradePreview: null,
-                upgradeMode: 'standard_stacking',
                 paymentMethod: 'kbzpay',
                 submitting: false,
                 modalError: '',
                 modalFieldErrors: {},
-
-                cancelModalOpen: false,
-                cancellingSubscription: null,
-                cancelling: false,
-                cancelError: '',
 
                 paymentMethods: [
                     { value: 'kbzpay', label: 'KBZPay', description: 'Mobile wallet transfer verified by admin' },
@@ -1141,7 +944,6 @@
                         this.active = subRes.data?.active_subscription || null;
                         this.scheduledSubscription = subRes.data?.scheduled_subscription || null;
                         this.scheduledSubscriptions = subRes.data?.scheduled_subscriptions || [];
-                        this.pendingSubscription = subRes.data?.pending_subscription || null;
                         this.eligibility = {
                             marketplace_eligible: Boolean(subRes.data?.eligibility?.marketplace_eligible),
                             failure_reason: subRes.data?.eligibility?.failure_reason ?? null,
@@ -1158,30 +960,6 @@
                     } finally {
                         this.loading = false;
                     }
-                },
-
-                get timelineSteps() {
-                    const steps = [];
-                    if (this.active) {
-                        steps.push({ key: 'active-' + this.active.id, stage: 'active', badge: 'Current Active', sub: this.active });
-                    }
-                    this.scheduledSubscriptions.forEach((sub, idx) => {
-                        steps.push({
-                            key: 'scheduled-' + sub.id,
-                            stage: 'scheduled',
-                            badge: idx === 0 ? 'Next Scheduled' : ('Queued #' + (idx + 1)),
-                            sub,
-                        });
-                    });
-                    if (this.pendingSubscription) {
-                        steps.push({
-                            key: 'pending-' + this.pendingSubscription.id,
-                            stage: 'pending',
-                            badge: 'Pending Payment',
-                            sub: this.pendingSubscription,
-                        });
-                    }
-                    return steps;
                 },
 
                 get scheduledIds() {
@@ -1301,17 +1079,8 @@
                     return this.scheduledSubscriptions.some((s) => Number(s.subscription_plan_id) === Number(planId));
                 },
 
-                planButtonLabel(plan) {
-                    if (this.hasLifetimePlan) return 'Lifetime Plan Active';
-                    if (this.pendingSubscription) return 'Pending Request Exists';
-                    if (!this.active) return 'Request Subscription';
-                    if (this.isCurrentPlan(plan.id)) return 'Renew & Stack Plan';
-                    return 'Select Plan / Upgrade';
-                },
-
                 effectiveStatus(sub) {
                     if (!sub) return 'unknown';
-                    if (sub.effective_status) return sub.effective_status;
                     if (this.scheduledIds.has(sub.id)) {
                         return 'scheduled';
                     }
@@ -1324,27 +1093,12 @@
                     return sub.status || 'pending';
                 },
 
-                async openSubscribeModal(plan) {
+                openSubscribeModal(plan) {
                     this.selectedPlan = plan;
                     this.modalError = '';
                     this.modalFieldErrors = {};
-                    this.upgradePreview = null;
-                    this.upgradeMode = 'standard_stacking';
                     this.paymentMethod = this.paymentMethod || 'kbzpay';
                     this.confirmModalOpen = true;
-                    this.previewLoading = true;
-
-                    try {
-                        const res = await window.axios.get(previewEndpoint, {
-                            params: { subscription_plan_id: plan.id },
-                            headers,
-                        });
-                        this.upgradePreview = res.data?.data || null;
-                    } catch (err) {
-                        this.modalError = err?.response?.data?.message || 'Unable to load pricing preview.';
-                    } finally {
-                        this.previewLoading = false;
-                    }
                 },
 
                 closeSubscribeModal() {
@@ -1367,7 +1121,6 @@
                             {
                                 subscription_plan_id: this.selectedPlan.id,
                                 payment_method: this.paymentMethod,
-                                upgrade_mode: this.upgradeMode,
                             },
                             { headers }
                         );
@@ -1392,43 +1145,10 @@
                         this.modalFieldErrors = {
                             subscription_plan_id: fieldErrors.subscription_plan_id?.[0] || '',
                             payment_method: fieldErrors.payment_method?.[0] || '',
-                            upgrade_mode: fieldErrors.upgrade_mode?.[0] || '',
                         };
                         this.modalError = data?.message || 'Could not submit subscription request. Please check your selection and try again.';
                     } finally {
                         this.submitting = false;
-                    }
-                },
-
-                openCancelPendingModal(sub) {
-                    this.cancellingSubscription = sub;
-                    this.cancelError = '';
-                    this.cancelModalOpen = true;
-                },
-
-                closeCancelPendingModal() {
-                    if (this.cancelling) return;
-                    this.cancelModalOpen = false;
-                    this.cancellingSubscription = null;
-                    this.cancelError = '';
-                },
-
-                async confirmCancelPending() {
-                    if (!this.cancellingSubscription || this.cancelling) return;
-                    this.cancelling = true;
-                    this.cancelError = '';
-
-                    try {
-                        const url = cancelUrlTemplate.replace('__ID__', encodeURIComponent(this.cancellingSubscription.id));
-                        await window.axios.delete(url, { headers });
-                        this.cancelModalOpen = false;
-                        this.cancellingSubscription = null;
-                        this.showToast('success', 'Pending subscription request cancelled and unpaid invoice voided.');
-                        await this.load();
-                    } catch (err) {
-                        this.cancelError = err?.response?.data?.message || 'Unable to cancel this subscription request.';
-                    } finally {
-                        this.cancelling = false;
                     }
                 },
 
@@ -1444,21 +1164,9 @@
                     return detailUrlTemplate.replace('__ID__', encodeURIComponent(id));
                 },
 
-                upgradeTypeLabel(type) {
-                    if (type === 'immediate_upgrade') return 'Immediate Upgrade';
-                    if (type === 'scheduled_downgrade') return 'Scheduled Downgrade';
-                    return 'Standard Stacking';
-                },
-
-                upgradeTypeClasses(type) {
-                    if (type === 'immediate_upgrade') return 'bg-purple-50 text-purple-800 border-purple-200';
-                    if (type === 'scheduled_downgrade') return 'bg-amber-50 text-amber-800 border-amber-200';
-                    return 'bg-[#F5F3EE] text-[#555555] border-[#DFDCD2]';
-                },
-
                 formatMoney(amount) {
                     const num = Number(amount || 0);
-                    return num.toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' MMK';
+                    return num.toLocaleString() + ' MMK';
                 },
 
                 formatCommission(rate) {

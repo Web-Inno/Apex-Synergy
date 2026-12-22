@@ -375,7 +375,7 @@ class AdminListController extends Controller
         }
 
         $filters = $request->validate([
-            'status' => ['nullable', 'string', Rule::in(['pending', 'active', 'scheduled', 'suspended', 'cancelled', 'expired'])],
+            'status' => ['nullable', 'string', Rule::in(['pending', 'active', 'suspended', 'cancelled', 'expired'])],
             'restaurant_profile_id' => ['nullable', 'integer', 'exists:restaurant_profiles,id'],
             'subscription_plan_id' => ['nullable', 'integer', 'exists:subscription_plans,id'],
             'q' => ['nullable', 'string', 'max:100'],
@@ -383,14 +383,11 @@ class AdminListController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        $now = now();
-
         $query = RestaurantSubscription::query()
             ->with([
                 'restaurantProfile:id,name,slug,phone,email,approval_status',
                 'plan:id,name,slug,price,commission_rate,billing_cycle,is_lifetime,is_active',
-                'previousPlan:id,name,slug,price,billing_cycle',
-                'invoice:id,restaurant_subscription_id,previous_subscription_id,previous_plan_id,invoice_number,amount,original_plan_amount,remaining_unused_value,proration_credit_amount,billing_cycle,upgrade_type,upgrade_reference,status,payment_method,payment_reference,issued_at,due_at,paid_at',
+                'invoice:id,restaurant_subscription_id,invoice_number,amount,status,payment_method,payment_reference,paid_at',
             ]);
 
         if (! empty($filters['q'])) {
@@ -401,35 +398,8 @@ class AdminListController extends Controller
             });
         }
 
-        if (! empty($filters['status'])) {
-            $status = $filters['status'];
-            if ($status === 'scheduled') {
-                $query->where('status', 'active')
-                    ->whereNotNull('starts_at')
-                    ->where('starts_at', '>', $now);
-            } elseif ($status === 'active') {
-                $query->where('status', 'active')
-                    ->whereNotNull('starts_at')
-                    ->where('starts_at', '<=', $now)
-                    ->where(function (Builder $activeQ) use ($now): void {
-                        $activeQ->where('ends_at', '>', $now)
-                            ->orWhereNull('ends_at');
-                    });
-            } elseif ($status === 'expired') {
-                $query->where(function (Builder $expQ) use ($now): void {
-                    $expQ->where('status', 'expired')
-                        ->orWhere(function (Builder $overdueQ) use ($now): void {
-                            $overdueQ->where('status', 'active')
-                                ->whereNotNull('ends_at')
-                                ->where('ends_at', '<=', $now);
-                        });
-                });
-            } else {
-                $query->where('status', $status);
-            }
-        }
-
         $query
+            ->when($filters['status'] ?? null, fn (Builder $builder, string $status) => $builder->where('status', $status))
             ->when($filters['restaurant_profile_id'] ?? null, fn (Builder $builder, int|string $id) => $builder->where('restaurant_profile_id', $id))
             ->when($filters['subscription_plan_id'] ?? null, fn (Builder $builder, int|string $id) => $builder->where('subscription_plan_id', $id));
 

@@ -19,16 +19,9 @@ class SubscriptionInvoice extends Model
         'invoice_number',
         'restaurant_profile_id',
         'restaurant_subscription_id',
-        'previous_subscription_id',
-        'previous_plan_id',
         'subscription_plan_id',
         'amount',
-        'original_plan_amount',
-        'remaining_unused_value',
-        'proration_credit_amount',
         'billing_cycle',
-        'upgrade_type',
-        'upgrade_reference',
         'status',
         'payment_method',
         'payment_reference',
@@ -43,9 +36,6 @@ class SubscriptionInvoice extends Model
     {
         return [
             'amount' => 'decimal:2',
-            'original_plan_amount' => 'decimal:2',
-            'remaining_unused_value' => 'decimal:2',
-            'proration_credit_amount' => 'decimal:2',
             'issued_at' => 'datetime',
             'due_at' => 'datetime',
             'paid_at' => 'datetime',
@@ -60,16 +50,6 @@ class SubscriptionInvoice extends Model
     public function subscription(): BelongsTo
     {
         return $this->belongsTo(RestaurantSubscription::class, 'restaurant_subscription_id');
-    }
-
-    public function previousSubscription(): BelongsTo
-    {
-        return $this->belongsTo(RestaurantSubscription::class, 'previous_subscription_id');
-    }
-
-    public function previousPlan(): BelongsTo
-    {
-        return $this->belongsTo(SubscriptionPlan::class, 'previous_plan_id');
     }
 
     public function plan(): BelongsTo

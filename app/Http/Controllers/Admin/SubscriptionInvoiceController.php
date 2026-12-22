@@ -18,11 +18,7 @@ class SubscriptionInvoiceController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = SubscriptionInvoice::query()
-            ->with([
-                'restaurantProfile:id,name,slug',
-                'plan:id,name,slug,price,commission_rate',
-                'previousPlan:id,name,slug,price',
-            ])
+            ->with(['restaurantProfile:id,name,slug', 'plan:id,name,slug,price,commission_rate'])
             ->latest('id');
 
         if ($request->filled('status')) {

@@ -12,34 +12,18 @@ class RestaurantSubscription extends Model
 {
     use HasFactory;
 
-    public const UPGRADE_TYPE_STANDARD = 'standard_stacking';
-
-    public const UPGRADE_TYPE_IMMEDIATE = 'immediate_upgrade';
-
-    public const UPGRADE_TYPE_SCHEDULED_DOWNGRADE = 'scheduled_downgrade';
-
     protected $fillable = [
         'restaurant_profile_id',
         'subscription_plan_id',
-        'previous_subscription_id',
-        'previous_plan_id',
         'max_branches_snapshot',
         'max_menu_items_snapshot',
         'commission_rate_snapshot',
-        'proration_credit_amount',
-        'upgrade_reference',
         'status',
-        'upgrade_type',
         'is_complimentary',
         'starts_at',
         'ends_at',
-        'superseded_at',
         'suspension_reason',
         'notified_milestones',
-    ];
-
-    protected $appends = [
-        'effective_status',
     ];
 
     protected function casts(): array
@@ -48,11 +32,9 @@ class RestaurantSubscription extends Model
             'max_branches_snapshot' => 'integer',
             'max_menu_items_snapshot' => 'integer',
             'commission_rate_snapshot' => 'decimal:2',
-            'proration_credit_amount' => 'decimal:2',
             'is_complimentary' => 'boolean',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
-            'superseded_at' => 'datetime',
             'notified_milestones' => 'array',
         ];
     }
@@ -65,16 +47,6 @@ class RestaurantSubscription extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(SubscriptionPlan::class, 'subscription_plan_id');
-    }
-
-    public function previousSubscription(): BelongsTo
-    {
-        return $this->belongsTo(self::class, 'previous_subscription_id');
-    }
-
-    public function previousPlan(): BelongsTo
-    {
-        return $this->belongsTo(SubscriptionPlan::class, 'previous_plan_id');
     }
 
     public function invoice(): HasOne
@@ -152,27 +124,5 @@ class RestaurantSubscription extends Model
         }
 
         return $this->ends_at->gt($this->starts_at);
-    }
-
-    public function effectiveStatus(): string
-    {
-        if ($this->status === 'active') {
-            if ($this->starts_at !== null && $this->starts_at->gt(now())) {
-                return 'scheduled';
-            }
-
-            if ($this->ends_at !== null && $this->ends_at->lte(now())) {
-                return 'expired';
-            }
-
-            return 'active';
-        }
-
-        return (string) ($this->status ?: 'pending');
-    }
-
-    public function getEffectiveStatusAttribute(): string
-    {
-        return $this->effectiveStatus();
     }
 }

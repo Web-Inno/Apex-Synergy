@@ -1,16 +1,17 @@
 @php
     $subscriptionsUrl = route('restaurant.pages.subscriptions.index');
-    $effectiveStatus = $subscription->effectiveStatus();
+    $effectiveStatus = $subscription->isScheduled()
+        ? 'scheduled'
+        : ($subscription->isActive()
+            ? 'active'
+            : ($subscription->status === 'active' && $subscription->ends_at !== null && $subscription->ends_at->lte(now())
+                ? 'expired'
+                : $subscription->status));
     $isLifetime = (bool) $subscription->plan?->is_lifetime && $subscription->ends_at === null;
     $remainingDays = ($subscription->isActive() && $subscription->ends_at !== null)
         ? max(0, (int) now()->startOfDay()->diffInDays($subscription->ends_at->startOfDay(), false))
         : null;
     $commissionRate = $subscription->commission_rate_snapshot ?? $subscription->plan?->commission_rate;
-    $upgradeTypeLabel = match ($subscription->upgrade_type) {
-        'immediate_upgrade' => 'Immediate Upgrade',
-        'scheduled_downgrade' => 'Scheduled Downgrade',
-        default => 'Standard Stacking',
-    };
 @endphp
 
 <x-restaurant-layout title="Subscription Details — HuHu Partner" active-nav="subscriptions">
@@ -25,7 +26,6 @@
                 <div>
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="text-xs font-bold uppercase tracking-wider text-[#777777]">Subscription #{{ $subscription->id }}</span>
-                        <span class="inline-flex items-center rounded-full bg-[#F5F3EE] border border-[#DFDCD2] px-2.5 py-0.5 text-[11px] font-bold text-[#171717]">{{ $upgradeTypeLabel }}</span>
                         @if ($isLifetime)
                             <span class="inline-flex items-center rounded-full bg-[#171717] px-2.5 py-0.5 text-[11px] font-bold text-[#FFD900]">Lifetime</span>
                         @endif
@@ -34,31 +34,18 @@
                         @endif
                     </div>
                     <h1 class="mt-1 font-display font-bold text-2xl sm:text-3xl text-[#171717]">{{ $subscription->plan?->name ?? 'Subscription Plan' }}</h1>
-                    @if ($subscription->upgrade_reference)
-                        <p class="mt-1 font-mono text-xs text-[#777777]">Upgrade Reference: {{ $subscription->upgrade_reference }}</p>
-                    @endif
                 </div>
                 <x-restaurant-status-badge :status="$effectiveStatus" />
             </div>
 
             @if ($effectiveStatus === 'pending')
                 <div class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900] p-4 text-sm text-[#171717]">
-                    @if ($subscription->upgrade_type === 'immediate_upgrade')
-                        This <strong>Immediate Upgrade</strong> request is awaiting administrator payment verification. Your previous plan remains active until payment is confirmed.
-                    @elseif ($subscription->upgrade_type === 'scheduled_downgrade')
-                        This <strong>Scheduled Downgrade</strong> request is pending administrator activation. Once approved, it will start after your current higher-tier plan expires.
-                    @else
-                        This subscription request is currently <strong>pending</strong> administrator payment verification and activation.
-                    @endif
+                    This subscription request is currently <strong>pending</strong> administrator payment verification and activation.
                 </div>
             @elseif ($effectiveStatus === 'scheduled')
                 <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-4 text-sm text-indigo-900">
                     This subscription is <strong>scheduled</strong> and will start automatically on
                     <strong>{{ $subscription->starts_at?->format('M d, Y H:i') }}</strong>.
-                </div>
-            @elseif ($subscription->superseded_at)
-                <div class="rounded-2xl bg-purple-50 border border-purple-200 p-4 text-sm text-purple-900">
-                    This subscription was superseded by an Immediate Upgrade on <strong>{{ $subscription->superseded_at->format('M d, Y H:i') }}</strong>.
                 </div>
             @elseif ($effectiveStatus === 'suspended' && $subscription->suspension_reason)
                 <div class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-sm text-[#D9382F]">
@@ -113,15 +100,6 @@
                 </div>
             </div>
 
-            @if ($subscription->previousPlan)
-                <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 text-xs sm:text-sm text-[#555555] flex flex-wrap items-center justify-between gap-2">
-                    <span><strong class="text-[#171717]">Previous Plan:</strong> {{ $subscription->previousPlan->name }}</span>
-                    @if ((float) ($subscription->proration_credit_amount ?? 0) > 0)
-                        <span class="font-bold text-purple-800">Applied Proration Credit: -{{ number_format((float) $subscription->proration_credit_amount, 2) }} MMK</span>
-                    @endif
-                </div>
-            @endif
-
             @if ($subscription->plan)
                 <div class="pt-4 border-t border-[#ECE8DE] text-xs sm:text-sm text-[#777777] space-y-2">
                     <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
@@ -145,31 +123,10 @@
                     <x-restaurant-status-badge :status="$subscription->invoice->status" />
                 </div>
 
-                @if ((float) ($subscription->invoice->proration_credit_amount ?? 0) > 0)
-                    <div class="rounded-2xl bg-purple-50 border border-purple-200 p-4 text-xs sm:text-sm text-purple-950 space-y-1.5">
-                        <div class="flex justify-between">
-                            <span>Original New Plan Price</span>
-                            <span class="font-bold">{{ number_format((float) ($subscription->invoice->original_plan_amount ?? $subscription->plan?->price ?? 0), 2) }} MMK</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span>Remaining Unused Value ({{ $subscription->invoice->previousPlan?->name ?? 'Previous Plan' }})</span>
-                            <span class="font-bold">{{ number_format((float) $subscription->invoice->remaining_unused_value, 2) }} MMK</span>
-                        </div>
-                        <div class="flex justify-between text-purple-800">
-                            <span>Applied Proration Credit</span>
-                            <span class="font-bold">-{{ number_format((float) $subscription->invoice->proration_credit_amount, 2) }} MMK</span>
-                        </div>
-                        <div class="pt-1.5 border-t border-purple-200 flex justify-between font-extrabold text-sm">
-                            <span>Final Payable Invoice Amount</span>
-                            <span>{{ number_format((float) $subscription->invoice->amount, 2) }} MMK</span>
-                        </div>
-                    </div>
-                @endif
-
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                     <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4">
                         <div class="text-[11px] font-bold uppercase tracking-wider text-[#777777]">Invoice Amount</div>
-                        <div class="mt-1 font-display font-bold text-xl text-[#171717]">{{ number_format((float) $subscription->invoice->amount, 2) }} MMK</div>
+                        <div class="mt-1 font-display font-bold text-xl text-[#171717]">{{ number_format((float) $subscription->invoice->amount, 0) }} MMK</div>
                     </div>
                     <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4">
                         <div class="text-[11px] font-bold uppercase tracking-wider text-[#777777]">Due Date</div>

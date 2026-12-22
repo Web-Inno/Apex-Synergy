@@ -137,7 +137,6 @@
                         <option value="">All statuses</option>
                         <option value="pending">Pending</option>
                         <option value="active">Active</option>
-                        <option value="scheduled">Scheduled</option>
                         <option value="suspended">Suspended</option>
                         <option value="cancelled">Cancelled</option>
                         <option value="expired">Expired</option>
@@ -193,28 +192,12 @@
                                         <div class="font-bold text-[#171717]" x-text="item.restaurant_profile?.name || '—'"></div>
                                         <div class="text-xs text-[#777777]" x-text="item.restaurant_profile?.slug || ''"></div>
                                     </td>
-                                    <td class="px-4 py-4 text-xs space-y-1">
-                                        <div class="font-bold text-[#171717] flex flex-wrap items-center gap-1.5">
-                                            <span x-text="item.plan?.name || '—'"></span>
-                                            <span
-                                                x-show="item.upgrade_type && item.upgrade_type !== 'standard_stacking'"
-                                                class="inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold"
-                                                :class="upgradeTypeClass(item.upgrade_type)"
-                                                x-text="upgradeTypeLabel(item.upgrade_type)"
-                                            ></span>
-                                        </div>
-                                        <div class="text-[#777777]">
+                                    <td class="px-4 py-4 text-xs">
+                                        <div class="font-bold text-[#171717]" x-text="item.plan?.name || '—'"></div>
+                                        <div class="text-[#777777] mt-0.5">
                                             <span x-text="adminFormatMoney(item.plan?.price)"></span>
-                                            / <span class="capitalize" x-text="item.plan?.is_lifetime ? 'lifetime' : (item.plan?.billing_cycle || '—')"></span>
+                                            / <span class="capitalize" x-text="item.plan?.billing_cycle || '—'"></span>
                                         </div>
-                                        <div x-show="item.previous_plan" class="text-[11px] text-[#555555]">
-                                            From: <span class="font-semibold text-[#171717]" x-text="item.previous_plan?.name"></span>
-                                        </div>
-                                        <div x-show="Number(item.proration_credit_amount || 0) > 0" class="text-[11px] text-purple-700 font-semibold">
-                                            Credit: -<span x-text="adminFormatMoney(item.proration_credit_amount)"></span>
-                                            &bull; Payable: <span x-text="adminFormatMoney(item.invoice?.amount ?? 0)"></span>
-                                        </div>
-                                        <div x-show="item.upgrade_reference" class="font-mono text-[10px] text-[#777777]" x-text="item.upgrade_reference"></div>
                                         <div class="text-[#777777]" x-show="item.commission_rate_snapshot !== null && item.commission_rate_snapshot !== undefined">
                                             Commission: <span class="font-semibold text-[#171717]" x-text="`${item.commission_rate_snapshot}%`"></span>
                                         </div>
@@ -229,21 +212,18 @@
                                             &ndash;
                                             <span x-text="item.ends_at ? adminFormatDate(item.ends_at) : (item.plan?.is_lifetime ? 'Lifetime' : '—')"></span>
                                         </div>
-                                        <div x-show="item.superseded_at" class="text-[11px] text-purple-700 font-semibold">
-                                            Superseded <span x-text="adminFormatDate(item.superseded_at)"></span>
-                                        </div>
                                         <div class="flex flex-wrap items-center gap-1.5">
                                             <span x-show="item.is_complimentary" class="rounded-full bg-[#FFFBE6] border border-[#FFD900] px-2 py-0.5 text-[10px] font-bold text-[#171717]">Complimentary</span>
                                             <span
                                                 x-show="item.invoice"
                                                 class="rounded-full border px-2 py-0.5 text-[10px] font-bold capitalize"
                                                 :class="adminStatusClass(item.invoice?.status)"
-                                                x-text="`${item.invoice?.invoice_number || 'Invoice'} (${item.invoice?.status || ''})`"
+                                                x-text="`Invoice ${item.invoice?.status || ''}`"
                                             ></span>
                                         </div>
                                     </td>
                                     <td class="px-4 py-4">
-                                        <span class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold capitalize" :class="adminStatusClass(effectiveStatus(item))" x-text="adminLabel(effectiveStatus(item))"></span>
+                                        <span class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold capitalize" :class="adminStatusClass(item.status)" x-text="adminLabel(item.status)"></span>
                                     </td>
                                     @if ($canManage)
                                         <td class="px-4 py-4">
@@ -432,13 +412,9 @@
                                             <div class="font-bold text-[#171717]" x-text="inv.restaurant_profile?.name || '—'"></div>
                                             <div class="text-xs text-[#777777]" x-text="inv.restaurant_profile?.slug || ''"></div>
                                         </td>
-                                        <td class="px-4 py-4 text-xs space-y-0.5">
+                                        <td class="px-4 py-4 text-xs">
                                             <div class="font-bold text-[#171717]" x-text="adminFormatMoney(inv.amount)"></div>
                                             <div class="text-[#777777]" x-text="(inv.plan?.name || 'Plan') + (inv.billing_cycle ? ' • ' + inv.billing_cycle : '')"></div>
-                                            <div x-show="Number(inv.proration_credit_amount || 0) > 0" class="text-[11px] text-purple-700 font-semibold">
-                                                Orig <span x-text="adminFormatMoney(inv.original_plan_amount)"></span> &bull; Credit -<span x-text="adminFormatMoney(inv.proration_credit_amount)"></span>
-                                            </div>
-                                            <div x-show="inv.upgrade_reference" class="font-mono text-[10px] text-[#777777]" x-text="inv.upgrade_reference"></div>
                                         </td>
                                         <td class="px-4 py-4 text-xs text-[#777777]">
                                             <div class="font-semibold text-[#171717]" x-text="inv.payment_method ? adminLabel(inv.payment_method) : '—'"></div>
@@ -493,16 +469,6 @@
                             <p class="text-xs text-[#777777] mt-0.5" x-text="(activatingItem?.restaurant_profile?.name || '') + ' • ' + (activatingItem?.plan?.name || '') + ' (' + adminFormatMoney(activatingItem?.plan?.price) + ')'"></p>
                         </div>
                         <button type="button" @click="closeActivateModal()" class="rounded-xl border border-[#DCD6C8] px-2.5 py-1 text-xs font-bold text-[#171717]">✕</button>
-                    </div>
-
-                    <div x-show="activatingItem?.upgrade_type === 'immediate_upgrade'" class="rounded-xl border border-purple-200 bg-purple-50 px-3.5 py-2.5 text-xs text-purple-900 space-y-1">
-                        <div class="font-bold">Immediate Upgrade &bull; <span class="font-mono" x-text="activatingItem?.upgrade_reference || ''"></span></div>
-                        <div>
-                            Original Plan: <strong x-text="adminFormatMoney(activatingItem?.invoice?.original_plan_amount ?? activatingItem?.plan?.price)"></strong>
-                            &bull; Applied Credit: <strong>-<span x-text="adminFormatMoney(activatingItem?.proration_credit_amount ?? 0)"></span></strong>
-                            &bull; Payable: <strong x-text="adminFormatMoney(activatingItem?.invoice?.amount ?? 0)"></strong>
-                        </div>
-                        <div class="text-[11px]">Confirming activation immediately closes the previous active plan and switches benefits to the upgraded plan.</div>
                     </div>
 
                     <div x-show="activatingItem?.invoice?.status === 'paid'" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">

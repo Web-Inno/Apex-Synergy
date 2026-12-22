@@ -384,11 +384,7 @@ Route::middleware(['auth', 'account.active', 'role:restaurant'])
         // Subscriptions, incoming orders, and earnings
         Route::get('/subscription-plans', [SubscriptionController::class, 'plans'])->name('subscription-plans.index');
         Route::get('/subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
-        Route::get('/subscriptions/upgrade-preview', [SubscriptionController::class, 'upgradePreview'])->name('subscriptions.upgrade-preview');
         Route::post('/subscriptions', [SubscriptionController::class, 'subscribe'])->name('subscriptions.store');
-        Route::delete('/subscriptions/{subscription}/cancel', [SubscriptionController::class, 'cancelPending'])
-            ->whereNumber('subscription')
-            ->name('subscriptions.cancel');
         Route::get('/subscription-invoices', [SubscriptionController::class, 'invoices'])->name('subscription-invoices.index');
 
         Route::get('/orders', [RestaurantOrderController::class, 'index'])->name('orders.index');
