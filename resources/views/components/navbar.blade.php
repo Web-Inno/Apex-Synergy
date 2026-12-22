@@ -101,7 +101,7 @@
                             role="menu"
                             class="absolute right-0 mt-3 w-52 bg-white/95 backdrop-blur-md rounded-2xl shadow-huhu-card py-2 border border-[#FFD900]/50"
                         >
-                            <a href="{{ route('home') }}#how-it-works" @click="moreMenuOpen = false" role="menuitem" class="block px-4 py-2 text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
+                            <a href="{{ route('about') }}#how-it-works" @click="moreMenuOpen = false; activeNav = 'about'" role="menuitem" class="block px-4 py-2 text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
                                 How HuHu Works
                             </a>
                             <a href="{{ route('home') }}#categories" @click="moreMenuOpen = false" role="menuitem" class="block px-4 py-2 text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">

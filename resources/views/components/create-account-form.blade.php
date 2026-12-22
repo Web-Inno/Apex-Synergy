@@ -103,6 +103,9 @@
                 :required="true"
                 autocomplete="new-password"
                 :has-error="$errors->has('password')"
+                oncopy="return false"
+                oncut="return false"
+                ondragstart="return false"
             />
             @if ($errors->has('password'))
                 <p class="mt-1.5 text-xs font-semibold text-[#FF665F]" role="alert">{{ $errors->first('password') }}</p>
@@ -119,6 +122,10 @@
                 :required="true"
                 autocomplete="new-password"
                 :has-error="$errors->has('password_confirmation')"
+                onpaste="return false"
+                ondrop="return false"
+                oncopy="return false"
+                oncut="return false"
             />
             @if ($errors->has('password_confirmation'))
                 <p class="mt-1.5 text-xs font-semibold text-[#FF665F]" role="alert">{{ $errors->first('password_confirmation') }}</p>

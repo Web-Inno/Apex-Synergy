@@ -154,12 +154,12 @@
                     </div>
 
                     <div>
-                        <x-password-input id="password" label="Password *" placeholder="Create a password (min. 8 characters)" autocomplete="new-password" :required="false" x-bind:required="step === 1" :has-error="$errors->has('password')" />
+                        <x-password-input id="password" label="Password *" placeholder="Create a password (min. 8 characters)" autocomplete="new-password" :required="false" x-bind:required="step === 1" :has-error="$errors->has('password')" oncopy="return false" oncut="return false" ondragstart="return false" />
                         @error('password') <p class="mt-1 text-xs font-semibold text-[#FF665F]">{{ $message }}</p> @enderror
                     </div>
 
                     <div>
-                        <x-password-input id="password_confirmation" name="password_confirmation" label="Confirm Password *" placeholder="Repeat your password" autocomplete="new-password" :required="false" x-bind:required="step === 1" :has-error="$errors->has('password_confirmation')" />
+                        <x-password-input id="password_confirmation" name="password_confirmation" label="Confirm Password *" placeholder="Repeat your password" autocomplete="new-password" :required="false" x-bind:required="step === 1" :has-error="$errors->has('password_confirmation')" onpaste="return false" ondrop="return false" oncopy="return false" oncut="return false" />
                         @error('password_confirmation') <p class="mt-1 text-xs font-semibold text-[#FF665F]">{{ $message }}</p> @enderror
                     </div>
 

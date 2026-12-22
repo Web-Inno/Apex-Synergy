@@ -31,7 +31,7 @@
                     </a>
                 </div>
 
-                <a href="{{ route('home') }}#how-it-works" @click="mobileMenuOpen = false" class="px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
+                <a href="{{ route('about') }}#how-it-works" @click="mobileMenuOpen = false; activeNav = 'about'" class="px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
                     How HuHu Works
                 </a>
                 <a href="{{ route('home') }}#categories" @click="mobileMenuOpen = false" class="px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
