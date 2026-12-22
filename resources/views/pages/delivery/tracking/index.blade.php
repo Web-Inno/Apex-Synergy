@@ -442,14 +442,29 @@
                         this.statusMessage = 'Browser geolocation is not supported on this device.';
                         return;
                     }
+                    if (!window.isSecureContext && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+                        this.gpsState = 'error';
+                        this.statusMessage = 'GPS requires HTTPS or localhost. Open the secure site and try again.';
+                        return;
+                    }
 
                     this.gpsState = 'tracking';
-                    this.statusMessage = 'Requesting browser GPS permission and waiting for first fix...';
+                    this.statusMessage = 'Requesting GPS permission and saving the first location fix...';
+
+                    const gpsOptions = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
+                    // Request a one-shot fix directly from the button action so the first
+                    // valid position is persisted immediately, without waiting for the
+                    // continuous watcher to produce its first callback.
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => this.handlePosition(pos),
+                        (err) => this.handleGeoError(err),
+                        gpsOptions
+                    );
 
                     this.watchId = navigator.geolocation.watchPosition(
                         (pos) => this.handlePosition(pos),
                         (err) => this.handleGeoError(err),
-                        { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+                        { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }
                     );
                 },
 
@@ -492,11 +507,6 @@
                     if (nowMs - this.lastSentAtMs < minSendIntervalMs) return;
 
                     const accuracy = Number(position.coords.accuracy);
-                    if (Number.isFinite(accuracy) && accuracy > maxAccuracyMeters) {
-                        this.gpsState = 'stale';
-                        this.statusMessage = `GPS accuracy is ${Math.round(accuracy)} m (exceeds ${maxAccuracyMeters} m limit). Waiting for a clearer signal...`;
-                        return;
-                    }
 
                     const payload = {
                         latitude: Number(position.coords.latitude.toFixed(7)),
@@ -518,9 +528,11 @@
                         this.lastSentAtIso = this.lastPosition.updated_at || payload.recorded_at;
                         this.lastBreadcrumbRecorded = Boolean(res.data?.breadcrumb_recorded);
                         this.gpsState = 'tracking';
-                        this.statusMessage = res.data?.tracking_code
-                            ? `Confirmed GPS update for route ${res.data.tracking_code}.`
-                            : 'Confirmed standby GPS update.';
+                        this.statusMessage = res.data?.dispatch_eligible === false
+                            ? `Location saved, but accuracy is ${Math.round(accuracy)} m. A clearer GPS fix (within ${maxAccuracyMeters} m) is needed for dispatch.`
+                            : (res.data?.tracking_code
+                                ? `Confirmed GPS update for route ${res.data.tracking_code}.`
+                                : 'Confirmed standby GPS update.');
 
                         if (this.lastBreadcrumbRecorded) {
                             this.routePoints = [

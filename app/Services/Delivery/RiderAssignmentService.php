@@ -47,6 +47,10 @@ class RiderAssignmentService
             ->where('availability_status', 'online')
             ->whereNotNull('current_latitude')
             ->whereNotNull('current_longitude')
+            ->where(function ($query): void {
+                $query->whereNull('location_accuracy')
+                    ->orWhere('location_accuracy', '<=', (float) config('location.max_accuracy_meters', 200.0));
+            })
             ->where('location_updated_at', '>=', $cutoff)
             ->whereBetween('current_latitude', [$box['min_lat'], $box['max_lat']])
             ->whereBetween('current_longitude', [$box['min_lng'], $box['max_lng']])

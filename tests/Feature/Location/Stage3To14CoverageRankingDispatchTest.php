@@ -151,6 +151,51 @@ it('enforces restaurant location verification, subscription coverage limits, eff
         ->getJson(route('admin.location.analytics'))
         ->assertOk()
         ->assertJsonStructure(['data' => ['orders_by_township', 'online_riders_count', 'total_completed_orders']]);
+
+    // Analytics reflects live state changes rather than only the seeded baseline.
+    $analyticsBefore = $this->actingAs($admin)->getJson(route('admin.location.analytics'))->assertOk();
+    $riderUser = User::factory()->create(['role_id' => Role::where('slug', 'delivery_partner')->value('id')]);
+    $rider = DeliveryPartnerProfile::create([
+        'user_id' => $riderUser->id,
+        'vehicle_type' => 'motorcycle',
+        'vehicle_number' => 'YGN-ANALYTICS-1',
+        'verification_status' => 'approved',
+        'availability_status' => 'online',
+        'current_latitude' => 16.805,
+        'current_longitude' => 96.150,
+        'location_updated_at' => now(),
+    ]);
+    $completedBefore = (int) $analyticsBefore->json('data.total_completed_orders');
+
+    $analyticsOnline = $this->getJson(route('admin.location.analytics'))->assertOk();
+    expect((int) $analyticsOnline->json('data.online_riders_count'))
+        ->toBe((int) $analyticsBefore->json('data.online_riders_count') + 1);
+
+    $order = Order::create([
+        'order_number' => 'ORD-ANALYTICS-001',
+        'customer_id' => User::factory()->create(['role_id' => Role::where('slug', 'customer')->value('id')])->id,
+        'restaurant_branch_id' => $branch->id,
+        'subtotal' => 10000,
+        'delivery_fee' => 1500,
+        'total_amount' => 11500,
+        'commission_rate' => 15,
+        'commission_amount' => 1500,
+        'order_status' => 'accepted',
+        'payment_status' => 'paid',
+        'payment_method' => 'kbzpay',
+        'recipient_name' => 'Analytics Customer',
+        'recipient_phone' => '09999888777',
+        'delivery_address' => 'Yangon',
+        'delivery_latitude' => 16.810,
+        'delivery_longitude' => 96.155,
+    ]);
+    $order->update(['order_status' => 'completed']);
+    expect((int) $this->getJson(route('admin.location.analytics'))->json('data.total_completed_orders'))
+        ->toBe($completedBefore + 1);
+
+    $rider->update(['availability_status' => 'offline']);
+    expect((int) $this->getJson(route('admin.location.analytics'))->json('data.online_riders_count'))
+        ->toBe((int) $analyticsBefore->json('data.online_riders_count'));
 });
 
 it('auto-offers delivery to nearest eligible online rider prioritized by branch proximity', function () {

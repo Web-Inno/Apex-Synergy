@@ -287,14 +287,17 @@ test('completed delivery hides live partner location and rejects new breadcrumbs
         'status' => 'on_the_way',
     ]);
 
-    // Poor accuracy (>200m) rejected
+    // Poor accuracy is saved for visibility, but cannot be treated as dispatch-ready.
     $this->actingAs($bikerUser)
         ->postJson(route('delivery.location.store'), [
             'latitude' => 16.806,
             'longitude' => 96.150,
             'accuracy_meters' => 500,
             'tracking_code' => $delivery->tracking_token,
-        ])->assertUnprocessable();
+        ])
+        ->assertOk()
+        ->assertJsonPath('dispatch_eligible', false);
+    expect((float) $partner->fresh()->location_accuracy)->toBe(500.0);
 
     // Stale timestamp rejected
     $this->actingAs($bikerUser)

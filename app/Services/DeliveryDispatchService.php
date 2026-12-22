@@ -591,6 +591,10 @@ class DeliveryDispatchService
             ->where('availability_status', 'available')
             ->whereNotNull('current_latitude')
             ->whereNotNull('current_longitude')
+            ->where(function ($query): void {
+                $maxAccuracy = (float) config('location.max_accuracy_meters', 200.0);
+                $query->whereNull('location_accuracy')->orWhere('location_accuracy', '<=', $maxAccuracy);
+            })
             ->where('location_updated_at', '>=', $freshAfter)
             ->whereBetween('current_latitude', [$box['min_lat'], $box['max_lat']])
             ->whereBetween('current_longitude', [$box['min_lng'], $box['max_lng']])
