@@ -27,6 +27,7 @@ import {
     huhuRestaurantDetail,
     huhuRestaurantDirectory,
 } from './public-restaurants';
+import { huhuCursorTrail, mountGlobalCursorTrail } from './landing-cursor-trail';
 import {
     adminApprovalList,
     adminAuditLogs,
@@ -64,6 +65,7 @@ window.huhuFeaturedRestaurants = huhuFeaturedRestaurants;
 window.huhuRestaurantDirectory = huhuRestaurantDirectory;
 window.huhuRestaurantDetail = huhuRestaurantDetail;
 window.huhuPublicStats = huhuPublicStats;
+window.huhuCursorTrail = huhuCursorTrail;
 
 window.adminHttp = adminHttp;
 window.adminCollection = adminCollection;
@@ -113,3 +115,4 @@ window.huhuRestaurantEarningsHub = huhuRestaurantEarningsHub;
 
 registerAdminUi(Alpine);
 Alpine.start();
+mountGlobalCursorTrail();
