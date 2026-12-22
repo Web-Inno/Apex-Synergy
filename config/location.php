@@ -30,7 +30,7 @@ return [
 
     'min_breadcrumb_distance_meters' => (float) env('LOCATION_MIN_BREADCRUMB_METERS', 25.0),
     'breadcrumb_retention_days' => (int) env('LOCATION_BREADCRUMB_RETENTION_DAYS', 14),
-    'max_accuracy_meters' => (float) env('LOCATION_MAX_ACCURACY_METERS', 200.0),
+    'max_accuracy_meters' => (float) env('LOCATION_MAX_ACCURACY_METERS', 350.0),
     'max_reading_age_seconds' => (int) env('LOCATION_MAX_READING_AGE_SECONDS', 120),
     'max_future_skew_seconds' => (int) env('LOCATION_MAX_FUTURE_SKEW_SECONDS', 30),
     'tracking_poll_interval_seconds' => (int) env('LOCATION_POLL_INTERVAL_SECONDS', 5),

@@ -2,38 +2,48 @@
     <div x-data="huhuRestaurantBranches()" @keydown.escape.window="closeAlertModal()" class="space-y-6">
         <x-restaurant-toast model="toast" />
 
-        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-                <h1 class="font-display font-bold text-2xl sm:text-3xl text-[#171717]">My Branches</h1>
-                <p class="mt-1 text-sm text-[#777777]">
-                    Manage kitchen locations and operating status.
-                    <span class="font-semibold text-[#171717]" x-text="'Branch quota: ' + items.length + ' / ' + (meta.max_branches ?? 0)"></span>
-                </p>
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900] mb-2.5">
+                        Kitchen Locations
+                    </div>
+                    <h1 class="font-display font-bold text-2xl sm:text-4xl tracking-tight">My Branches</h1>
+                    <p class="mt-1.5 text-sm text-white/75">
+                        Manage kitchen locations and operating status.
+                        <span class="ml-1 inline-flex items-center rounded-full bg-[#FFD900]/15 border border-[#FFD900]/30 px-2.5 py-0.5 text-xs font-bold text-[#FFD900]" x-text="'Branch quota: ' + items.length + ' / ' + (meta.max_branches ?? 0)"></span>
+                    </p>
+                </div>
+                <a
+                    x-show="meta.can_create_branch"
+                    x-cloak
+                    href="{{ route('restaurant.branches.create') }}"
+                    class="self-start sm:self-center inline-flex items-center gap-2 rounded-2xl bg-gradient-to-b from-[#FFE347] to-[#FFD900] hover:from-[#FFE96B] hover:to-[#FFE033] text-[#171717] px-5 py-3 text-xs font-extrabold shadow-[0_4px_0_#C89F00] active:translate-y-0.5 transition-all"
+                >
+                    + Add Branch
+                </a>
             </div>
-            <a
-                x-show="meta.can_create_branch"
-                x-cloak
-                href="{{ route('restaurant.branches.create') }}"
-                class="self-start rounded-2xl bg-[#171717] text-[#FFD900] px-4 py-2.5 text-xs font-bold hover:bg-[#2a2a2a]"
-            >
-                + Add Branch
-            </a>
         </header>
 
-        <div x-show="!loading && !meta.can_create_branch" x-cloak class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900] p-4 text-xs text-[#171717]">
+        <div x-show="!loading && !meta.can_create_branch" x-cloak class="rounded-[24px] bg-gradient-to-r from-[#FFFBE6] to-[#FFFDF4] border border-[#FFD900] p-4 sm:p-5 text-xs sm:text-sm font-medium text-[#171717] shadow-[0_4px_0_rgba(255,217,0,0.28),0_10px_22px_rgba(23,23,23,0.04)]">
             Branch creation is disabled until your restaurant is approved and has an active subscription with remaining branch quota.
         </div>
 
-        <div x-show="loadError" x-cloak role="alert" class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-xs font-bold text-[#FF665F]" x-text="loadError"></div>
-        <div x-show="loading" class="h-44 rounded-[24px] bg-white border border-[#ECE8DE] animate-pulse"></div>
+        <div x-show="loadError" x-cloak role="alert" class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-xs font-bold text-[#D9382F]" x-text="loadError"></div>
+        <div x-show="loading" class="h-44 rounded-[28px] bg-white border border-[#ECE8DE] animate-pulse"></div>
 
-        <div x-show="!loading && items.length === 0" x-cloak class="rounded-[24px] bg-white border border-[#ECE8DE] p-8 text-center">
-            <p class="font-display font-bold text-lg text-[#171717]">No branches created yet</p>
+        <div x-show="!loading && items.length === 0" x-cloak>
+            <x-restaurant-empty-state
+                title="No branches created yet"
+                description="Once your store has an active subscription with branch quota, you can add your kitchen locations here."
+            />
         </div>
 
         <div x-show="!loading && items.length > 0" x-cloak class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <template x-for="branch in items" :key="branch.id">
-                <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm space-y-3">
+                <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-0.5 transition-all space-y-3.5">
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <h2 class="font-display font-bold text-lg text-[#171717]" x-text="branch.name"></h2>
@@ -80,13 +90,13 @@
             role="alertdialog"
             aria-modal="true"
             aria-label="Branch status notice"
-            class="fixed inset-0 z-[1100] flex items-center justify-center p-4"
+            class="fixed inset-0 !mt-0 z-[1100] flex items-center justify-center p-4"
         >
             <div
                 x-show="alertModal.open"
                 x-transition.opacity.duration.150ms
                 @click="closeAlertModal()"
-                class="fixed inset-0 bg-[#171717]/60 backdrop-blur-xs"
+                class="fixed inset-0 bg-[#171717]/70 backdrop-blur-sm"
                 aria-hidden="true"
             ></div>
 

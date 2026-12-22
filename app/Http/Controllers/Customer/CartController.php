@@ -3,18 +3,12 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
-use App\Models\BranchMenuItem;
 use App\Models\Cart;
 use App\Models\CartItem;
-use App\Models\MenuItem;
-use App\Models\MenuItemVariant;
-use App\Models\RestaurantBranch;
+use App\Services\CartMutationService;
 use App\Services\CartPricingService;
-use App\Services\MenuPublicationService;
-use App\Services\RestaurantMarketplaceEligibilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class CartController extends Controller
 {
@@ -27,7 +21,7 @@ class CartController extends Controller
         return response()->json($pricing->formatCart($cart));
     }
 
-    public function storeItem(Request $request, CartPricingService $pricing, MenuPublicationService $publicationService): JsonResponse
+    public function storeItem(Request $request, CartMutationService $cartMutation): JsonResponse
     {
         $validated = $request->validate([
             'restaurant_branch_id' => ['required', 'integer', 'exists:restaurant_branches,id'],
@@ -40,154 +34,18 @@ class CartController extends Controller
             'replace_cart' => ['sometimes', 'boolean'],
         ]);
 
-        $branch = RestaurantBranch::query()
-            ->with('restaurantProfile')
-            ->findOrFail($validated['restaurant_branch_id']);
+        $result = $cartMutation->addItem(
+            user: $request->user(),
+            branchId: (int) $validated['restaurant_branch_id'],
+            menuItemId: (int) $validated['menu_item_id'],
+            quantity: (int) $validated['quantity'],
+            variantId: ! empty($validated['menu_item_variant_id']) ? (int) $validated['menu_item_variant_id'] : null,
+            addonIds: $validated['addon_ids'] ?? [],
+            specialInstructions: $validated['special_instructions'] ?? null,
+            replaceCart: (bool) ($validated['replace_cart'] ?? false),
+        );
 
-        if (! app(RestaurantMarketplaceEligibilityService::class)->canAcceptOrders($branch->restaurantProfile, $branch)) {
-            return response()->json([
-                'message' => 'This restaurant is currently unavailable. Please choose another restaurant.',
-            ], 422);
-        }
-
-        $item = MenuItem::query()->findOrFail($validated['menu_item_id']);
-
-        if ($item->restaurant_profile_id !== $branch->restaurant_profile_id) {
-            return response()->json([
-                'message' => 'The selected menu item does not belong to this restaurant branch.',
-            ], 422);
-        }
-
-        if (! $publicationService->isItemPubliclyOrderable($item, $branch->restaurantProfile)) {
-            return response()->json([
-                'message' => 'This menu item is not currently published for ordering.',
-            ], 422);
-        }
-
-        $override = BranchMenuItem::query()
-            ->where('restaurant_branch_id', $branch->id)
-            ->where('menu_item_id', $item->id)
-            ->first();
-
-        $itemAvailable = $override
-            ? ($item->is_available && $override->is_available)
-            : $item->is_available;
-
-        if (! $itemAvailable) {
-            return response()->json([
-                'message' => 'This menu item is currently unavailable at this branch.',
-            ], 422);
-        }
-
-        $variant = null;
-        if (! empty($validated['menu_item_variant_id'])) {
-            $variant = MenuItemVariant::query()->findOrFail($validated['menu_item_variant_id']);
-
-            if ($variant->menu_item_id !== $item->id || ! $variant->is_available) {
-                return response()->json([
-                    'message' => 'The selected variant is invalid or unavailable for this item.',
-                ], 422);
-            }
-        }
-
-        $selectedAddonIds = collect($validated['addon_ids'] ?? [])
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->sort()
-            ->values();
-
-        $item->loadMissing('addonGroups.addons');
-        $allowedAddons = $item->addonGroups
-            ->flatMap(fn ($group) => $group->addons)
-            ->keyBy('id');
-
-        foreach ($selectedAddonIds as $addonId) {
-            $addon = $allowedAddons->get($addonId);
-            if (! $addon || ! $addon->is_available) {
-                return response()->json([
-                    'message' => 'One or more selected addons are invalid or unavailable for this item.',
-                ], 422);
-            }
-        }
-
-        foreach ($item->addonGroups as $group) {
-            $groupAddonIds = $group->addons->pluck('id')->all();
-            $selectedInGroup = $selectedAddonIds->filter(fn ($id) => in_array($id, $groupAddonIds, true))->count();
-
-            if ($group->min_selections > 0 && $selectedInGroup < $group->min_selections) {
-                return response()->json([
-                    'message' => "Please select at least {$group->min_selections} option(s) for {$group->name}.",
-                ], 422);
-            }
-
-            if ($group->max_selections > 0 && $selectedInGroup > $group->max_selections) {
-                return response()->json([
-                    'message' => "You may select at most {$group->max_selections} option(s) for {$group->name}.",
-                ], 422);
-            }
-        }
-
-        $userId = $request->user()->id;
-        $replaceCart = (bool) ($validated['replace_cart'] ?? false);
-
-        $existingCart = Cart::query()->where('user_id', $userId)->first();
-
-        if ($existingCart && $existingCart->restaurant_branch_id !== $branch->id && ! $replaceCart) {
-            return response()->json([
-                'message' => 'Your cart already contains items from another branch. Confirm to replace your cart.',
-                'requires_confirmation' => true,
-            ], 409);
-        }
-
-        $cart = DB::transaction(function () use ($userId, $branch, $item, $variant, $validated, $existingCart, $replaceCart, $selectedAddonIds) {
-            if ($existingCart && $existingCart->restaurant_branch_id !== $branch->id && $replaceCart) {
-                $existingCart->items()->delete();
-                $existingCart->update(['restaurant_branch_id' => $branch->id]);
-                $cart = $existingCart;
-            } else {
-                $cart = $existingCart ?? Cart::create([
-                    'user_id' => $userId,
-                    'restaurant_branch_id' => $branch->id,
-                ]);
-            }
-
-            $instructions = $validated['special_instructions'] ?? null;
-            $sortedAddonArray = $selectedAddonIds->all();
-
-            $existingItem = $cart->items()
-                ->with('addons')
-                ->where('menu_item_id', $item->id)
-                ->where('menu_item_variant_id', $variant?->id)
-                ->where('special_instructions', $instructions)
-                ->get()
-                ->first(function (CartItem $candidate) use ($sortedAddonArray) {
-                    return $candidate->addons->pluck('addon_id')->map(fn ($id) => (int) $id)->sort()->values()->all() === $sortedAddonArray;
-                });
-
-            if ($existingItem) {
-                $existingItem->update([
-                    'quantity' => min(99, $existingItem->quantity + $validated['quantity']),
-                ]);
-            } else {
-                $createdItem = $cart->items()->create([
-                    'menu_item_id' => $item->id,
-                    'menu_item_variant_id' => $variant?->id,
-                    'quantity' => $validated['quantity'],
-                    'special_instructions' => $instructions,
-                ]);
-
-                foreach ($sortedAddonArray as $addonId) {
-                    $createdItem->addons()->create([
-                        'addon_id' => $addonId,
-                        'quantity' => 1,
-                    ]);
-                }
-            }
-
-            return $cart->refresh();
-        });
-
-        return response()->json($pricing->formatCart($cart), 201);
+        return response()->json($result['body'], $result['status']);
     }
 
     public function updateItem(Request $request, CartItem $cartItem, CartPricingService $pricing): JsonResponse

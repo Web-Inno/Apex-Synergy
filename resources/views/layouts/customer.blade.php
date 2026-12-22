@@ -432,5 +432,8 @@
             </div>
         </footer>
         <x-cookie-consent />
+
+        {{-- HuHu AI Customer Assistant Drawer --}}
+        <x-ai-assistant-widget />
     </body>
 </html>

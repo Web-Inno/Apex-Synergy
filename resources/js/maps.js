@@ -686,11 +686,6 @@ export function huhuRiderTracker(config = {}) {
             }
 
             const accuracy = Number(position.coords.accuracy);
-            if (Number.isFinite(accuracy) && accuracy > MAX_ACCURACY_METERS) {
-                this.gpsState = 'stale';
-                this.statusMessage = `GPS accuracy too low (${Math.round(accuracy)} m). Waiting for a clearer signal...`;
-                return;
-            }
 
             const payload = {
                 latitude: Number(position.coords.latitude.toFixed(7)),
@@ -712,9 +707,11 @@ export function huhuRiderTracker(config = {}) {
                 this.lastPosition = res.data?.current_location || payload;
                 this.lastSentAtIso = this.lastPosition.updated_at || payload.recorded_at;
                 this.gpsState = 'tracking';
-                this.statusMessage = this.activeTrackingCode
-                    ? `Live GPS active for ${this.activeTrackingCode}`
-                    : 'Live GPS active (standby)';
+                this.statusMessage = res.data?.dispatch_eligible === false
+                    ? `Location saved, but GPS accuracy is too low (${Math.round(accuracy)} m) for dispatch.`
+                    : (this.activeTrackingCode
+                        ? `Live GPS active for ${this.activeTrackingCode}`
+                        : 'Live GPS active (standby)');
             } catch (err) {
                 this.gpsState = 'error';
                 this.statusMessage = err?.response?.data?.message || 'Failed to send GPS update to server.';

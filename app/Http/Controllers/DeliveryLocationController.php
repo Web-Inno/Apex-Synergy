@@ -29,7 +29,9 @@ class DeliveryLocationController extends Controller
         $validated = $request->validate([
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
-            'accuracy_meters' => ['nullable', 'numeric', 'min:0', 'max:'.$maxAccuracy],
+            // Persist usable coordinates even when their accuracy is too low for
+            // dispatch; dispatch eligibility is checked separately below.
+            'accuracy_meters' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'recorded_at' => ['nullable', 'date'],
             'tracking_code' => ['nullable', 'string', 'max:64'],
         ]);
@@ -96,11 +98,13 @@ class DeliveryLocationController extends Controller
         $lat = (float) $validated['latitude'];
         $lng = (float) $validated['longitude'];
         $accuracy = isset($validated['accuracy_meters']) ? (float) $validated['accuracy_meters'] : null;
+        $dispatchEligible = $accuracy === null || $accuracy <= $maxAccuracy;
 
         // Always update the hot current position on the biker profile.
         $profile->forceFill([
             'current_latitude' => $lat,
             'current_longitude' => $lng,
+            'location_accuracy' => $accuracy,
             'location_updated_at' => $recordedAt,
         ])->save();
 
@@ -143,7 +147,7 @@ class DeliveryLocationController extends Controller
             );
         }
 
-        if ($delivery === null && $profile->availability_status === 'available') {
+        if ($delivery === null && $profile->availability_status === 'available' && $dispatchEligible) {
             try {
                 $dispatchService->retrySearchingOrdersForPartner($profile);
             } catch (\Throwable $e) {
@@ -158,6 +162,7 @@ class DeliveryLocationController extends Controller
                 'accuracy_meters' => $accuracy,
                 'updated_at' => $recordedAt->toIso8601String(),
             ],
+            'dispatch_eligible' => $dispatchEligible,
             'breadcrumb_recorded' => $breadcrumbRecorded,
             'tracking_code' => $delivery?->tracking_token,
         ]);

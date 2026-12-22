@@ -119,6 +119,16 @@ return [
             'description' => 'Manage promotional campaigns, participants, and budgets',
             'actions' => ['view', 'create', 'update', 'approve', 'activate', 'pause', 'manage_budget', 'view_reports'],
         ],
+        'support' => [
+            'name' => 'Support Tickets',
+            'description' => 'View and respond to customer support tickets',
+            'actions' => ['view', 'manage'],
+        ],
+        'ai_assistant' => [
+            'name' => 'AI Assistant Security & Operations',
+            'description' => 'Review AI security events, operational health, and escalations',
+            'actions' => ['view_alerts', 'manage'],
+        ],
     ],
 
     /*
@@ -195,6 +205,10 @@ return [
                 'campaigns.pause',
                 'campaigns.manage_budget',
                 'campaigns.view_reports',
+                'support.view',
+                'support.manage',
+                'ai_assistant.view_alerts',
+                'ai_assistant.manage',
             ],
         ],
         'restaurant' => [

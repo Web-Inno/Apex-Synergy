@@ -12,25 +12,34 @@
 
 <x-restaurant-layout title="Business Growth — HuHu Partner" active-nav="growth">
     <div x-data="huhuRestaurantGrowth(@js(['urls' => $urls]))" class="space-y-6">
-        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-                <h1 class="font-display font-bold text-2xl sm:text-3xl text-[#171717]">Business Growth</h1>
-                <p class="mt-1 text-sm text-[#777777]">Promote your restaurant with ads, submit &amp; respond to commercial collaborations, request sponsorships, and join platform campaigns.</p>
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="max-w-2xl">
+                    <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900] mb-2.5">
+                        Partner Promotions &amp; Ads
+                    </div>
+                    <h1 class="font-display font-bold text-2xl sm:text-4xl tracking-tight">Business Growth</h1>
+                    <p class="mt-1.5 text-sm text-white/75">Promote your restaurant with ads, submit &amp; respond to commercial collaborations, request sponsorships, and join platform campaigns.</p>
+                </div>
+                <button type="button" @click="load()" :disabled="loading" class="self-start sm:self-center inline-flex items-center gap-2 rounded-2xl bg-gradient-to-b from-[#FFE347] to-[#FFD900] hover:from-[#FFE96B] hover:to-[#FFE033] text-[#171717] px-5 py-3 text-xs font-extrabold shadow-[0_4px_0_#C89F00] active:translate-y-0.5 transition-all disabled:opacity-50">
+                    <span x-text="loading ? 'Refreshing…' : 'Refresh'"></span>
+                </button>
             </div>
-            <button type="button" @click="load()" :disabled="loading" class="self-start rounded-2xl bg-[#171717] text-[#FFD900] px-4 py-2.5 text-xs font-bold hover:bg-[#2a2a2a] disabled:opacity-50">
-                <span x-text="loading ? 'Refreshing…' : 'Refresh'"></span>
-            </button>
         </header>
 
         {{-- Navigation Tabs --}}
-        <nav aria-label="Restaurant Growth Sections" class="flex flex-wrap items-center gap-2 border-b border-[#ECE8DE] pb-3">
-            <button type="button" @click="switchTab('overview')" :class="activeTab === 'overview' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Overview</button>
-            <button type="button" @click="switchTab('advertisements')" :class="activeTab === 'advertisements' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Advertisements</button>
-            <button type="button" @click="switchTab('collaborations')" :class="activeTab === 'collaborations' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Collaborations</button>
-            <button type="button" @click="switchTab('sponsorships')" :class="activeTab === 'sponsorships' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Sponsorships</button>
-            <button type="button" @click="switchTab('campaigns')" :class="activeTab === 'campaigns' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Campaign Invites</button>
-            <button type="button" @click="switchTab('proposals')" :class="activeTab === 'proposals' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Proposals</button>
+        
+        <nav aria-label="Restaurant Growth Sections" class="inline-flex flex-wrap items-center gap-2 rounded-[22px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-2 shadow-[0_4px_0_rgba(232,224,204,0.8),0_10px_20px_rgba(23,23,23,0.05)]">
+            <button type="button" @click="switchTab('overview')" :class="activeTab === 'overview' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Overview</button>
+            <button type="button" @click="switchTab('advertisements')" :class="activeTab === 'advertisements' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Advertisements</button>
+            <button type="button" @click="switchTab('collaborations')" :class="activeTab === 'collaborations' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Collaborations</button>
+            <button type="button" @click="switchTab('sponsorships')" :class="activeTab === 'sponsorships' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Sponsorships</button>
+            <button type="button" @click="switchTab('campaigns')" :class="activeTab === 'campaigns' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Campaign Invites</button>
+            <button type="button" @click="switchTab('proposals')" :class="activeTab === 'proposals' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Proposals</button>
         </nav>
+
 
         <div x-show="feedback" x-cloak class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800" x-text="feedback"></div>
         <div x-show="error || actionError" x-cloak role="alert" class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-xs font-bold text-[#FF665F]" x-text="error || actionError"></div>
@@ -43,29 +52,29 @@
             {{-- TAB 1: OVERVIEW --}}
             <section x-show="activeTab === 'overview'" class="space-y-5">
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
-                        <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">My Advertisements</div>
+                    <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-[#7A746B]">My Advertisements</div>
                         <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="data?.advertisements?.length ?? 0"></div>
                         <p class="mt-1 text-xs text-[#777777]" x-text="(data?.advertising_packages?.length ?? 0) + ' packages available'"></p>
-                        <button type="button" @click="switchTab('advertisements')" class="mt-3 text-xs font-bold text-[#171717] underline underline-offset-2">Manage Ads &rarr;</button>
+                        <button type="button" @click="switchTab('advertisements')" class="mt-4 inline-flex items-center rounded-xl bg-[#FFFBE6] border border-[#FFD900] px-3 py-1.5 text-xs font-extrabold text-[#171717] hover:bg-[#FFD900] transition-colors">Manage Ads &rarr;</button>
                     </div>
-                    <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
-                        <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Collaborations</div>
+                    <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-[#7A746B]">Collaborations</div>
                         <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="(data?.collaboration_invitations?.length ?? 0) + ' / ' + (data?.collaboration_proposals?.length ?? 0)"></div>
                         <p class="mt-1 text-xs text-[#777777]">Invitations / Submitted proposals</p>
-                        <button type="button" @click="switchTab('collaborations')" class="mt-3 text-xs font-bold text-[#171717] underline underline-offset-2">Open Collaborations &rarr;</button>
+                        <button type="button" @click="switchTab('collaborations')" class="mt-4 inline-flex items-center rounded-xl bg-[#FFFBE6] border border-[#FFD900] px-3 py-1.5 text-xs font-extrabold text-[#171717] hover:bg-[#FFD900] transition-colors">Open Collaborations &rarr;</button>
                     </div>
-                    <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
-                        <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Sponsorships</div>
+                    <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-[#7A746B]">Sponsorships</div>
                         <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="data?.sponsorships?.length ?? 0"></div>
                         <p class="mt-1 text-xs text-[#777777]" x-text="(data?.sponsorship_packages?.length ?? 0) + ' sponsorship tiers'"></p>
-                        <button type="button" @click="switchTab('sponsorships')" class="mt-3 text-xs font-bold text-[#171717] underline underline-offset-2">Manage Sponsorships &rarr;</button>
+                        <button type="button" @click="switchTab('sponsorships')" class="mt-4 inline-flex items-center rounded-xl bg-[#FFFBE6] border border-[#FFD900] px-3 py-1.5 text-xs font-extrabold text-[#171717] hover:bg-[#FFD900] transition-colors">Manage Sponsorships &rarr;</button>
                     </div>
-                    <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
-                        <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Campaign Invitations</div>
+                    <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-[#7A746B]">Campaign Invitations</div>
                         <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="data?.campaign_invitations?.length ?? 0"></div>
                         <p class="mt-1 text-xs text-[#777777]">Platform promotional campaigns</p>
-                        <button type="button" @click="switchTab('campaigns')" class="mt-3 text-xs font-bold text-[#171717] underline underline-offset-2">Respond to Invites &rarr;</button>
+                        <button type="button" @click="switchTab('campaigns')" class="mt-4 inline-flex items-center rounded-xl bg-[#FFFBE6] border border-[#FFD900] px-3 py-1.5 text-xs font-extrabold text-[#171717] hover:bg-[#FFD900] transition-colors">Respond to Invites &rarr;</button>
                     </div>
                 </div>
             </section>

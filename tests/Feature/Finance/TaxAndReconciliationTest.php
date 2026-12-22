@@ -29,11 +29,49 @@ use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\SiteSettingsAndPagesSeeder;
 use Database\Seeders\SubscriptionPlanSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->seed([RolePermissionSeeder::class, SubscriptionPlanSeeder::class, SiteSettingsAndPagesSeeder::class]);
+});
+
+it('resolves active tax rules independently for every supported transaction scope', function () {
+    $admin = User::factory()->create(['role_id' => Role::where('slug', 'admin')->value('id')]);
+    $scopes = [
+        TaxRuleScope::TX_FOOD_SALES,
+        TaxRuleScope::TX_DELIVERY_FEES,
+        TaxRuleScope::TX_SERVICE_FEES,
+        TaxRuleScope::TX_RESTAURANT_COMMISSIONS,
+        TaxRuleScope::TX_SUBSCRIPTION_FEES,
+        TaxRuleScope::TX_ADVERTISEMENT_FEES,
+        TaxRuleScope::TX_SPONSORSHIP_FEES,
+    ];
+
+    $this->actingAs($admin)
+        ->postJson(route('admin.tax-rules.store'), [
+            'name' => 'All scopes test tax',
+            'code' => 'ALL_SCOPES_TEST',
+            'tax_type' => 'commercial_tax',
+            'rate_percent' => 5,
+            'is_active' => true,
+            'scopes' => array_map(fn (string $scope) => [
+                'transaction_type' => $scope,
+                'is_taxable' => true,
+                'taxable_base_mode' => 'after_discount',
+            ], $scopes),
+        ])
+        ->assertCreated();
+
+    foreach ($scopes as $scope) {
+        expect(app(TaxCalculationService::class)->calculate(10000, $scope))
+            ->toMatchArray([
+                'transaction_type' => $scope,
+                'tax_amount' => 500.0,
+                'gross_amount' => 10500.0,
+            ]);
+    }
 });
 
 it('calculates exclusive and inclusive taxes accurately and preserves historical order tax snapshots', function () {
@@ -179,11 +217,11 @@ it('calculates exclusive and inclusive taxes accurately and preserves historical
     config()->set('delivery.pricing.service_fee', 500);
 
     $orderRes = $this->actingAs($customer)
-        ->postJson(route('orders.store'), [
+        ->post(route('orders.store'), [
             'customer_address_id' => $address->id,
             'payment_method' => 'kbzpay',
-            'payment_transaction_id' => 'TXN-TAX-001',
-            'payment_receipt' => \Illuminate\Http\UploadedFile::fake()->image('receipt.png'),
+            'payment_transaction_id' => 'TAX-CHECKOUT-001',
+            'payment_receipt' => UploadedFile::fake()->image('payment.png'),
             'voucher_code' => 'DISC2000',
         ])
         ->assertCreated();

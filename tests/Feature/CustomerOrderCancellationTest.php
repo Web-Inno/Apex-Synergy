@@ -20,8 +20,10 @@ use App\Notifications\OrderStatusNotification;
 use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\SiteSettingsAndPagesSeeder;
 use Database\Seeders\SubscriptionPlanSeeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 
 function setupCancellationFixture(): array
 {
@@ -127,7 +129,7 @@ function createPendingOrderForCancelTest(array $ctx, string $paymentMethod = 'ca
         ])
         ->assertCreated();
 
-    $orderPayload = [
+    $payload = [
         'recipient_name' => 'Cancel Tester',
         'recipient_phone' => '09111222333',
         'delivery_address' => 'Yangon Test St',
@@ -135,13 +137,15 @@ function createPendingOrderForCancelTest(array $ctx, string $paymentMethod = 'ca
         'delivery_longitude' => 96.1500000,
         'payment_method' => $paymentMethod,
     ];
+
     if (! in_array($paymentMethod, ['cash_on_delivery', 'mmqr'], true)) {
-        $orderPayload['payment_transaction_id'] = 'TXN-CANCEL-001';
-        $orderPayload['payment_receipt'] = \Illuminate\Http\UploadedFile::fake()->image('receipt.png');
+        Storage::fake('local');
+        $payload['payment_transaction_id'] = 'TXN-CANCEL-TEST-001';
+        $payload['payment_receipt'] = UploadedFile::fake()->image('receipt.jpg');
     }
 
     $orderId = test()->actingAs($ctx['customer'])
-        ->postJson(route('orders.store'), $orderPayload)
+        ->postJson(route('orders.store'), $payload)
         ->assertCreated()
         ->json('data.id');
 
@@ -186,6 +190,8 @@ test('customer cancellation of a pending order with an assigned rider cancels de
     $payment = Payment::where('order_id', $order->id)->firstOrFail();
     $payment->forceFill(['status' => 'paid', 'paid_at' => now()])->save();
     $order->forceFill(['payment_status' => 'paid'])->save();
+    app(\App\Services\DeliveryDispatchService::class)->dispatchNextForOrder($order->refresh());
+
     app(\App\Services\DeliveryDispatchService::class)->dispatchNextForOrder($order->refresh());
 
     $offer = DeliveryRequest::where('order_id', $order->id)->firstOrFail();

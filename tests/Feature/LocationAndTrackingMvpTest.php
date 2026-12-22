@@ -154,6 +154,34 @@ test('nearby branches endpoint filters by range, delivery radius, and approval/o
         ->and($first['restaurant'])->not->toHaveKey('business_document');
 });
 
+test('saves a first GPS fix even when accuracy is too low for rider dispatch', function () {
+    $this->seed(RolePermissionSeeder::class);
+    $rider = User::factory()->create([
+        'role_id' => Role::where('slug', 'delivery_partner')->value('id'),
+    ]);
+    $profile = DeliveryPartnerProfile::create([
+        'user_id' => $rider->id,
+        'vehicle_type' => 'motorcycle',
+        'verification_status' => 'approved',
+        'availability_status' => 'available',
+    ]);
+
+    $this->actingAs($rider)
+        ->postJson(route('delivery.location.store'), [
+            'latitude' => 16.8035000,
+            'longitude' => 96.1365000,
+            'accuracy_meters' => 1250,
+            'recorded_at' => now()->toIso8601String(),
+        ])
+        ->assertOk()
+        ->assertJsonPath('dispatch_eligible', false);
+
+    expect((float) $profile->fresh()->current_latitude)->toBe(16.8035)
+        ->and((float) $profile->fresh()->current_longitude)->toBe(96.1365)
+        ->and((float) $profile->fresh()->location_accuracy)->toBe(1250.0)
+        ->and($profile->fresh()->location_updated_at)->not->toBeNull();
+});
+
 test('delivery partner location update overwrites hot state and distance-throttles breadcrumbs', function () {
     $this->seed(RolePermissionSeeder::class);
 

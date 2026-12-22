@@ -34,7 +34,7 @@
                 <ul class="space-y-2.5 text-sm text-white/75">
                     <li><a href="{{ route('home') }}" class="hover:text-white transition-colors">Home</a></li>
                     <li><a href="{{ route('restaurants.index') }}" class="hover:text-white transition-colors">Browse Restaurants</a></li>
-                    <li><a href="{{ route('home') }}#how-it-works" class="hover:text-white transition-colors">How HuHu Works</a></li>
+                    <li><a href="{{ route('about') }}#how-it-works" class="hover:text-white transition-colors">How HuHu Works</a></li>
                     <li><a href="{{ route('home') }}#categories" class="hover:text-white transition-colors">Food Categories</a></li>
                 </ul>
             </div>

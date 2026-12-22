@@ -12,9 +12,11 @@
         <x-restaurant-toast model="toast" />
 
         {{-- Store Profile Header --}}
-        <section class="rounded-[28px] bg-white border border-[#ECE8DE] shadow-sm overflow-hidden">
+        <section class="rounded-[30px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] shadow-[0_6px_0_rgba(232,224,204,0.85),0_18px_36px_rgba(23,23,23,0.07)] overflow-hidden">
             {{-- Cover Banner with Upload / Replace / Remove Controls --}}
-            <div class="relative h-36 sm:h-44 bg-gradient-to-r from-[#FFE954] via-[#FFD900] to-[#FFC400] overflow-hidden">
+            <div class="relative h-40 sm:h-48 bg-gradient-to-br from-[#FFF066] via-[#FFD900] to-[#F5B800] overflow-hidden">
+                <div class="pointer-events-none absolute -top-16 -left-10 w-56 h-56 rounded-full bg-white/30 blur-2xl"></div>
+                <div class="pointer-events-none absolute -bottom-16 right-16 w-56 h-56 rounded-full bg-[#FF665F]/20 blur-2xl"></div>
                 <template x-if="coverUrl">
                     <button
                         type="button"
@@ -112,7 +114,7 @@
                         </div>
                     </div>
 
-                    <a href="{{ $editUrl }}" class="self-start sm:self-center shrink-0 inline-flex items-center gap-2 rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] font-bold text-xs sm:text-sm px-5 py-3 shadow-huhu-btn transition-all">
+                    <a href="{{ $editUrl }}" class="self-start sm:self-center shrink-0 inline-flex items-center gap-2 rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] font-extrabold text-xs sm:text-sm px-5 py-3 shadow-[0_4px_0_#000] active:translate-y-0.5 transition-all">
                         Owner Account Settings
                     </a>
                 </div>
@@ -193,7 +195,7 @@
         </section>
 
         {{-- Owner Account Summary --}}
-        <section class="rounded-[26px] bg-white border border-[#ECE8DE] p-6 shadow-sm space-y-4">
+        <section class="rounded-[28px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-6 shadow-[0_6px_0_rgba(232,224,204,0.85),0_14px_30px_rgba(23,23,23,0.06)] space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 class="font-display font-bold text-xl text-[#171717]">Owner Account</h2>

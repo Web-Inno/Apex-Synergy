@@ -451,7 +451,7 @@
                         </h3>
                         <ul class="space-y-2.5 text-sm font-semibold text-[#1C1609]/80">
                             <li><a href="{{ route('home') }}" class="hover:text-[#171717] hover:underline decoration-[#FF665F] decoration-2 underline-offset-4 transition-colors">Home</a></li>
-                            <li><a href="{{ route('home') }}#how-it-works" class="hover:text-[#171717] hover:underline decoration-[#FF665F] decoration-2 underline-offset-4 transition-colors">How HuHu Works</a></li>
+                            <li><a href="{{ route('about') }}#how-it-works" class="hover:text-[#171717] hover:underline decoration-[#FF665F] decoration-2 underline-offset-4 transition-colors">How HuHu Works</a></li>
                             <li><a href="{{ route('home') }}#categories" class="hover:text-[#171717] hover:underline decoration-[#FF665F] decoration-2 underline-offset-4 transition-colors">Food Categories</a></li>
                             <li><a href="{{ route('restaurants.index') }}" class="hover:text-[#171717] hover:underline decoration-[#FF665F] decoration-2 underline-offset-4 transition-colors">Featured Restaurants</a></li>
                         </ul>
