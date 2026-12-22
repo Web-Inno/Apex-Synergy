@@ -2,19 +2,42 @@
 
 use App\Models\RestaurantBranch;
 use App\Models\RestaurantProfile;
+use App\Models\RestaurantSubscription;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
+use Database\Seeders\SubscriptionPlanSeeder;
 
 function createNearbyTestRestaurant(string $name, string $slug, string $approvalStatus = 'approved'): RestaurantProfile
 {
     $owner = User::factory()->create();
 
-    return RestaurantProfile::create([
+    $restaurant = RestaurantProfile::create([
         'user_id' => $owner->id,
         'name' => $name,
         'slug' => $slug,
         'phone' => '09111111111',
         'approval_status' => $approvalStatus,
     ]);
+
+    if ($approvalStatus === 'approved') {
+        $plan = SubscriptionPlan::where('slug', 'growth')->first();
+        if ($plan === null) {
+            test()->seed(SubscriptionPlanSeeder::class);
+            $plan = SubscriptionPlan::where('slug', 'growth')->firstOrFail();
+        }
+
+        RestaurantSubscription::create([
+            'restaurant_profile_id' => $restaurant->id,
+            'subscription_plan_id' => $plan->id,
+            'status' => 'active',
+            'max_branches_snapshot' => $plan->max_branches,
+            'max_menu_items_snapshot' => $plan->max_menu_items,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addMonth(),
+        ]);
+    }
+
+    return $restaurant;
 }
 
 function createNearbyTestBranch(RestaurantProfile $restaurant, array $overrides = []): RestaurantBranch

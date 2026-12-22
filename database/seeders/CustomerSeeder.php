@@ -67,7 +67,7 @@ class CustomerSeeder extends Seeder
                     'role_id' => $customerRoleId,
                     'name' => $item['name'],
                     'phone' => $item['phone'],
-                    'password' => Hash::make('password'),
+                    'password' => Hash::make('Password@123'),
                     'status' => 'active',
                 ]
             );

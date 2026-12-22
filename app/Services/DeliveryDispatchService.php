@@ -393,7 +393,7 @@ class DeliveryDispatchService
                 ->with('deliveryPartner.user')
                 ->first();
 
-            if ($delivery && in_array($delivery->status, self::ACTIVE_DELIVERY_STATUSES, true)) {
+            if ($delivery && ! in_array($delivery->status, ['delivered', 'cancelled'], true)) {
                 $delivery->forceFill([
                     'status' => 'cancelled',
                     'failure_reason' => $cancelReason,

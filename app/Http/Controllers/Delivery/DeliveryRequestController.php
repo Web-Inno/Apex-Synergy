@@ -73,11 +73,41 @@ class DeliveryRequestController extends Controller
             'expires_in_seconds' => ['nullable', 'integer', 'min:15', 'max:600'],
         ]);
 
+        if (! in_array($order->order_status, ['accepted', 'preparing', 'ready_for_pickup'], true)) {
+            return response()->json([
+                'message' => 'This order is not in a dispatchable status.',
+            ], 422);
+        }
+
+        if ($order->delivery()->exists()) {
+            return response()->json([
+                'message' => 'This order already has an assigned delivery partner.',
+            ], 409);
+        }
+
         $partner = DeliveryPartnerProfile::query()->findOrFail($validated['delivery_partner_id']);
 
         if (! $partner->isApproved()) {
             return response()->json([
                 'message' => 'Delivery partner is not approved.',
+            ], 422);
+        }
+
+        if (! $partner->isAvailable()) {
+            return response()->json([
+                'message' => 'Delivery partner is currently offline or unavailable.',
+            ], 422);
+        }
+
+        $hasPendingOffer = DeliveryRequest::query()
+            ->where('order_id', $order->id)
+            ->where('delivery_partner_id', $partner->id)
+            ->where('status', 'pending')
+            ->exists();
+
+        if ($hasPendingOffer) {
+            return response()->json([
+                'message' => 'A pending delivery offer already exists for this partner.',
             ], 422);
         }
 
@@ -217,6 +247,10 @@ class DeliveryRequestController extends Controller
                 return ['data' => $locked->refresh()];
             }
 
+            if (! $profile->isApproved() || ! $profile->isAvailable()) {
+                return ['error' => 'Your delivery partner profile must be approved and online to accept offers.', 'status' => 422];
+            }
+
             // Lock the parent order row so concurrent accepts can assign at most one partner.
             $lockedOrder = Order::query()
                 ->whereKey($locked->order_id)
@@ -224,7 +258,7 @@ class DeliveryRequestController extends Controller
                 ->with(['branch.restaurantProfile.user', 'customer'])
                 ->firstOrFail();
 
-            if (in_array($lockedOrder->order_status, ['cancelled', 'rejected', 'completed', 'failed'], true)) {
+            if (! in_array($lockedOrder->order_status, ['pending', 'accepted', 'preparing', 'ready_for_pickup'], true)) {
                 $locked->forceFill(['status' => 'cancelled', 'responded_at' => $now])->save();
 
                 DeliveryOfferUpdated::dispatch(
@@ -235,10 +269,6 @@ class DeliveryRequestController extends Controller
                 );
 
                 return ['error' => 'This order is no longer active for delivery.', 'status' => 422];
-            }
-
-            if (! $profile->isApproved() || $profile->availability_status === 'offline') {
-                return ['error' => 'Your rider account must be approved and online to accept deliveries.', 'status' => 422];
             }
 
             if ($lockedOrder->delivery()->exists()) {

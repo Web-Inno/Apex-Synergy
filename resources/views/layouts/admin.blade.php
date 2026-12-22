@@ -15,7 +15,36 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans text-[#171717] bg-[#FFFDF8] antialiased selection:bg-[#FFD900] selection:text-[#171717]">
-        <div x-data="{ sidebarOpen: false }" class="min-h-screen flex bg-[#FFFDF8]">
+        <div
+            x-data="{
+                sidebarOpen: false,
+                sidebarCollapsed: localStorage.getItem('huhu_admin_sidebar_collapsed') === '1',
+                openGroups: (() => {
+                    try {
+                        const saved = JSON.parse(localStorage.getItem('huhu_admin_open_groups') || 'null');
+                        if (saved && typeof saved === 'object') return saved;
+                    } catch (e) {}
+                    return {
+                        'Overview': true,
+                        'Partners & Onboarding': true,
+                        'Operations': true,
+                        'Administration': true,
+                    };
+                })(),
+                toggleSidebarCollapse() {
+                    this.sidebarCollapsed = !this.sidebarCollapsed;
+                    try { localStorage.setItem('huhu_admin_sidebar_collapsed', this.sidebarCollapsed ? '1' : '0'); } catch (e) {}
+                },
+                toggleGroup(key) {
+                    this.openGroups[key] = !this.openGroups[key];
+                    try { localStorage.setItem('huhu_admin_open_groups', JSON.stringify(this.openGroups)); } catch (e) {}
+                },
+                ensureActiveGroup(key) {
+                    this.openGroups[key] = true;
+                }
+            }"
+            class="min-h-screen flex bg-[#FFFDF8]"
+        >
             {{-- Mobile Sidebar Backdrop --}}
             <div
                 x-show="sidebarOpen"
@@ -28,19 +57,37 @@
 
             {{-- Admin Sidebar --}}
             <aside
-                :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
-                class="fixed inset-y-0 left-0 z-50 w-64 bg-[#171717] text-white flex flex-col transition-transform duration-200 ease-out lg:static lg:shrink-0"
+                :class="[
+                    sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
+                    sidebarCollapsed ? 'lg:w-[76px]' : 'lg:w-64'
+                ]"
+                class="fixed inset-y-0 left-0 z-50 h-screen w-64 bg-[#171717] text-white flex flex-col transition-all duration-200 ease-out lg:sticky lg:top-0 lg:shrink-0"
             >
-                <div class="h-16 px-5 flex items-center justify-between border-b border-white/10">
-                    <a href="{{ Route::has('admin.dashboard') ? route('admin.dashboard') : url('/admin/dashboard') }}" class="inline-flex items-center gap-2.5">
-                        <span class="w-9 h-9 rounded-xl bg-[#FFD900] inline-flex items-center justify-center font-display font-bold text-base text-[#171717]">H</span>
-                        <div class="leading-tight">
+                <div class="h-16 shrink-0 px-4 flex items-center justify-between border-b border-white/10">
+                    <a href="{{ Route::has('admin.dashboard') ? route('admin.dashboard') : url('/admin/dashboard') }}" class="inline-flex items-center gap-2.5 min-w-0">
+                        <span class="w-9 h-9 rounded-xl bg-[#FFD900] inline-flex items-center justify-center font-display font-bold text-base text-[#171717] shrink-0">H</span>
+                        <div class="leading-tight truncate" x-show="!sidebarCollapsed || sidebarOpen" x-cloak>
                             <span class="font-display font-bold text-lg tracking-tight text-white">
                                 Hu<span class="text-[#FFD900]">Hu</span>
                             </span>
                             <span class="block text-[10px] font-bold uppercase tracking-widest text-white/55">Admin Panel</span>
                         </div>
                     </a>
+
+                    <button
+                        type="button"
+                        @click="toggleSidebarCollapse()"
+                        :title="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+                        :aria-label="sidebarCollapsed ? 'Expand admin sidebar' : 'Collapse admin sidebar'"
+                        class="hidden lg:inline-flex p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+                    >
+                        <svg x-show="!sidebarCollapsed" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                        </svg>
+                        <svg x-show="sidebarCollapsed" x-cloak class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                        </svg>
+                    </button>
 
                     <button
                         type="button"
@@ -86,7 +133,7 @@
                     ];
                 @endphp
 
-                <nav aria-label="Admin Navigation" class="flex-1 px-3 py-5 space-y-4 overflow-y-auto">
+                <nav aria-label="Admin Navigation" class="flex-1 min-h-0 px-3 py-5 space-y-4 overflow-y-auto">
                     @foreach ($adminNavGroups as $groupLabel => $groupItems)
                         @php
                             $visibleItems = collect($groupItems)->filter(
@@ -95,26 +142,47 @@
                         @endphp
 
                         @if ($visibleItems->isNotEmpty())
-                            <div class="space-y-1">
-                                <div class="px-3.5 pt-1 pb-1 text-[10px] font-extrabold uppercase tracking-widest text-white/40">
-                                    {{ $groupLabel }}
-                                </div>
+                            @php
+                                $groupHasActive = $visibleItems->contains(
+                                    fn (array $item): bool => request()->routeIs($item['pattern'])
+                                );
+                            @endphp
+                            <div class="space-y-1" @if ($groupHasActive) x-init="ensureActiveGroup(@js($groupLabel))" @endif>
+                                <button
+                                    type="button"
+                                    x-show="!sidebarCollapsed || sidebarOpen"
+                                    x-cloak
+                                    @click="toggleGroup(@js($groupLabel))"
+                                    :aria-expanded="Boolean(openGroups[@js($groupLabel)]).toString()"
+                                    class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-widest text-white/55 hover:text-white hover:bg-white/5 transition-colors"
+                                >
+                                    <span class="flex items-center gap-2 truncate">
+                                        <span class="inline-flex h-4 w-4 items-center justify-center rounded border border-white/25 bg-white/5 font-mono text-[11px] font-bold leading-none text-[#FFD900]" x-text="openGroups[@js($groupLabel)] ? '−' : '+'"></span>
+                                        <span class="truncate">{{ $groupLabel }}</span>
+                                    </span>
+                                </button>
 
-                                @foreach ($visibleItems as $item)
-                                    @php
-                                        $isActive = request()->routeIs($item['pattern']);
-                                    @endphp
-                                    <a
-                                        href="{{ route($item['route']) }}"
-                                        @if ($isActive) aria-current="page" @endif
-                                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isActive ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
-                                    >
-                                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}"/>
-                                        </svg>
-                                        <span>{{ $item['label'] }}</span>
-                                    </a>
-                                @endforeach
+                                <div x-show="sidebarCollapsed && !sidebarOpen" x-cloak class="mx-2 my-1 border-t border-white/10"></div>
+
+                                <div x-show="sidebarCollapsed || openGroups[@js($groupLabel)]" class="space-y-1">
+                                    @foreach ($visibleItems as $item)
+                                        @php
+                                            $isActive = request()->routeIs($item['pattern']);
+                                        @endphp
+                                        <a
+                                            href="{{ route($item['route']) }}"
+                                            title="{{ $item['label'] }}"
+                                            @if ($isActive) aria-current="page" @endif
+                                            :class="sidebarCollapsed && !sidebarOpen ? 'justify-center px-2' : 'px-3.5'"
+                                            class="flex items-center gap-3 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isActive ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                                        >
+                                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}"/>
+                                            </svg>
+                                            <span x-show="!sidebarCollapsed || sidebarOpen" x-cloak class="truncate">{{ $item['label'] }}</span>
+                                        </a>
+                                    @endforeach
+                                </div>
                             </div>
                         @endif
                     @endforeach
@@ -123,32 +191,36 @@
                         @if (Route::has('profile.edit'))
                             <a
                                 href="{{ route('profile.edit') }}"
+                                title="Profile"
                                 @if (request()->routeIs('profile.*')) aria-current="page" @endif
-                                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ request()->routeIs('profile.*') ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                                :class="sidebarCollapsed && !sidebarOpen ? 'justify-center px-2' : 'px-3.5'"
+                                class="flex items-center gap-3 py-2.5 rounded-xl text-sm font-bold transition-colors {{ request()->routeIs('profile.*') ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
                             >
                                 <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
                                 </svg>
-                                <span>Profile</span>
+                                <span x-show="!sidebarCollapsed || sidebarOpen" x-cloak>Profile</span>
                             </a>
                         @endif
 
                         <a
                             href="{{ Route::has('home') ? route('home') : url('/') }}"
-                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-white/70 hover:bg-white/10 hover:text-white transition-colors"
+                            title="View Public Site"
+                            :class="sidebarCollapsed && !sidebarOpen ? 'justify-center px-2' : 'px-3.5'"
+                            class="flex items-center gap-3 py-2.5 rounded-xl text-sm font-semibold text-white/70 hover:bg-white/10 hover:text-white transition-colors"
                         >
                             <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
                             </svg>
-                            <span>View Public Site</span>
+                            <span x-show="!sidebarCollapsed || sidebarOpen" x-cloak>View Public Site</span>
                         </a>
                     </div>
                 </nav>
 
                 {{-- Signed-in Admin Footer --}}
                 @auth
-                    <div class="p-4 border-t border-white/10 flex items-center justify-between gap-2">
-                        <div class="min-w-0">
+                    <div class="shrink-0 p-3 border-t border-white/10 flex items-center justify-between gap-2" :class="sidebarCollapsed && !sidebarOpen ? 'justify-center' : ''">
+                        <div class="min-w-0" x-show="!sidebarCollapsed || sidebarOpen" x-cloak>
                             <div class="text-xs font-bold text-white truncate">{{ auth()->user()->name }}</div>
                             <div class="text-[11px] text-white/55 truncate">{{ auth()->user()->email }}</div>
                         </div>
@@ -158,9 +230,13 @@
                                 @csrf
                                 <button
                                     type="submit"
+                                    title="Logout"
                                     class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-[#FF665F] text-white text-xs font-bold transition-colors"
                                 >
-                                    Logout
+                                    <span x-show="!sidebarCollapsed || sidebarOpen" x-cloak>Logout</span>
+                                    <svg x-show="sidebarCollapsed && !sidebarOpen" x-cloak class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                                    </svg>
                                 </button>
                             </form>
                         @endif
@@ -180,6 +256,18 @@
                         >
                             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+                            </svg>
+                        </button>
+
+                        <button
+                            type="button"
+                            @click="toggleSidebarCollapse()"
+                            :title="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+                            :aria-label="sidebarCollapsed ? 'Expand admin sidebar' : 'Collapse admin sidebar'"
+                            class="hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] text-[#171717] hover:bg-[#FFFBE6] transition-colors shrink-0"
+                        >
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h16"/>
                             </svg>
                         </button>
 

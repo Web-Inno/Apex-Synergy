@@ -7,11 +7,15 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Services\AuditLogService;
+use App\Services\Finance\RefundAllocationService;
+use App\Services\Finance\RefundLedgerService;
+use App\Services\OrderStatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use InvalidArgumentException;
 
 class RefundController extends Controller
 {
@@ -61,6 +65,9 @@ class RefundController extends Controller
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01', 'max:9999999999.99'],
             'reason' => ['required', 'string', 'max:1000'],
+            'refund_type' => ['nullable', 'string', Rule::in(Refund::TYPES)],
+            'order_item_id' => ['nullable', 'integer', 'exists:order_items,id', 'required_if:refund_type,item'],
+            'quantity' => ['nullable', 'integer', 'min:1', 'required_if:refund_type,item'],
         ]);
 
         $result = DB::transaction(function () use ($request, $payment, $validated) {
@@ -68,6 +75,13 @@ class RefundController extends Controller
                 ->whereKey($payment->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if (! in_array($lockedPayment->status, ['paid', 'partially_refunded'], true)) {
+                return [
+                    'error' => "Only paid or partially refunded payments can be refunded (current status: {$lockedPayment->status}).",
+                    'status' => 422,
+                ];
+            }
 
             $committed = (float) Refund::query()
                 ->where('payment_id', $lockedPayment->id)
@@ -86,11 +100,46 @@ class RefundController extends Controller
                 ];
             }
 
+            $order = Order::query()
+                ->whereKey($lockedPayment->order_id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($order === null) {
+                return [
+                    'error' => 'The payment is not linked to an order and cannot be allocated.',
+                    'status' => 422,
+                ];
+            }
+
+            $refundType = $validated['refund_type'] ?? Refund::TYPE_GENERAL;
+
+            try {
+                $allocation = app(RefundAllocationService::class)->allocate(
+                    $order,
+                    $lockedPayment,
+                    $refundType,
+                    isset($validated['order_item_id']) ? (int) $validated['order_item_id'] : null,
+                    isset($validated['quantity']) ? (int) $validated['quantity'] : null,
+                    (float) $validated['amount']
+                );
+            } catch (InvalidArgumentException $e) {
+                return ['error' => $e->getMessage(), 'status' => 422];
+            }
+
             $refund = Refund::create([
                 'payment_id' => $lockedPayment->id,
-                'amount' => $validated['amount'],
+                'order_item_id' => $allocation['allocation_snapshot']['order_item_id'] ?? null,
+                'refund_type' => $refundType,
+                'quantity' => $allocation['allocation_snapshot']['quantity'] ?? null,
+                'amount' => $allocation['amount'],
+                'tax_refund_amount' => $allocation['tax_refund_amount'],
+                'restaurant_adjustment_amount' => $allocation['restaurant_adjustment_amount'],
+                'commission_adjustment_amount' => $allocation['commission_adjustment_amount'],
+                'allocation_snapshot' => $allocation['allocation_snapshot'],
                 'reason' => $validated['reason'],
                 'status' => Refund::STATUS_PENDING,
+                'requested_by' => $request->user()->id,
             ]);
 
             $this->audit->record(
@@ -99,7 +148,18 @@ class RefundController extends Controller
                 'payments',
                 $refund,
                 null,
-                $refund->only(['payment_id', 'amount', 'reason', 'status'])
+                $refund->only([
+                    'payment_id',
+                    'amount',
+                    'reason',
+                    'status',
+                    'refund_type',
+                    'order_item_id',
+                    'quantity',
+                    'tax_refund_amount',
+                    'restaurant_adjustment_amount',
+                    'commission_adjustment_amount',
+                ])
             );
 
             return ['data' => $refund];
@@ -126,6 +186,11 @@ class RefundController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            $order = Order::query()
+                ->whereKey($payment->order_id)
+                ->lockForUpdate()
+                ->first();
+
             $lockedRefund = Refund::query()
                 ->whereKey($refund->id)
                 ->lockForUpdate()
@@ -147,6 +212,13 @@ class RefundController extends Controller
             $newPaymentStatus = $payment->status;
 
             if ($newStatus === Refund::STATUS_PROCESSED) {
+                if (! in_array($payment->status, ['paid', 'partially_refunded'], true)) {
+                    return [
+                        'error' => "Only paid or partially refunded payments can be processed for refund (current status: {$payment->status}).",
+                        'status' => 422,
+                    ];
+                }
+
                 $processedElsewhere = (float) Refund::query()
                     ->where('payment_id', $payment->id)
                     ->where('status', Refund::STATUS_PROCESSED)
@@ -181,14 +253,34 @@ class RefundController extends Controller
 
                 $payment->forceFill(['status' => $newPaymentStatus])->save();
 
-                $order = Order::query()
-                    ->whereKey($payment->order_id)
-                    ->lockForUpdate()
-                    ->first();
-
                 if ($order) {
                     $order->forceFill(['payment_status' => $newPaymentStatus])->save();
+
+                    $statusService = app(OrderStatusService::class);
+
+                    if ($order->order_status === 'delivered') {
+                        $statusService->transition(
+                            $order,
+                            'completed',
+                            $request->user(),
+                            'Delivered order completed during refund processing.'
+                        );
+                    } elseif ($newPaymentStatus === 'refunded' && $statusService->canTransition($order->order_status, 'cancelled')) {
+                        $statusService->transition(
+                            $order,
+                            'cancelled',
+                            $request->user(),
+                            'Order cancelled because the payment was fully refunded.'
+                        );
+                    }
                 }
+
+                app(RefundLedgerService::class)->recordRefundProcessed(
+                    $lockedRefund,
+                    $payment,
+                    $order?->refresh(),
+                    $request->user()->id
+                );
             }
 
             $this->audit->record(

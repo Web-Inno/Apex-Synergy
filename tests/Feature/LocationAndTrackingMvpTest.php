@@ -6,11 +6,16 @@ use App\Models\DeliveryPartnerProfile;
 use App\Models\Order;
 use App\Models\RestaurantBranch;
 use App\Models\RestaurantProfile;
+use App\Models\RestaurantSubscription;
 use App\Models\Role;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\SubscriptionPlanSeeder;
 
 test('nearby branches endpoint filters by range, delivery radius, and approval/online status without sensitive fields', function () {
+    $this->seed(SubscriptionPlanSeeder::class);
+    $plan = SubscriptionPlan::where('slug', 'growth')->firstOrFail();
     $centerLat = 16.8000000;
     $centerLng = 96.1500000;
 
@@ -23,6 +28,16 @@ test('nearby branches endpoint filters by range, delivery radius, and approval/o
         'nrc_number' => '12/LaMaNa(N)111111',
         'business_document' => 'documents/restaurants/business/secret.pdf',
         'approval_status' => 'approved',
+    ]);
+
+    RestaurantSubscription::create([
+        'restaurant_profile_id' => $approvedRestaurant->id,
+        'subscription_plan_id' => $plan->id,
+        'status' => 'active',
+        'max_branches_snapshot' => $plan->max_branches,
+        'max_menu_items_snapshot' => $plan->max_menu_items,
+        'starts_at' => now()->subDay(),
+        'ends_at' => now()->addMonth(),
     ]);
 
     // Close (~0.55 km), online, approved -> SHOULD be included (1st)

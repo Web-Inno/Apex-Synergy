@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 Schedule::command('delivery:prune-locations')->daily();
 Schedule::command('delivery:process-dispatch')->everyMinute()->withoutOverlapping();
+Schedule::command('growth:sync-schedules')->hourly();
+Schedule::command('subscriptions:sync-expiry')->hourly();
+Schedule::command('orders:expire-abandoned')->everyMinute();

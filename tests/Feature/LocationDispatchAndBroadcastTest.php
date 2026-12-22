@@ -129,6 +129,7 @@ test('eligible nearby fresh partners receive offers without customer pii, and ac
         'total_amount' => 7000,
         'commission_rate' => 15,
         'commission_amount' => 750,
+        'order_status' => 'accepted',
         'recipient_name' => 'Secret Customer',
         'recipient_phone' => '09999888777',
         'delivery_address' => 'Secret Apartment 4B',

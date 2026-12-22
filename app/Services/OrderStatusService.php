@@ -2,9 +2,13 @@
 
 namespace App\Services;
 
+use App\Events\DeliveryOfferUpdated;
 use App\Events\OrderStatusUpdated;
+use App\Models\DeliveryRequest;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Campaigns\VoucherLifecycleService;
+use App\Services\Finance\OrderEarningsService;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -19,7 +23,7 @@ class OrderStatusService
         'pending' => ['accepted', 'rejected', 'cancelled'],
         'accepted' => ['preparing', 'cancelled'],
         'preparing' => ['ready_for_pickup', 'cancelled'],
-        'ready_for_pickup' => ['picked_up'],
+        'ready_for_pickup' => ['picked_up', 'cancelled'],
         'picked_up' => ['on_the_way'],
         'on_the_way' => ['delivered', 'failed'],
         'delivered' => ['completed'],
@@ -76,15 +80,59 @@ class OrderStatusService
                 'created_at' => $now,
             ]);
 
-            $locked->loadMissing('branch');
+            $locked->loadMissing(['branch', 'delivery']);
 
-            OrderStatusUpdated::dispatch(
-                $locked,
-                $locked->branch->restaurant_profile_id,
-                $previousStatus,
-                $newStatus,
-                $now->toIso8601String()
-            );
+            $cancelledOffers = collect();
+            if (in_array($newStatus, ['cancelled', 'rejected', 'failed'], true)) {
+                app(VoucherLifecycleService::class)->releaseForOrder(
+                    $locked,
+                    $remarks ?? "Order {$newStatus}",
+                    $actor?->id
+                );
+
+                $cancelledOffers = DeliveryRequest::query()
+                    ->where('order_id', $locked->id)
+                    ->where('status', 'pending')
+                    ->get();
+
+                if ($cancelledOffers->isNotEmpty()) {
+                    DeliveryRequest::query()
+                        ->whereKey($cancelledOffers->pluck('id'))
+                        ->update(['status' => 'cancelled', 'responded_at' => $now]);
+
+                    foreach ($cancelledOffers as $offer) {
+                        $offer->status = 'cancelled';
+                    }
+                }
+
+                if ($locked->delivery && ! in_array($locked->delivery->status, ['delivered', 'failed'], true)) {
+                    $locked->delivery->forceFill([
+                        'status' => 'failed',
+                        'failure_reason' => $remarks ?? "Order {$newStatus}",
+                    ])->save();
+                }
+            }
+
+            if ($newStatus === 'completed') {
+                app(OrderEarningsService::class)->postCompletionEarnings($locked, $actor?->id);
+            }
+
+            $restaurantProfileId = $locked->branch->restaurant_profile_id;
+            $timestamp = $now->toIso8601String();
+
+            DB::afterCommit(function () use ($locked, $restaurantProfileId, $previousStatus, $newStatus, $timestamp, $cancelledOffers) {
+                foreach ($cancelledOffers as $offer) {
+                    DeliveryOfferUpdated::dispatch($offer, 'pending', 'cancelled', $timestamp);
+                }
+
+                OrderStatusUpdated::dispatch(
+                    $locked,
+                    $restaurantProfileId,
+                    $previousStatus,
+                    $newStatus,
+                    $timestamp
+                );
+            });
 
             return $locked->refresh();
         });

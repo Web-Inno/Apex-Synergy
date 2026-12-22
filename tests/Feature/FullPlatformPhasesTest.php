@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AuditLog;
 use App\Models\CuisineCategory;
 use App\Models\DeliveryPartnerProfile;
 use App\Models\MenuCategory;
@@ -77,10 +78,10 @@ test('wave 1: addresses, branch hours/status/overrides, subscriptions, biker ava
     $cuisine = CuisineCategory::create(['name' => 'Myanmar', 'slug' => 'myanmar']);
     $restaurant->cuisineCategories()->attach($cuisine->id);
 
-    // Public search & cuisine filter
+    // Public search & cuisine filter: ineligible before active subscription & online branch
     $this->getJson(route('restaurants.index', ['q' => 'Lotus', 'cuisine' => 'myanmar']))
         ->assertOk()
-        ->assertJsonCount(1, 'data');
+        ->assertJsonCount(0, 'data');
 
     $plan = SubscriptionPlan::where('slug', 'growth')->firstOrFail();
     $subId = $this->actingAs($owner)
@@ -90,7 +91,11 @@ test('wave 1: addresses, branch hours/status/overrides, subscriptions, biker ava
         ->json('data.id');
 
     $this->actingAs($admin)
-        ->patchJson(route('admin.subscriptions.status', $subId), ['status' => 'active'])
+        ->patchJson(route('admin.subscriptions.status', $subId), [
+            'status' => 'active',
+            'payment_method' => 'bank_transfer',
+            'payment_reference' => 'KBZ-FULL-001',
+        ])
         ->assertOk()
         ->assertJsonPath('data.status', 'active');
 
@@ -113,6 +118,11 @@ test('wave 1: addresses, branch hours/status/overrides, subscriptions, biker ava
         ->patchJson(route('restaurant.branches.status', $branch), ['operating_status' => 'online'])
         ->assertOk()
         ->assertJsonPath('data.operating_status', 'online');
+
+    // Now eligible in public search & cuisine filter
+    $this->getJson(route('restaurants.index', ['q' => 'Lotus', 'cuisine' => 'myanmar']))
+        ->assertOk()
+        ->assertJsonCount(1, 'data');
 
     $this->actingAs($owner)
         ->putJson(route('restaurant.branches.hours', $branch), [
@@ -330,8 +340,12 @@ test('wave 2: addons, vouchers, refunds, reviews, favourites, rbac sync, earning
 
     $this->actingAs($admin)
         ->getJson(route('admin.audit-logs.index'))
-        ->assertOk()
-        ->assertJsonPath('meta.total', 2);
+        ->assertOk();
+
+    expect(AuditLog::where('action', 'voucher.created')->exists())->toBeTrue()
+        ->and(AuditLog::where('action', 'refund.created')->exists())->toBeTrue()
+        ->and(AuditLog::where('action', 'refund.processed')->exists())->toBeTrue()
+        ->and(AuditLog::where('action', 'role.permissions.synced')->exists())->toBeTrue();
 });
 
 test('wave 3: service zones, delivery requests, settlements, support tickets, and system settings work', function () {
@@ -398,6 +412,7 @@ test('wave 3: service zones, delivery requests, settlements, support tickets, an
         'total_amount' => 10000,
         'commission_rate' => 15,
         'commission_amount' => 1200,
+        'order_status' => 'accepted',
         'recipient_name' => 'Alice',
         'recipient_phone' => '09111222333',
         'delivery_address' => 'Yangon',

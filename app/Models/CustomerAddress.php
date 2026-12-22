@@ -19,10 +19,19 @@ class CustomerAddress extends Model
         'address_line',
         'city',
         'township',
+        'state_region',
+        'postal_code',
+        'landmark',
+        'building_name',
+        'floor',
+        'apartment',
         'latitude',
         'longitude',
+        'location_accuracy',
+        'location_source',
         'delivery_instructions',
         'is_default',
+        'verified_at',
     ];
 
     protected function casts(): array
@@ -31,7 +40,9 @@ class CustomerAddress extends Model
             'phone_verified_at' => 'datetime',
             'latitude' => 'decimal:7',
             'longitude' => 'decimal:7',
+            'location_accuracy' => 'decimal:2',
             'is_default' => 'boolean',
+            'verified_at' => 'datetime',
         ];
     }
 

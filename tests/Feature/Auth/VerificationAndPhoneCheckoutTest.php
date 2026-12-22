@@ -138,7 +138,7 @@ test('customer can add and verify account phone, and checkout enforces recipient
         ->assertJsonPath('phone', '+959111222333');
 
     // Checkout using verified account phone now succeeds
-    $this->actingAs($ctx['customer'])
+    $firstOrderId = $this->actingAs($ctx['customer'])
         ->postJson(route('orders.store'), [
             'recipient_name' => 'Alice',
             'recipient_phone' => '09111222333',
@@ -147,7 +147,13 @@ test('customer can add and verify account phone, and checkout enforces recipient
             'delivery_longitude' => 96.15,
             'payment_method' => 'cash_on_delivery',
         ])
-        ->assertCreated();
+        ->assertCreated()
+        ->json('data.id');
+
+    // Cancel the first order before placing a second order
+    $this->actingAs($ctx['customer'])
+        ->postJson(route('orders.cancel', $firstOrderId))
+        ->assertOk();
 
     // Add another item, but use a DIFFERENT recipient phone -> must verify that recipient phone
     $this->actingAs($ctx['customer'])

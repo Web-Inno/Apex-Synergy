@@ -58,7 +58,36 @@ function storeLocation(coords) {
     } catch (e) {}
 }
 
+function classifyAccuracy(accuracyMeters) {
+    if (accuracyMeters === null || accuracyMeters === undefined || !Number.isFinite(Number(accuracyMeters))) {
+        return 'unknown';
+    }
+    const acc = Number(accuracyMeters);
+    if (acc <= 30) {
+        return 'good';
+    }
+    if (acc <= 100) {
+        return 'moderate';
+    }
+    return 'low';
+}
+
+function isInsecureLocationContext() {
+    if (typeof window === 'undefined') {
+        return false;
+    }
+    return !window.isSecureContext && !['localhost', '127.0.0.1'].includes(window.location.hostname);
+}
+
 function requestBrowserLocation() {
+    if (isInsecureLocationContext()) {
+        return Promise.resolve({
+            status: 'insecure_context',
+            coords: null,
+            error: 'Browser geolocation requires HTTPS or localhost.',
+        });
+    }
+
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
         return Promise.resolve({ status: 'unavailable', coords: null });
     }
@@ -66,15 +95,25 @@ function requestBrowserLocation() {
     return new Promise((resolve) => {
         navigator.geolocation.getCurrentPosition(
             (position) => {
+                const accuracy = Number.isFinite(Number(position.coords.accuracy))
+                    ? Number(Number(position.coords.accuracy).toFixed(2))
+                    : null;
                 const coords = {
                     lat: Number(Number(position.coords.latitude).toFixed(6)),
                     lng: Number(Number(position.coords.longitude).toFixed(6)),
+                    accuracy,
+                    accuracy_quality: classifyAccuracy(accuracy),
+                    source: 'gps',
+                    timestamp: position.timestamp || Date.now(),
                 };
                 storeLocation(coords);
                 resolve({ status: 'granted', coords });
             },
-            () => resolve({ status: 'denied', coords: null }),
-            { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+            (err) => resolve({
+                status: err?.code === 1 ? 'denied' : (err?.code === 3 ? 'timeout' : 'unavailable'),
+                coords: null,
+            }),
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
         );
     });
 }

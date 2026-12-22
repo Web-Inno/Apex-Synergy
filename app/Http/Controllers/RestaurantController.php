@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\RestaurantBranch;
 use App\Models\RestaurantProfile;
 use App\Services\LocationService;
+use App\Services\RestaurantMarketplaceEligibilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -43,8 +44,8 @@ class RestaurantController extends Controller
         $searchRadiusKm = (float) ($validated['radius_km'] ?? $defaultSearchRadius);
         $filterByLocation = $lat !== null && $lng !== null;
 
-        $query = RestaurantProfile::query()
-            ->where('approval_status', 'approved')
+        $query = app(RestaurantMarketplaceEligibilityService::class)
+            ->scopeMarketplaceEligible(RestaurantProfile::query())
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($subQuery) use ($search) {
                     $subQuery->where('name', 'like', "%{$search}%")
@@ -201,9 +202,9 @@ class RestaurantController extends Controller
      */
     public function show(string $slug): JsonResponse
     {
-        $restaurant = RestaurantProfile::query()
+        $restaurant = app(RestaurantMarketplaceEligibilityService::class)
+            ->scopeMarketplaceEligible(RestaurantProfile::query())
             ->where('slug', $slug)
-            ->where('approval_status', 'approved')
             ->with([
                 'cuisineCategories:id,name,slug',
                 'branches' => function ($query) {

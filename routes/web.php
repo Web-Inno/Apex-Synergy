@@ -4,8 +4,22 @@ use App\Http\Controllers\AccountPhoneController;
 use App\Http\Controllers\Admin\AdminListController;
 use App\Http\Controllers\Admin\ApprovalController;
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\CodRemittanceController as AdminCodRemittanceController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DeliveryMonitorController;
+use App\Http\Controllers\Admin\FinancialReportController;
+use App\Http\Controllers\Admin\Growth\AdvertisementAdminController;
+use App\Http\Controllers\Admin\Growth\AdvertisementInvoiceController;
+use App\Http\Controllers\Admin\Growth\AdvertisingPackageController;
+use App\Http\Controllers\Admin\Growth\AdvertisingPlacementController;
+use App\Http\Controllers\Admin\Growth\BusinessPartnerController;
+use App\Http\Controllers\Admin\Growth\CampaignAdminController;
+use App\Http\Controllers\Admin\Growth\CollaborationAdminController;
+use App\Http\Controllers\Admin\Growth\GrowthAnalyticsController;
+use App\Http\Controllers\Admin\Growth\SponsorshipAdminController;
+use App\Http\Controllers\Admin\Growth\SponsorshipInvoiceController;
+use App\Http\Controllers\Admin\Growth\SponsorshipPackageController;
+use App\Http\Controllers\Admin\LocationManagementController;
 use App\Http\Controllers\Admin\MenuModerationController;
 use App\Http\Controllers\Admin\OrderDispatchController;
 use App\Http\Controllers\Admin\PublicPageAdminController;
@@ -13,7 +27,10 @@ use App\Http\Controllers\Admin\RefundController;
 use App\Http\Controllers\Admin\RoleManagementController;
 use App\Http\Controllers\Admin\ServiceZoneController;
 use App\Http\Controllers\Admin\SettlementController;
+use App\Http\Controllers\Admin\SubscriptionInvoiceController as AdminSubscriptionInvoiceController;
+use App\Http\Controllers\Admin\SubscriptionPlanController as AdminSubscriptionPlanController;
 use App\Http\Controllers\Admin\SystemSettingController;
+use App\Http\Controllers\Admin\TaxManagementController;
 use App\Http\Controllers\Admin\VoucherController;
 use App\Http\Controllers\BranchMenuController;
 use App\Http\Controllers\Customer\CartController;
@@ -23,24 +40,32 @@ use App\Http\Controllers\Customer\FavouriteController;
 use App\Http\Controllers\Customer\OrderController;
 use App\Http\Controllers\Customer\OrderPhoneVerificationController;
 use App\Http\Controllers\Customer\ReviewController;
+use App\Http\Controllers\Delivery\CodRemittanceController as DeliveryCodRemittanceController;
 use App\Http\Controllers\Delivery\DeliveryAvailabilityController;
 use App\Http\Controllers\Delivery\DeliveryOrderController;
 use App\Http\Controllers\Delivery\DeliveryPageController;
 use App\Http\Controllers\Delivery\DeliveryRequestController;
 use App\Http\Controllers\DeliveryLocationController;
 use App\Http\Controllers\EarningsController;
+use App\Http\Controllers\GeocodingController;
 use App\Http\Controllers\NearbyBranchController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\NrcController;
+use App\Http\Controllers\PartnerSettlementController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Public\AdvertisementTrackingController;
+use App\Http\Controllers\Public\PublicGrowthController;
 use App\Http\Controllers\PublicPageController;
 use App\Http\Controllers\Restaurant\AddonGroupController;
 use App\Http\Controllers\Restaurant\ContentPolicyController;
+use App\Http\Controllers\Restaurant\CoverageController;
+use App\Http\Controllers\Restaurant\Growth\RestaurantGrowthController;
 use App\Http\Controllers\Restaurant\MenuCategoryController;
 use App\Http\Controllers\Restaurant\MenuItemController;
 use App\Http\Controllers\Restaurant\RestaurantBranchController;
 use App\Http\Controllers\Restaurant\RestaurantOrderController;
 use App\Http\Controllers\Restaurant\RestaurantPageController;
+use App\Http\Controllers\Restaurant\RestaurantVoucherController;
 use App\Http\Controllers\Restaurant\SubscriptionController;
 use App\Http\Controllers\RestaurantController;
 use App\Http\Controllers\SupportTicketController;
@@ -75,6 +100,17 @@ Route::get('/restaurants', function (Request $request, RestaurantController $con
 })->name('restaurants.index');
 
 Route::get('/restaurants/nearby', NearbyBranchController::class)->name('restaurants.nearby');
+Route::get('/location/geocode/search', [GeocodingController::class, 'search'])
+    ->middleware('throttle:30,1')
+    ->name('location.geocode.search');
+Route::get('/location/geocode/reverse', [GeocodingController::class, 'reverse'])
+    ->middleware('throttle:30,1')
+    ->name('location.geocode.reverse');
+Route::get('/offers', [PublicGrowthController::class, 'offers'])->name('offers.index');
+Route::get('/campaigns/{code}', [PublicGrowthController::class, 'campaignShow'])->name('campaigns.show');
+Route::post('/ads/{advertisement}/track', [AdvertisementTrackingController::class, 'track'])
+    ->middleware('throttle:60,1')
+    ->name('ads.track');
 
 Route::get('/restaurants/{slug}', function (Request $request, RestaurantController $controller, string $slug) {
     if ($request->expectsJson()) {
@@ -209,6 +245,9 @@ Route::middleware(['auth', 'account.active', 'role:customer'])
     ->group(function () {
         Route::prefix('orders')->name('orders.')->group(function () {
             Route::get('/', [OrderController::class, 'index'])->name('index');
+            Route::post('/voucher-preview', [OrderController::class, 'previewVoucher'])
+                ->middleware('throttle:30,1')
+                ->name('voucher-preview');
             Route::post('/', [OrderController::class, 'store'])->name('store');
             Route::post('/phone-otp', [OrderPhoneVerificationController::class, 'sendOtp'])
                 ->middleware('throttle:5,1')
@@ -274,6 +313,11 @@ Route::middleware(['auth', 'account.active', 'role:restaurant'])
             ->whereNumber('subscription')
             ->name('subscriptions.show');
 
+        Route::get('/vouchers', [RestaurantPageController::class, 'vouchersIndex'])->name('vouchers.index');
+        Route::get('/vouchers/{voucher}/print', [RestaurantVoucherController::class, 'printView'])
+            ->whereNumber('voucher')
+            ->name('vouchers.print');
+
         Route::get('/earnings', [RestaurantPageController::class, 'earningsIndex'])->name('earnings.index');
         Route::get('/reviews', [RestaurantPageController::class, 'reviewsIndex'])->name('reviews.index');
 
@@ -331,11 +375,35 @@ Route::middleware(['auth', 'account.active', 'role:restaurant'])
         Route::get('/subscription-plans', [SubscriptionController::class, 'plans'])->name('subscription-plans.index');
         Route::get('/subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
         Route::post('/subscriptions', [SubscriptionController::class, 'subscribe'])->name('subscriptions.store');
+        Route::get('/subscription-invoices', [SubscriptionController::class, 'invoices'])->name('subscription-invoices.index');
 
         Route::get('/orders', [RestaurantOrderController::class, 'index'])->name('orders.index');
         Route::patch('/orders/{order}/status', [RestaurantOrderController::class, 'updateStatus'])->name('orders.status');
 
+        // Restaurant-funded vouchers (branded printable coupons)
+        Route::get('/vouchers', [RestaurantVoucherController::class, 'index'])->name('vouchers.index');
+        Route::post('/vouchers', [RestaurantVoucherController::class, 'store'])->name('vouchers.store');
+        Route::patch('/vouchers/{voucher}', [RestaurantVoucherController::class, 'update'])
+            ->whereNumber('voucher')
+            ->name('vouchers.update');
+        Route::delete('/vouchers/{voucher}', [RestaurantVoucherController::class, 'destroy'])
+            ->whereNumber('voucher')
+            ->name('vouchers.destroy');
+
         Route::get('/earnings', [EarningsController::class, 'restaurant'])->name('earnings');
+        Route::get('/settlements', [PartnerSettlementController::class, 'restaurant'])->name('settlements.index');
+        Route::get('/coverage', [CoverageController::class, 'show'])->name('coverage.show');
+
+        // Business Growth (Restaurant)
+        Route::prefix('growth')->name('growth.')->group(function () {
+            Route::get('/overview', [RestaurantGrowthController::class, 'overview'])->name('overview');
+            Route::post('/advertisements', [RestaurantGrowthController::class, 'storeAdvertisement'])->name('advertisements.store');
+            Route::post('/collaboration-proposals', [RestaurantGrowthController::class, 'submitProposal'])->name('collaboration-proposals.store');
+            Route::patch('/collaboration-participants/{participant}/respond', [RestaurantGrowthController::class, 'respondInvitation'])->name('collaboration-participants.respond');
+            Route::post('/collaboration-agreements/{agreement}/accept', [RestaurantGrowthController::class, 'acceptAgreement'])->name('collaboration-agreements.accept');
+            Route::post('/sponsorships', [RestaurantGrowthController::class, 'storeSponsorship'])->name('sponsorships.store');
+            Route::patch('/campaigns/{campaign}/respond', [RestaurantGrowthController::class, 'respondCampaign'])->name('campaigns.respond');
+        });
     });
 
 /*
@@ -393,6 +461,9 @@ Route::middleware(['auth', 'account.active', 'role:delivery_partner'])
         Route::patch('/deliveries/{delivery}/status', [DeliveryOrderController::class, 'updateStatus'])->name('deliveries.status');
 
         Route::get('/earnings', [EarningsController::class, 'deliveryPartner'])->name('earnings');
+        Route::get('/settlements', [PartnerSettlementController::class, 'deliveryPartner'])->name('settlements.index');
+        Route::get('/cod-remittances', [DeliveryCodRemittanceController::class, 'index'])->name('cod-remittances.index');
+        Route::post('/cod-remittances/{remittance}/submit', [DeliveryCodRemittanceController::class, 'submit'])->name('cod-remittances.submit');
     });
 
 /*
@@ -448,6 +519,9 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::patch('/subscriptions/{subscription}/status', [ApprovalController::class, 'updateSubscription'])
             ->middleware('permission:subscriptions.manage')
             ->name('subscriptions.status');
+        Route::get('/subscriptions/eligibility', [ApprovalController::class, 'subscriptionOverview'])
+            ->middleware('permission:subscriptions.view')
+            ->name('subscriptions.eligibility');
 
         // Order dispatch, delivery offers, payments, and refunds
         Route::post('/orders/{order}/assign-delivery', [OrderDispatchController::class, 'assignDelivery'])
@@ -462,6 +536,12 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::patch('/payments/{payment}/status', [OrderDispatchController::class, 'updatePaymentStatus'])
             ->middleware('permission:payments.manage')
             ->name('payments.status');
+        Route::get('/cod-remittances', [AdminCodRemittanceController::class, 'index'])
+            ->middleware('permission:payments.view')
+            ->name('cod-remittances.index');
+        Route::patch('/cod-remittances/{remittance}/verify', [AdminCodRemittanceController::class, 'verify'])
+            ->middleware('permission:payments.manage')
+            ->name('cod-remittances.verify');
         Route::get('/refunds', [RefundController::class, 'index'])
             ->middleware('permission:payments.view')
             ->name('refunds.index');
@@ -522,7 +602,191 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
             ->name('settlements.show');
         Route::middleware('permission:settlements.manage')->group(function () {
             Route::post('/settlements', [SettlementController::class, 'store'])->name('settlements.store');
+            Route::post('/settlements/generate-weekly-restaurants', [SettlementController::class, 'generateWeeklyRestaurants'])
+                ->name('settlements.generate-weekly-restaurants');
+            Route::post('/settlements/generate-monthly-riders', [SettlementController::class, 'generateMonthlyRiders'])
+                ->name('settlements.generate-monthly-riders');
             Route::patch('/settlements/{settlement}/process', [SettlementController::class, 'process'])->name('settlements.process');
+        });
+
+        // Subscription plans & invoices
+        Route::get('/subscription-plans', [AdminSubscriptionPlanController::class, 'index'])
+            ->middleware('permission:restaurants.approve')
+            ->name('subscription-plans.index');
+        Route::post('/subscription-plans', [AdminSubscriptionPlanController::class, 'store'])
+            ->middleware('permission:restaurants.approve')
+            ->name('subscription-plans.store');
+        Route::patch('/subscription-plans/{plan}', [AdminSubscriptionPlanController::class, 'update'])
+            ->middleware('permission:restaurants.approve')
+            ->name('subscription-plans.update');
+        Route::get('/subscription-invoices', [AdminSubscriptionInvoiceController::class, 'index'])
+            ->middleware('permission:payments.view')
+            ->name('subscription-invoices.index');
+        Route::patch('/subscription-invoices/{invoice}/pay', [AdminSubscriptionInvoiceController::class, 'markPaid'])
+            ->middleware('permission:payments.manage')
+            ->name('subscription-invoices.pay');
+
+        // Financial reports, ledger & restaurant commission overrides
+        Route::get('/finance/summary', [FinancialReportController::class, 'summary'])
+            ->middleware('permission:reports.view')
+            ->name('finance.summary');
+        Route::get('/finance/ledger', [FinancialReportController::class, 'ledger'])
+            ->middleware('permission:reports.view')
+            ->name('finance.ledger');
+        Route::get('/finance/reconciliation', [FinancialReportController::class, 'reconciliation'])
+            ->middleware('permission:reports.view')
+            ->name('finance.reconciliation');
+
+        // Tax Configuration & Remittance Reconciliation
+        Route::get('/tax-rules', [TaxManagementController::class, 'index'])
+            ->middleware('permission:settings.manage')
+            ->name('tax-rules.index');
+        Route::post('/tax-rules', [TaxManagementController::class, 'store'])
+            ->middleware('permission:settings.manage')
+            ->name('tax-rules.store');
+        Route::patch('/tax-rules/{taxRule}', [TaxManagementController::class, 'update'])
+            ->middleware('permission:settings.manage')
+            ->name('tax-rules.update');
+        Route::get('/tax/summary', [TaxManagementController::class, 'summary'])
+            ->middleware('permission:reports.view')
+            ->name('tax.summary');
+        Route::post('/tax/remittances', [TaxManagementController::class, 'remit'])
+            ->middleware('permission:settlements.manage')
+            ->name('tax.remittances.store');
+        Route::patch('/restaurants/{restaurant}/commission-override', [FinancialReportController::class, 'updateCommissionOverride'])
+            ->middleware('permission:restaurants.approve')
+            ->name('restaurants.commission-override');
+
+        // Location & Delivery Coverage Management
+        Route::patch('/branches/{branch}/verify-location', [LocationManagementController::class, 'verifyBranchLocation'])
+            ->middleware('permission:branches.approve')
+            ->name('branches.verify-location');
+        Route::put('/branches/{branch}/service-area', [LocationManagementController::class, 'upsertServiceArea'])
+            ->middleware('permission:branches.approve')
+            ->name('branches.service-area');
+        Route::put('/branches/{branch}/delivery-zones', [LocationManagementController::class, 'syncBranchZones'])
+            ->middleware('permission:branches.approve')
+            ->name('branches.delivery-zones');
+        Route::get('/location/analytics', [LocationManagementController::class, 'areaAnalytics'])
+            ->middleware('permission:reports.view')
+            ->name('location.analytics');
+
+        // Business Growth: Advertisements
+        Route::prefix('growth')->name('growth.')->group(function () {
+            Route::get('/analytics', [GrowthAnalyticsController::class, 'overview'])
+                ->middleware('permission:advertisements.view_reports')
+                ->name('analytics');
+            Route::get('/advertising-packages', [AdvertisingPackageController::class, 'index'])
+                ->middleware('permission:advertisements.view')
+                ->name('advertising-packages.index');
+            Route::post('/advertising-packages', [AdvertisingPackageController::class, 'store'])
+                ->middleware('permission:advertisements.manage_packages')
+                ->name('advertising-packages.store');
+            Route::patch('/advertising-packages/{package}', [AdvertisingPackageController::class, 'update'])
+                ->middleware('permission:advertisements.manage_packages')
+                ->name('advertising-packages.update');
+
+            Route::get('/advertising-placements', [AdvertisingPlacementController::class, 'index'])
+                ->middleware('permission:advertisements.view')
+                ->name('advertising-placements.index');
+            Route::post('/advertising-placements', [AdvertisingPlacementController::class, 'store'])
+                ->middleware('permission:advertisements.manage_placements')
+                ->name('advertising-placements.store');
+            Route::patch('/advertising-placements/{placement}', [AdvertisingPlacementController::class, 'update'])
+                ->middleware('permission:advertisements.manage_placements')
+                ->name('advertising-placements.update');
+
+            Route::get('/advertisements', [AdvertisementAdminController::class, 'index'])
+                ->middleware('permission:advertisements.view')
+                ->name('advertisements.index');
+            Route::post('/advertisements', [AdvertisementAdminController::class, 'store'])
+                ->middleware('permission:advertisements.create')
+                ->name('advertisements.store');
+            Route::patch('/advertisements/{advertisement}/review', [AdvertisementAdminController::class, 'review'])
+                ->middleware('permission:advertisements.approve')
+                ->name('advertisements.review');
+
+            Route::get('/advertisement-invoices', [AdvertisementInvoiceController::class, 'index'])
+                ->middleware('permission:advertisements.manage_billing')
+                ->name('advertisement-invoices.index');
+            Route::patch('/advertisement-invoices/{invoice}/pay', [AdvertisementInvoiceController::class, 'markPaid'])
+                ->middleware('permission:advertisements.manage_billing')
+                ->name('advertisement-invoices.pay');
+
+            // Collaborations & External Business Partners
+            Route::get('/business-partners', [BusinessPartnerController::class, 'index'])
+                ->middleware('permission:collaborations.view')
+                ->name('business-partners.index');
+            Route::post('/business-partners', [BusinessPartnerController::class, 'store'])
+                ->middleware('permission:collaborations.manage_participants')
+                ->name('business-partners.store');
+            Route::patch('/business-partners/{partner}', [BusinessPartnerController::class, 'update'])
+                ->middleware('permission:collaborations.manage_participants')
+                ->name('business-partners.update');
+
+            Route::get('/collaborations', [CollaborationAdminController::class, 'index'])
+                ->middleware('permission:collaborations.view')
+                ->name('collaborations.index');
+            Route::post('/collaborations', [CollaborationAdminController::class, 'store'])
+                ->middleware('permission:collaborations.create')
+                ->name('collaborations.store');
+            Route::post('/collaborations/{collaboration}/agreements', [CollaborationAdminController::class, 'publishAgreementVersion'])
+                ->middleware('permission:collaborations.manage_agreements')
+                ->name('collaborations.agreements.publish');
+            Route::patch('/collaborations/{collaboration}/activate', [CollaborationAdminController::class, 'activate'])
+                ->middleware('permission:collaborations.approve')
+                ->name('collaborations.activate');
+            Route::patch('/collaboration-proposals/{proposal}/review', [CollaborationAdminController::class, 'reviewProposal'])
+                ->middleware('permission:collaborations.review')
+                ->name('collaboration-proposals.review');
+
+            // Sponsorships
+            Route::get('/sponsorship-packages', [SponsorshipPackageController::class, 'index'])
+                ->middleware('permission:sponsorships.view')
+                ->name('sponsorship-packages.index');
+            Route::post('/sponsorship-packages', [SponsorshipPackageController::class, 'store'])
+                ->middleware('permission:sponsorships.manage_packages')
+                ->name('sponsorship-packages.store');
+            Route::patch('/sponsorship-packages/{package}', [SponsorshipPackageController::class, 'update'])
+                ->middleware('permission:sponsorships.manage_packages')
+                ->name('sponsorship-packages.update');
+
+            Route::get('/sponsorships', [SponsorshipAdminController::class, 'index'])
+                ->middleware('permission:sponsorships.view')
+                ->name('sponsorships.index');
+            Route::post('/sponsorships', [SponsorshipAdminController::class, 'store'])
+                ->middleware('permission:sponsorships.create')
+                ->name('sponsorships.store');
+            Route::patch('/sponsorships/{sponsorship}/review', [SponsorshipAdminController::class, 'review'])
+                ->middleware('permission:sponsorships.approve')
+                ->name('sponsorships.review');
+
+            Route::get('/sponsorship-invoices', [SponsorshipInvoiceController::class, 'index'])
+                ->middleware('permission:sponsorships.verify_payment')
+                ->name('sponsorship-invoices.index');
+            Route::patch('/sponsorship-invoices/{invoice}/pay', [SponsorshipInvoiceController::class, 'markPaid'])
+                ->middleware('permission:sponsorships.verify_payment')
+                ->name('sponsorship-invoices.pay');
+
+            // Promotional Campaigns
+            Route::get('/campaigns', [CampaignAdminController::class, 'index'])
+                ->middleware('permission:campaigns.view')
+                ->name('campaigns.index');
+            Route::post('/campaigns', [CampaignAdminController::class, 'store'])
+                ->middleware('permission:campaigns.create')
+                ->name('campaigns.store');
+            Route::get('/campaigns/{campaign}', [CampaignAdminController::class, 'show'])
+                ->middleware('permission:campaigns.view')
+                ->name('campaigns.show');
+            Route::post('/campaigns/{campaign}/participants', [CampaignAdminController::class, 'addParticipant'])
+                ->middleware('permission:campaigns.update')
+                ->name('campaigns.participants.store');
+            Route::post('/campaigns/{campaign}/vouchers', [CampaignAdminController::class, 'attachVoucher'])
+                ->middleware('permission:campaigns.manage_budget')
+                ->name('campaigns.vouchers.attach');
+            Route::patch('/campaigns/{campaign}/review', [CampaignAdminController::class, 'review'])
+                ->middleware('permission:campaigns.approve')
+                ->name('campaigns.review');
         });
 
         // Site settings, public CMS/policy pages, and FAQs

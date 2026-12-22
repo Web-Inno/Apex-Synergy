@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class RestaurantSubscription extends Model
 {
@@ -15,9 +16,13 @@ class RestaurantSubscription extends Model
         'subscription_plan_id',
         'max_branches_snapshot',
         'max_menu_items_snapshot',
+        'commission_rate_snapshot',
         'status',
+        'is_complimentary',
         'starts_at',
         'ends_at',
+        'suspension_reason',
+        'notified_milestones',
     ];
 
     protected function casts(): array
@@ -25,8 +30,11 @@ class RestaurantSubscription extends Model
         return [
             'max_branches_snapshot' => 'integer',
             'max_menu_items_snapshot' => 'integer',
+            'commission_rate_snapshot' => 'decimal:2',
+            'is_complimentary' => 'boolean',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
+            'notified_milestones' => 'array',
         ];
     }
 
@@ -40,9 +48,36 @@ class RestaurantSubscription extends Model
         return $this->belongsTo(SubscriptionPlan::class, 'subscription_plan_id');
     }
 
+    public function invoice(): HasOne
+    {
+        return $this->hasOne(SubscriptionInvoice::class);
+    }
+
+    public function hasConfirmedPayment(): bool
+    {
+        if ($this->is_complimentary) {
+            return true;
+        }
+
+        if ((float) ($this->plan?->price ?? 0) <= 0) {
+            return true;
+        }
+
+        $invoice = $this->relationLoaded('invoice') ? $this->invoice : $this->invoice()->first();
+        if ($invoice === null) {
+            return true;
+        }
+
+        return $invoice->status === SubscriptionInvoice::STATUS_PAID;
+    }
+
     public function isActive(): bool
     {
         if ($this->status !== 'active') {
+            return false;
+        }
+
+        if (! $this->hasConfirmedPayment()) {
             return false;
         }
 

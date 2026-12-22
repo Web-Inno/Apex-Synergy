@@ -233,9 +233,21 @@
                 <div class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900] p-4 text-xs space-y-1">
                     <p class="font-extrabold text-[#171717]" x-text="deliverModal.delivery?.order?.order_number || ('Delivery #' + (deliverModal.delivery?.id || ''))"></p>
                     <p class="text-[#555555]">Recipient: <strong class="text-[#171717]" x-text="deliverModal.delivery?.order?.recipient_name || 'Customer'"></strong></p>
-                    <p class="text-[#555555]" x-show="deliverModal.delivery?.order?.payment_method === 'cod'">
+                    <p class="text-[#555555]" x-show="deliverModal.delivery?.order?.payment_method === 'cash_on_delivery'">
                         Cash on Delivery to collect: <strong class="text-[#171717]" x-text="formatCurrency(deliverModal.delivery?.order?.total_amount)"></strong>
                     </p>
+                </div>
+
+                <div x-show="deliverModal.delivery?.order?.payment_method === 'cash_on_delivery'" x-cloak>
+                    <label for="deliver-cash-collected" class="block text-xs font-bold text-[#171717] mb-1.5">Cash Collected (MMK) *</label>
+                    <input
+                        id="deliver-cash-collected"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        x-model="deliverModal.cashCollected"
+                        class="w-full rounded-2xl border border-[#ECE8DE] focus:border-[#171717] focus:ring-0 text-sm font-bold text-[#171717]"
+                    />
                 </div>
 
                 <div>
@@ -319,7 +331,7 @@
                 ],
                 toast: { show: false, type: 'success', message: '' },
                 toastTimer: null,
-                deliverModal: { open: false, delivery: null, remarks: '', error: '' },
+                deliverModal: { open: false, delivery: null, remarks: '', cashCollected: '', error: '' },
                 failModal: { open: false, delivery: null, remarks: '', error: '' },
 
                 get filteredItems() {
@@ -369,12 +381,12 @@
                     }
                 },
 
-                async updateStatus(delivery, status, remarks = '') {
+                async updateStatus(delivery, status, remarks = '', extraPayload = {}) {
                     if (this.busyId !== null) return false;
                     this.busyId = delivery.id;
                     this.error = '';
                     try {
-                        const payload = { status };
+                        const payload = { status, ...extraPayload };
                         if (remarks && remarks.trim()) {
                             payload.remarks = remarks.trim();
                         }
@@ -397,7 +409,14 @@
                 },
 
                 openDeliverModal(delivery) {
-                    this.deliverModal = { open: true, delivery, remarks: '', error: '' };
+                    const isCod = delivery?.order?.payment_method === 'cash_on_delivery';
+                    this.deliverModal = {
+                        open: true,
+                        delivery,
+                        remarks: '',
+                        cashCollected: isCod ? String(Number(delivery.order?.total_amount || 0)) : '',
+                        error: '',
+                    };
                 },
 
                 closeDeliverModal() {
@@ -408,7 +427,11 @@
                 async confirmDelivered() {
                     if (!this.deliverModal.delivery) return;
                     this.deliverModal.error = '';
-                    const ok = await this.updateStatus(this.deliverModal.delivery, 'delivered', this.deliverModal.remarks);
+                    const extra = {};
+                    if (this.deliverModal.delivery?.order?.payment_method === 'cash_on_delivery') {
+                        extra.cash_collected = Number(this.deliverModal.cashCollected);
+                    }
+                    const ok = await this.updateStatus(this.deliverModal.delivery, 'delivered', this.deliverModal.remarks, extra);
                     if (ok) {
                         this.deliverModal.open = false;
                     } else {

@@ -30,7 +30,7 @@ class AdminSeeder extends Seeder
                 'role_id' => $adminRoleId,
                 'name' => 'Platform Admin',
                 'phone' => '+959100000001',
-                'password' => Hash::make('password'),
+                'password' => Hash::make('Password@123'),
                 'status' => 'active',
             ]
         );

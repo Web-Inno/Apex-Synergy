@@ -225,7 +225,10 @@ test('Test A: customer order auto-dispatches nearest rider by pickup coordinates
         ->patchJson(route('delivery.deliveries.status', $deliveryId), ['status' => 'on_the_way'])
         ->assertOk();
     $this->actingAs($nearRiderUser)
-        ->patchJson(route('delivery.deliveries.status', $deliveryId), ['status' => 'delivered'])
+        ->patchJson(route('delivery.deliveries.status', $deliveryId), [
+            'status' => 'delivered',
+            'cash_collected' => (float) $order->total_amount,
+        ])
         ->assertOk();
 
     expect($order->refresh()->order_status)->toBe('completed')

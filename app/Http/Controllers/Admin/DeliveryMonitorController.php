@@ -12,12 +12,20 @@ class DeliveryMonitorController extends Controller
 {
     private const ACTIVE_DELIVERY_STATUSES = ['assigned', 'accepted', 'picked_up', 'on_the_way'];
 
+    private const MAX_BREADCRUMBS_PER_DELIVERY = 100;
+
     public function index(Request $request): JsonResponse
     {
+        $filters = $request->validate([
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $perPage = (int) ($filters['per_page'] ?? 50);
         $maxAgeSeconds = (int) config('location.partner_location_max_age_seconds', 300);
         $staleBefore = now()->subSeconds($maxAgeSeconds);
 
-        $deliveries = Delivery::query()
+        $paginator = Delivery::query()
             ->whereIn('status', self::ACTIVE_DELIVERY_STATUSES)
             ->with([
                 'order:id,order_number,restaurant_branch_id,order_status,delivery_latitude,delivery_longitude',
@@ -25,16 +33,19 @@ class DeliveryMonitorController extends Controller
                 'deliveryPartner:id,vehicle_type,availability_status,current_latitude,current_longitude,location_updated_at',
             ])
             ->latest('assigned_at')
-            ->get();
+            ->paginate($perPage);
 
+        $deliveries = collect($paginator->items());
         $trackingCodes = $deliveries->pluck('tracking_token')->filter()->values();
         $breadcrumbsByToken = $trackingCodes->isNotEmpty()
             ? DeliveryLocation::query()
                 ->whereIn('tracking_code', $trackingCodes)
-                ->orderBy('recorded_at')
-                ->orderBy('id')
+                ->orderByDesc('recorded_at')
+                ->orderByDesc('id')
+                ->limit($trackingCodes->count() * self::MAX_BREADCRUMBS_PER_DELIVERY)
                 ->get()
                 ->groupBy('tracking_code')
+                ->map(fn ($points) => $points->take(self::MAX_BREADCRUMBS_PER_DELIVERY)->reverse()->values())
             : collect();
 
         $data = $deliveries->map(function (Delivery $delivery) use ($breadcrumbsByToken, $staleBefore): array {
@@ -86,6 +97,11 @@ class DeliveryMonitorController extends Controller
             'data' => $data,
             'meta' => [
                 'count' => $data->count(),
+                'current_page' => $paginator->currentPage(),
+                'per_page' => $paginator->perPage(),
+                'last_page' => $paginator->lastPage(),
+                'total' => $paginator->total(),
+                'max_breadcrumbs_per_delivery' => self::MAX_BREADCRUMBS_PER_DELIVERY,
                 'polling_interval_seconds' => (int) config('location.tracking_poll_interval_seconds', 5),
                 'stale_after_seconds' => $maxAgeSeconds,
             ],

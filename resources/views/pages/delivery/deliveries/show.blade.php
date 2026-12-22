@@ -114,7 +114,7 @@
                             <button
                                 type="button"
                                 x-show="delivery.status === 'on_the_way'"
-                                @click="deliverModal.open = true; deliverModal.error = ''"
+                                @click="openDeliverModal()"
                                 :disabled="submitting"
                                 class="rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white px-5 py-3 text-xs font-extrabold transition-colors disabled:opacity-50"
                             >
@@ -276,6 +276,10 @@
         <x-delivery-modal show="deliverModal.open" title="Confirm Delivery Completion" close-action="deliverModal.open = false">
             <div class="space-y-3">
                 <p class="text-xs text-[#555555]">Confirm that the customer has received the order. This marks the trip as delivered and updates your earnings summary.</p>
+                <div x-show="delivery?.order?.payment_method === 'cash_on_delivery'" x-cloak>
+                    <label for="detail-deliver-cash" class="block text-xs font-bold text-[#171717] mb-1.5">Cash Collected (MMK) *</label>
+                    <input id="detail-deliver-cash" type="number" step="0.01" min="0" x-model="deliverModal.cashCollected" class="w-full rounded-2xl border border-[#ECE8DE] focus:border-[#171717] focus:ring-0 text-sm font-bold text-[#171717]" />
+                </div>
                 <div>
                     <label for="detail-deliver-remarks" class="block text-xs font-bold text-[#171717] mb-1.5">Optional Remarks (max 500 chars)</label>
                     <textarea id="detail-deliver-remarks" x-model="deliverModal.remarks" maxlength="500" rows="3" class="w-full rounded-2xl border border-[#ECE8DE] focus:border-[#171717] focus:ring-0 text-xs"></textarea>
@@ -325,7 +329,7 @@
                 realtimeUnsub: null,
                 toast: { show: false, type: 'success', message: '' },
                 toastTimer: null,
-                deliverModal: { open: false, remarks: '', error: '' },
+                deliverModal: { open: false, remarks: '', cashCollected: '', error: '' },
                 failModal: { open: false, remarks: '', error: '' },
                 steps: [
                     { key: 'assigned', label: 'Assigned', timestampField: 'assigned_at' },
@@ -429,12 +433,12 @@
                     });
                 },
 
-                async updateStatus(status, remarks = '') {
+                async updateStatus(status, remarks = '', extraPayload = {}) {
                     if (!this.delivery || this.submitting) return false;
                     this.submitting = true;
                     this.error = '';
                     try {
-                        const payload = { status };
+                        const payload = { status, ...extraPayload };
                         if (remarks && remarks.trim()) payload.remarks = remarks.trim();
                         await window.axios.patch(
                             `/delivery/deliveries/${encodeURIComponent(this.delivery.id)}/status`,
@@ -454,9 +458,23 @@
                     }
                 },
 
+                openDeliverModal() {
+                    const isCod = this.delivery?.order?.payment_method === 'cash_on_delivery';
+                    this.deliverModal = {
+                        open: true,
+                        remarks: '',
+                        cashCollected: isCod ? String(Number(this.delivery?.order?.total_amount || 0)) : '',
+                        error: '',
+                    };
+                },
+
                 async confirmDelivered() {
                     this.deliverModal.error = '';
-                    const ok = await this.updateStatus('delivered', this.deliverModal.remarks);
+                    const extra = {};
+                    if (this.delivery?.order?.payment_method === 'cash_on_delivery') {
+                        extra.cash_collected = Number(this.deliverModal.cashCollected);
+                    }
+                    const ok = await this.updateStatus('delivered', this.deliverModal.remarks, extra);
                     if (ok) {
                         this.deliverModal.open = false;
                         this.deliverModal.remarks = '';

@@ -7,7 +7,10 @@ use App\Models\DeliveryPartnerProfile;
 use App\Models\RestaurantBranch;
 use App\Models\RestaurantProfile;
 use App\Models\RestaurantSubscription;
+use App\Models\SubscriptionInvoice;
 use App\Services\AuditLogService;
+use App\Services\Finance\SubscriptionBillingService;
+use App\Services\RestaurantMarketplaceEligibilityService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -108,15 +111,36 @@ class ApprovalController extends Controller
         Gate::authorize('update', $subscription);
 
         $validated = $request->validate([
-            'status' => ['required', 'string', Rule::in(['active', 'cancelled', 'expired'])],
+            'status' => ['required', 'string', Rule::in(['active', 'cancelled', 'expired', 'suspended'])],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date'],
+            'is_complimentary' => ['sometimes', 'boolean'],
+            'suspension_reason' => ['nullable', 'string', 'max:500'],
+            'payment_method' => ['nullable', 'string', 'max:30'],
+            'payment_reference' => ['nullable', 'string', 'max:150'],
+            'activation_reason' => ['nullable', 'string', 'max:500'],
         ]);
 
         $updates = ['status' => $validated['status']];
+        if (array_key_exists('is_complimentary', $validated)) {
+            $updates['is_complimentary'] = (bool) $validated['is_complimentary'];
+        }
+        if ($validated['status'] === 'suspended') {
+            $updates['suspension_reason'] = $validated['suspension_reason'] ?? 'Suspended by administrator.';
+        }
 
         if ($validated['status'] === 'active') {
             $plan = $subscription->plan;
+            $isComplimentary = (bool) ($updates['is_complimentary'] ?? $subscription->is_complimentary);
+            $existingInvoice = $subscription->invoice;
+            $alreadyPaid = $existingInvoice !== null && $existingInvoice->status === SubscriptionInvoice::STATUS_PAID;
+
+            if (! $isComplimentary && (float) ($plan?->price ?? 0) > 0 && ! $alreadyPaid && empty($validated['payment_reference'])) {
+                return response()->json([
+                    'message' => 'Verified payment reference or a paid subscription invoice is required before activating a paid subscription.',
+                ], 422);
+            }
+
             $startsAt = isset($validated['starts_at'])
                 ? Carbon::parse($validated['starts_at'])
                 : ($subscription->starts_at ?? now());
@@ -140,10 +164,23 @@ class ApprovalController extends Controller
             }
         }
 
-        DB::transaction(function () use ($request, $subscription, $updates): void {
-            $old = $subscription->only(['status', 'starts_at', 'ends_at']);
+        DB::transaction(function () use ($request, $subscription, $updates, $validated): void {
+            $old = $subscription->only(['status', 'starts_at', 'ends_at', 'is_complimentary']);
 
             $subscription->forceFill($updates)->save();
+
+            if ($validated['status'] === 'active' && ! ($updates['is_complimentary'] ?? $subscription->is_complimentary)) {
+                $billing = app(SubscriptionBillingService::class);
+                $invoice = $billing->createInvoiceForSubscription($subscription, $validated['payment_method'] ?? null);
+                $billing->markInvoicePaid(
+                    $invoice,
+                    $request->user()->id,
+                    $validated['payment_method'] ?? null,
+                    $validated['payment_reference'] ?? null
+                );
+            }
+
+            app(RestaurantMarketplaceEligibilityService::class)->invalidateCache($subscription->restaurant_profile_id);
 
             $this->audit->record(
                 $request,
@@ -151,10 +188,59 @@ class ApprovalController extends Controller
                 'subscriptions',
                 $subscription,
                 $old,
-                $subscription->only(['status', 'starts_at', 'ends_at'])
+                [
+                    ...$subscription->only(['status', 'starts_at', 'ends_at', 'is_complimentary']),
+                    'payment_method' => $validated['payment_method'] ?? null,
+                    'payment_reference' => $validated['payment_reference'] ?? null,
+                    'activation_reason' => $validated['activation_reason'] ?? null,
+                ]
             );
         });
 
         return response()->json(['data' => $subscription->refresh()->load('plan')]);
+    }
+
+    public function subscriptionOverview(Request $request, RestaurantMarketplaceEligibilityService $eligibility): JsonResponse
+    {
+        $now = now();
+
+        $expiringSoon = RestaurantSubscription::query()
+            ->with(['restaurantProfile:id,name,slug', 'plan:id,name,slug'])
+            ->where('status', 'active')
+            ->whereNotNull('ends_at')
+            ->whereBetween('ends_at', [$now, $now->copy()->addDays(7)])
+            ->orderBy('ends_at')
+            ->get();
+
+        $expired = RestaurantSubscription::query()
+            ->with(['restaurantProfile:id,name,slug', 'plan:id,name,slug'])
+            ->where(function ($q) use ($now) {
+                $q->where('status', 'expired')
+                    ->orWhere(fn ($sub) => $sub->where('status', 'active')->whereNotNull('ends_at')->where('ends_at', '<=', $now));
+            })
+            ->latest('ends_at')
+            ->limit(25)
+            ->get();
+
+        $restaurants = RestaurantProfile::query()
+            ->with('branches:id,restaurant_profile_id,approval_status,operating_status,coverage_suspended,location_verification_status')
+            ->latest('id')
+            ->limit(50)
+            ->get()
+            ->map(fn (RestaurantProfile $r) => [
+                'id' => $r->id,
+                'name' => $r->name,
+                'slug' => $r->slug,
+                'marketplace_eligible' => $eligibility->canAppearInMarketplace($r),
+                'failure_reason' => $eligibility->getEligibilityFailureReason($r),
+            ]);
+
+        return response()->json([
+            'data' => [
+                'expiring_soon' => $expiringSoon,
+                'expired' => $expired,
+                'restaurant_eligibility' => $restaurants,
+            ],
+        ]);
     }
 }

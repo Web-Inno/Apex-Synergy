@@ -476,6 +476,10 @@ export function adminApprovalList(config = {}) {
                 `${displayName} updated to ${adminLabel(status).toLowerCase()}.`
             );
         },
+
+        updateStatus(item, status) {
+            return this.setStatus(item, status);
+        },
     };
 }
 
@@ -539,6 +543,27 @@ export function adminSubscriptions(config = {}) {
             if (response) {
                 this.closeStatusForm(item);
             }
+        },
+
+        async updateStatus(item, status) {
+            if (!this.canManage) return;
+
+            const name = item.restaurant_profile?.name || `Subscription #${item.id}`;
+            await this.mutate(
+                `subscription-${item.id}`,
+                'patch',
+                this.actionUrlTemplate.replace('__ID__', item.id),
+                { status },
+                `${name} subscription set to ${adminLabel(status).toLowerCase()}.`,
+                {
+                    confirm: {
+                        title: `Update subscription for ${name}`,
+                        message: `Set subscription status to "${adminLabel(status)}"?`,
+                        confirmLabel: `Set ${adminLabel(status)}`,
+                        danger: status !== 'active',
+                    },
+                }
+            );
         },
     };
 }
