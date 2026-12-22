@@ -106,13 +106,16 @@
                     $canAdmin = fn (string $permission): bool => $adminUser?->hasPermission($permission) ?? false;
                     $adminNavGroups = [
                         'Overview' => [
-                            ['label' => 'Dashboard', 'route' => 'admin.dashboard', 'pattern' => 'admin.dashboard', 'permission' => 'reports.view', 'icon' => 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6'],
+                            ['label' => 'Dashboard', 'route' => 'admin.dashboard', 'params' => [], 'tab' => null, 'pattern' => 'admin.dashboard', 'permission' => 'reports.view', 'icon' => 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6'],
+                            ['label' => 'Finance & Reports', 'route' => 'admin.dashboard', 'params' => ['tab' => 'finance'], 'tab' => 'finance', 'pattern' => 'admin.dashboard', 'permission' => 'reports.view', 'icon' => 'M9 17v-6m4 6V7m4 10v-4M4 20h16'],
+                            ['label' => 'Tax Management', 'route' => 'admin.dashboard', 'params' => ['tab' => 'tax'], 'tab' => 'tax', 'pattern' => 'admin.dashboard', 'permission' => 'reports.view', 'icon' => 'M9 14l6-6m-5.5.5h.01m4.99 5h.01M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z'],
                         ],
                         'Partners & Onboarding' => [
                             ['label' => 'Restaurants', 'route' => 'admin.restaurants.index', 'pattern' => 'admin.restaurants.*', 'permission' => 'restaurants.view', 'icon' => 'M4 11h16M5 11a7 7 0 0114 0M6 15h12a2 2 0 01-2 2H8a2 2 0 01-2-2z'],
                             ['label' => 'Branches', 'route' => 'admin.branches.index', 'pattern' => 'admin.branches.*', 'permission' => 'branches.view', 'icon' => 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01'],
                             ['label' => 'Delivery Partners', 'route' => 'admin.delivery-partners.index', 'pattern' => 'admin.delivery-partners.*', 'permission' => 'delivery_partners.view', 'icon' => 'M3 16h1a2 2 0 104 0h6a2 2 0 104 0h1M5 16V7h9l3 4h2v5M14 7v4h5'],
                             ['label' => 'Subscriptions', 'route' => 'admin.subscriptions.index', 'pattern' => 'admin.subscriptions.*', 'permission' => 'subscriptions.view', 'icon' => 'M4 7h16v10H4zM4 10h16M8 15h4'],
+                            ['label' => 'Business Growth', 'route' => 'admin.growth.analytics', 'pattern' => 'admin.growth.*', 'permission' => 'advertisements.view_reports', 'icon' => 'M13 7h8m0 0v8m0-8l-8 8-4-4-6 6'],
                         ],
                         'Operations' => [
                             ['label' => 'Orders', 'route' => 'admin.orders.index', 'pattern' => 'admin.orders.*', 'permission' => 'orders.view', 'icon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2'],
@@ -167,10 +170,13 @@
                                 <div x-show="sidebarCollapsed || openGroups[@js($groupLabel)]" class="space-y-1">
                                     @foreach ($visibleItems as $item)
                                         @php
-                                            $isActive = request()->routeIs($item['pattern']);
+                                            $itemTab = $item['tab'] ?? false;
+                                            $currentTab = request()->query('tab');
+                                            $isActive = request()->routeIs($item['pattern'])
+                                                && ($itemTab === false || ($itemTab === null ? !in_array($currentTab, ['finance', 'tax'], true) : $currentTab === $itemTab));
                                         @endphp
                                         <a
-                                            href="{{ route($item['route']) }}"
+                                            href="{{ route($item['route'], $item['params'] ?? []) }}"
                                             title="{{ $item['label'] }}"
                                             @if ($isActive) aria-current="page" @endif
                                             :class="sidebarCollapsed && !sidebarOpen ? 'justify-center px-2' : 'px-3.5'"
