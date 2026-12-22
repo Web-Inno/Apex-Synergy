@@ -299,6 +299,40 @@
                 </div>
             </div>
 
+            {{-- MMQR (MyanMyanPay) Payment Panel --}}
+            <div x-show="placedOrder?.payment_method === 'mmqr' && placedOrder?.payment_status !== 'paid'" x-cloak class="rounded-2xl border border-[#DE3163]/30 bg-[#FFF5F7] p-5 max-w-md mx-auto space-y-3 text-left">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#DE3163] px-3 py-0.5 text-[11px] font-extrabold text-white">
+                        MMQR
+                    </span>
+                    <span class="text-sm font-extrabold text-[#171717]" x-text="Number(Math.round(placedOrder?.total_amount || 0)).toLocaleString() + ' MMK'"></span>
+                </div>
+
+                <p class="text-xs text-[#555555]">
+                    Complete your instant MMQR payment in <strong>MMK</strong>. Your order payment status updates automatically once confirmed.
+                </p>
+
+                <div x-show="mmpay.verifying" x-cloak class="rounded-xl bg-[#FFFBE6] border border-[#FFD900] px-3.5 py-2.5 text-xs font-bold text-[#171717] flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-[#DE3163] animate-pulse"></span>
+                    <span>Verifying payment...</span>
+                </div>
+
+                <div x-show="mmpay.error" x-cloak role="alert" class="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2 text-xs font-bold text-red-700" x-text="mmpay.error"></div>
+
+                <button
+                    type="button"
+                    @click="payWithMmqr()"
+                    :disabled="mmpay.loading || mmpay.verifying"
+                    class="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#DE3163] hover:bg-[#c22553] text-white font-bold text-sm px-5 py-3.5 shadow-sm transition-colors disabled:opacity-60"
+                >
+                    <span x-text="mmpay.loading ? 'Opening MMQR...' : (mmpay.verifying ? 'Verifying payment...' : 'Pay with MMQR')"></span>
+                </button>
+
+                <p class="text-center text-[11px] font-semibold text-[#777777]">
+                    Payment powered by myanmyanpay
+                </p>
+            </div>
+
             <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
                 <a :href="orderShowUrl(placedOrder?.id)" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-[#171717] text-[#FFD900] font-bold text-sm px-6 py-3.5 shadow-huhu-btn">
                     <span>Track &amp; View Order</span>
@@ -472,7 +506,7 @@
                             </label>
                         </template>
                     </div>
-                    <div x-show="form.payment_method !== 'cash_on_delivery'" x-cloak class="rounded-2xl border border-[#FFD900] bg-[#FFFBE6] p-4 sm:p-5">
+                    <div x-show="!['cash_on_delivery', 'mmqr'].includes(form.payment_method)" x-cloak class="rounded-2xl border border-[#FFD900] bg-[#FFFBE6] p-4 sm:p-5">
                         <div class="flex flex-col sm:flex-row gap-4 sm:items-center">
                             <div class="shrink-0 rounded-xl border border-[#171717] bg-white p-2 text-center">
                                 <svg aria-label="Demo payment QR code" role="img" viewBox="0 0 100 100" class="w-28 h-28">
@@ -819,11 +853,20 @@
 
                 paymentMethods: [
                     { value: 'cash_on_delivery', label: 'Cash on Delivery', desc: 'Pay cash directly to the HuHu rider.' },
+                    { value: 'mmqr', label: 'MMQR (MyanMyanPay)', desc: 'Instant MMQR payment in MMK powered by myanmyanpay.' },
                     { value: 'kbzpay', label: 'KBZPay (Demo)', desc: 'Submit transaction ID and receipt for review.' },
                     { value: 'wavepay', label: 'WavePay (Demo)', desc: 'Submit transaction ID and receipt for review.' },
                     { value: 'ayapay', label: 'AYA Pay (Demo)', desc: 'Submit transaction ID and receipt for review.' },
                     { value: 'bank_transfer', label: 'Bank Transfer (Demo)', desc: 'Submit transaction ID and receipt for review.' },
                 ],
+
+                mmpay: {
+                    loading: false,
+                    verifying: false,
+                    error: '',
+                    gatewayOrderId: null,
+                    poller: null,
+                },
 
                 form: {
                     customer_address_id: null,
@@ -1150,7 +1193,7 @@
                             }
                         }
                         let body = payload;
-                        if (this.form.payment_method !== 'cash_on_delivery') {
+                        if (!['cash_on_delivery', 'mmqr'].includes(this.form.payment_method)) {
                             const receipt = this.$refs.paymentReceipt?.files?.[0];
                             if (!this.form.payment_transaction_id.trim() || !receipt) {
                                 this.submitError = 'Enter the payment transaction ID and attach the receipt to continue.';
@@ -1179,7 +1222,91 @@
                         this.submitting = false;
                     }
                 },
+
+                async payWithMmqr() {
+                    if (!this.placedOrder?.id || this.mmpay.loading || this.mmpay.verifying) return;
+                    this.mmpay.loading = true;
+                    this.mmpay.error = '';
+
+                    try {
+                        const cacheKey = `huhu_mmpay_order_${this.placedOrder.id}`;
+                        let gatewayOrderId = this.mmpay.gatewayOrderId || window.sessionStorage.getItem(cacheKey);
+
+                        if (!gatewayOrderId) {
+                            const res = await window.axios.post(@js(route('mmpay.create')), {
+                                order_id: this.placedOrder.id,
+                            }, { headers });
+                            gatewayOrderId = res.data?.data?.order_id;
+                            if (gatewayOrderId) {
+                                window.sessionStorage.setItem(cacheKey, gatewayOrderId);
+                            }
+                        }
+
+                        if (!gatewayOrderId) {
+                            throw new Error('Unable to obtain MMQR order reference.');
+                        }
+                        this.mmpay.gatewayOrderId = gatewayOrderId;
+
+                        if (typeof window.MMPaySDK !== 'function') {
+                            throw new Error('MyanMyanPay SDK failed to load. Please refresh and try again.');
+                        }
+
+                        const MMPayApp = new window.MMPaySDK(@js(config('services.mmpay.publishable_key')), {
+                            merchantName: 'Apex Synergy Hu Hu FOS',
+                            design: { mode: 'dark', color: '#DE3163' },
+                        });
+
+                        this.mmpay.loading = false;
+                        MMPayApp.pay(gatewayOrderId, (result) => {
+                            if (result && result.success) {
+                                this.startMmpayVerificationPolling(gatewayOrderId);
+                            } else {
+                                this.mmpay.error = result?.message || 'MMQR payment was not completed.';
+                            }
+                        });
+                    } catch (err) {
+                        this.mmpay.loading = false;
+                        this.mmpay.error = err?.response?.data?.message || err?.message || 'Unable to start MMQR payment.';
+                    }
+                },
+
+                startMmpayVerificationPolling(gatewayOrderId) {
+                    this.mmpay.verifying = true;
+                    this.mmpay.error = '';
+                    const statusUrl = @js(route('mmpay.status', ['gatewayOrderId' => '__ID__'])).replace('__ID__', encodeURIComponent(gatewayOrderId));
+                    let attempts = 0;
+
+                    const checkStatus = async () => {
+                        attempts += 1;
+                        try {
+                            const res = await window.axios.get(statusUrl, { headers });
+                            const st = res.data?.data?.status;
+                            if (st === 'paid') {
+                                window.clearInterval(this.mmpay.poller);
+                                window.sessionStorage.removeItem(`huhu_mmpay_order_${this.placedOrder.id}`);
+                                window.location.href = this.orderShowUrl(this.placedOrder.id);
+                                return;
+                            }
+                            if (['failed', 'cancelled', 'expired'].includes(st)) {
+                                window.clearInterval(this.mmpay.poller);
+                                this.mmpay.verifying = false;
+                                this.mmpay.error = `Payment ${st}. Please try again.`;
+                                return;
+                            }
+                        } catch (e) {}
+
+                        if (attempts >= 24) {
+                            window.clearInterval(this.mmpay.poller);
+                            this.mmpay.verifying = false;
+                            this.showPopup('Payment is still verifying. Check your order status page.', 'success');
+                        }
+                    };
+
+                    checkStatus();
+                    this.mmpay.poller = window.setInterval(checkStatus, 2500);
+                },
             };
         };
     </script>
+    <script src="{{ config('services.mmpay.sdk_url') }}" defer></script>
 </x-customer-layout>

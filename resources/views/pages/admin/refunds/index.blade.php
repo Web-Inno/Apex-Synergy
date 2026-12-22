@@ -21,54 +21,121 @@
             <span class="text-xs font-semibold text-[#777777]">Total: <span x-text="meta.total ?? 0"></span></span>
         </header>
 
-        <form @submit.prevent="applyFilters()" class="rounded-[24px] bg-white border border-[#ECE8DE] p-4 shadow-sm flex flex-wrap gap-3 items-end">
-            <div>
-                <label for="refund-status" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Status</label>
-                <select id="refund-status" x-model="filters.status" class="rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm">
-                    <option value="">All statuses</option>
-                    <option value="pending">Pending</option>
-                    <option value="processed">Processed</option>
-                    <option value="rejected">Rejected</option>
-                </select>
+        <section class="admin-filter-panel" aria-label="Refund filters">
+            <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter by refund status">
+                @foreach ([
+                    ['value' => '', 'label' => 'All'],
+                    ['value' => 'pending', 'label' => 'Pending'],
+                    ['value' => 'approved', 'label' => 'Approved'],
+                    ['value' => 'processing', 'label' => 'Processing'],
+                    ['value' => 'processed', 'label' => 'Completed'],
+                    ['value' => 'rejected', 'label' => 'Rejected'],
+                    ['value' => 'failed', 'label' => 'Failed'],
+                ] as $tab)
+                    <button
+                        type="button"
+                        role="tab"
+                        :aria-selected="(filters.status === @js($tab['value'])).toString()"
+                        @click="filters.status = @js($tab['value']); applyFilters()"
+                        :class="filters.status === @js($tab['value'])
+                            ? 'border-[#171717] bg-[#171717] text-white'
+                            : 'border-[#DCD6C8] bg-[#FFFDF8] text-[#171717] hover:bg-[#FFFBE6]'"
+                        class="admin-tab"
+                    >
+                        <span>{{ $tab['label'] }}</span>
+                    </button>
+                @endforeach
             </div>
-            <button type="submit" :disabled="loading" class="rounded-xl bg-[#171717] px-4 py-2.5 text-sm font-bold text-white">Apply</button>
-            <button type="button" @click="resetFilters()" :disabled="loading" class="rounded-xl border border-[#DCD6C8] bg-white px-4 py-2.5 text-sm font-bold text-[#171717]">Reset</button>
-        </form>
+
+            <form @submit.prevent="applyFilters()" class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-12">
+                <div class="xl:col-span-4">
+                    <label for="refund-status" class="admin-label">Status</label>
+                    <select id="refund-status" x-model="filters.status" class="admin-select">
+                        <option value="">All statuses</option>
+                        <option value="pending">Pending</option>
+                        <option value="processed">Processed</option>
+                        <option value="rejected">Rejected</option>
+                    </select>
+                </div>
+                <div class="xl:col-span-2">
+                    <label for="refund-per-page" class="admin-label">Rows</label>
+                    <select id="refund-per-page" x-model="perPage" @change="changePerPage()" class="admin-select">
+                        <option value="10">10</option>
+                        <option value="15">15</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                    </select>
+                </div>
+                <div class="flex items-end justify-end gap-2 xl:col-span-6">
+                    <button type="submit" :disabled="loading" class="admin-btn admin-btn-primary">Apply</button>
+                    <button type="button" @click="resetFilters()" :disabled="loading || !hasActiveFilters" class="admin-btn admin-btn-secondary">Reset</button>
+                </div>
+            </form>
+        </section>
 
         <x-admin.feedback />
 
-        <div x-show="loading" x-cloak class="rounded-[24px] bg-white border border-[#ECE8DE] p-8 text-center text-sm font-semibold text-[#777777]">Loading refunds…</div>
+        <div x-show="loading" x-cloak class="admin-loading-state" aria-busy="true">Loading refunds…</div>
 
-        <div x-show="!loading && items.length > 0" x-cloak class="rounded-[24px] bg-white border border-[#ECE8DE] shadow-sm overflow-hidden">
+        <div x-show="!loading && items.length === 0" x-cloak class="admin-empty-state">
+            <p class="admin-empty-title">No refunds found</p>
+            <p class="admin-empty-text">Try adjusting the refund status filter.</p>
+            <button type="button" x-show="hasActiveFilters" @click="resetFilters()" class="admin-btn admin-btn-sm admin-btn-primary mt-4">Clear all filters</button>
+        </div>
+
+        <div x-show="!loading && items.length > 0" x-cloak class="admin-table-card">
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-[#ECE8DE] text-sm">
-                    <thead class="bg-[#FFFDF8]">
-                        <tr class="text-left text-xs uppercase tracking-wider text-[#777777]">
-                            <th class="px-4 py-3 font-bold">Refund</th>
-                            <th class="px-4 py-3 font-bold">Order</th>
-                            <th class="px-4 py-3 font-bold">Amount</th>
-                            <th class="px-4 py-3 font-bold">Reason</th>
-                            <th class="px-4 py-3 font-bold">Status</th>
+                <table class="admin-table">
+                    <caption class="sr-only">Refund requests and processing status</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Refund &amp; Customer</th>
+                            <th scope="col">Order &amp; Payment</th>
+                            <th scope="col">Destination</th>
+                            <th scope="col">Amount &amp; Reason</th>
+                            <th scope="col">Status</th>
                             @if ($canProcess)
-                                <th class="px-4 py-3 font-bold">Actions</th>
+                                <th scope="col" class="text-right">Actions</th>
                             @endif
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-[#ECE8DE]">
+                    <tbody>
                         <template x-for="item in items" :key="item.id">
-                            <tr class="align-top">
-                                <td class="px-4 py-4 font-bold text-[#171717]" x-text="'#' + item.id"></td>
-                                <td class="px-4 py-4 text-xs text-[#171717]" x-text="item.payment?.order?.order_number || ('Payment #' + item.payment_id)"></td>
-                                <td class="px-4 py-4 font-bold text-[#171717]" x-text="adminFormatMoney(item.amount)"></td>
-                                <td class="px-4 py-4 text-xs text-[#777777]" x-text="item.reason || '—'"></td>
-                                <td class="px-4 py-4">
-                                    <span class="rounded-full px-2.5 py-0.5 text-xs font-bold capitalize" :class="adminStatusClass(item.status)" x-text="item.status"></span>
+                            <tr>
+                                <td>
+                                    <div class="font-bold text-[#171717]" x-text="'#' + item.id"></div>
+                                    <div class="text-xs text-[#777777]" x-text="item.payment?.order?.customer?.name || '—'"></div>
+                                </td>
+                                <td>
+                                    <div class="text-xs font-bold text-[#171717]" x-text="item.payment?.order?.order_number || ('Payment #' + item.payment_id)"></div>
+                                    <div class="text-[11px] uppercase text-[#777777]" x-text="(item.payment?.payment_method || '') + (item.payment?.mmpay_transaction_ref || item.payment?.transaction_reference ? ' • ' + (item.payment?.mmpay_transaction_ref || item.payment?.transaction_reference) : '')"></div>
+                                </td>
+                                <td>
+                                    <template x-if="item.destination_snapshot">
+                                        <div class="text-xs space-y-0.5">
+                                            <div class="font-semibold text-[#171717]" x-text="(item.destination_snapshot.provider_name || '') + ' — ' + (item.destination_snapshot.account_holder_name || '')"></div>
+                                            <div class="font-mono text-[#777777]" x-text="item.destination_snapshot.masked_receiving_phone || item.destination_snapshot.masked_bank_account_number || ''"></div>
+                                            <a x-show="item.qr_url" :href="item.qr_url" target="_blank" class="text-[11px] font-bold text-[#FF665F] hover:underline">View Customer QR</a>
+                                        </div>
+                                    </template>
+                                    <template x-if="!item.destination_snapshot">
+                                        <span class="text-xs text-[#777777]" x-text="adminLabel(item.refund_method || 'original_payment')"></span>
+                                    </template>
+                                </td>
+                                <td>
+                                    <div class="font-bold text-[#171717]" x-text="adminFormatMoney(item.amount)"></div>
+                                    <div class="text-xs text-[#777777]" x-text="item.reason || '—'"></div>
+                                    <div x-show="item.external_transaction_reference" class="font-mono text-[11px] text-emerald-700" x-text="'Ref: ' + item.external_transaction_reference"></div>
+                                </td>
+                                <td>
+                                    <span class="admin-badge capitalize" :class="adminStatusClass(item.status)" x-text="item.status === 'processed' ? 'Completed' : item.status"></span>
                                 </td>
                                 @if ($canProcess)
-                                    <td class="px-4 py-4">
-                                        <div x-show="item.status === 'pending'" class="flex flex-wrap gap-1.5">
-                                            <button type="button" @click="processRefund(item, 'processed')" :disabled="busyKey === `refund-${item.id}`" class="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">Process</button>
-                                            <button type="button" @click="processRefund(item, 'rejected')" :disabled="busyKey === `refund-${item.id}`" class="rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50">Reject</button>
+                                    <td>
+                                        <div class="flex flex-wrap justify-end gap-1.5">
+                                            <button type="button" x-show="item.status === 'pending'" @click="processRefund(item, 'approved')" :disabled="busyKey === `refund-${item.id}`" class="admin-btn admin-btn-sm admin-btn-secondary">Approve</button>
+                                            <button type="button" x-show="['pending', 'approved', 'processing'].includes(item.status)" @click="openExecuteModal(item)" :disabled="busyKey === `refund-${item.id}`" class="admin-btn admin-btn-sm admin-btn-success">Confirm Refund</button>
+                                            <button type="button" x-show="['pending', 'approved'].includes(item.status)" @click="rejectRefund(item)" :disabled="busyKey === `refund-${item.id}`" class="admin-btn admin-btn-sm admin-btn-danger">Reject</button>
                                         </div>
                                     </td>
                                 @endif
@@ -80,5 +147,40 @@
         </div>
 
         <x-admin.pagination label="refunds" />
+
+        {{-- Execute & Confirm Refund Modal --}}
+        <div x-show="executeModalOpen" x-cloak @click.self="executeModalOpen = false" class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+            <form @submit.prevent="submitExecuteRefund()" class="bg-white rounded-[24px] p-6 max-w-md w-full space-y-4">
+                <h3 class="font-display font-bold text-lg text-[#171717]" x-text="'Confirm Refund #' + (executeForm.id || '')"></h3>
+                <div>
+                    <label class="admin-label">Execution Method</label>
+                    <select x-model="executeForm.execution_method" class="admin-select">
+                        <option value="kbzpay">KBZPay</option>
+                        <option value="wavepay">WavePay</option>
+                        <option value="ayapay">AYA Pay</option>
+                        <option value="cbpay">CB Pay</option>
+                        <option value="bank_transfer">Bank Transfer</option>
+                        <option value="cash">Cash</option>
+                        <option value="original_payment">Original Payment</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="admin-label">External Transaction Reference</label>
+                    <input type="text" x-model="executeForm.external_transaction_reference" maxlength="150" placeholder="Wallet / Bank Transfer Ref" class="admin-input" />
+                </div>
+                <div>
+                    <label class="admin-label">Transfer Receipt (Optional JPG/PNG/PDF)</label>
+                    <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" @change="executeForm.transfer_receipt = $event.target.files[0] || null" class="admin-input text-xs" />
+                </div>
+                <div>
+                    <label class="admin-label">Admin Note</label>
+                    <input type="text" x-model="executeForm.admin_note" maxlength="500" placeholder="Optional note for customer" class="admin-input" />
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" @click="executeModalOpen = false" class="admin-btn admin-btn-secondary">Cancel</button>
+                    <button type="submit" :disabled="busyKey !== null" class="admin-btn admin-btn-success">Confirm Completed</button>
+                </div>
+            </form>
+        </div>
     </div>
 </x-admin-layout>

@@ -27,6 +27,7 @@ import {
     huhuRestaurantDetail,
     huhuRestaurantDirectory,
 } from './public-restaurants';
+import { huhuCursorTrail, mountGlobalCursorTrail } from './landing-cursor-trail';
 import {
     adminApprovalList,
     adminAuditLogs,
@@ -42,6 +43,7 @@ import {
     adminOrders,
     adminPublicPageEdit,
     adminPublicPages,
+    adminRecordReview,
     adminRefunds,
     adminRestaurantShow,
     adminRestaurants,
@@ -51,6 +53,7 @@ import {
     adminSettlements,
     adminSettings,
     adminStatusClass,
+    adminSubscriptionShow,
     adminSubscriptions,
     adminVouchers,
     registerAdminUi,
@@ -62,6 +65,7 @@ window.huhuFeaturedRestaurants = huhuFeaturedRestaurants;
 window.huhuRestaurantDirectory = huhuRestaurantDirectory;
 window.huhuRestaurantDetail = huhuRestaurantDetail;
 window.huhuPublicStats = huhuPublicStats;
+window.huhuCursorTrail = huhuCursorTrail;
 
 window.adminHttp = adminHttp;
 window.adminCollection = adminCollection;
@@ -77,6 +81,7 @@ window.adminMenuModeration = adminMenuModeration;
 window.adminOrders = adminOrders;
 window.adminPublicPageEdit = adminPublicPageEdit;
 window.adminPublicPages = adminPublicPages;
+window.adminRecordReview = adminRecordReview;
 window.adminRefunds = adminRefunds;
 window.adminRestaurants = adminRestaurants;
 window.adminRestaurantShow = adminRestaurantShow;
@@ -86,6 +91,7 @@ window.adminSettlementShow = adminSettlementShow;
 window.adminSettlements = adminSettlements;
 window.adminSettings = adminSettings;
 window.adminStatusClass = adminStatusClass;
+window.adminSubscriptionShow = adminSubscriptionShow;
 window.adminSubscriptions = adminSubscriptions;
 window.adminVouchers = adminVouchers;
 
@@ -109,3 +115,4 @@ window.huhuRestaurantEarningsHub = huhuRestaurantEarningsHub;
 
 registerAdminUi(Alpine);
 Alpine.start();
+mountGlobalCursorTrail();

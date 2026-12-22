@@ -137,6 +137,7 @@
                             ['label' => 'Menu Management', 'route' => 'admin.menu-items.index', 'pattern' => 'admin.menu-items.*', 'permission' => 'menu.moderate', 'icon' => 'M12 3v18M5 8h14M7 21h10M8 3h8l1 5H7z'],
                             ['label' => 'Refunds', 'route' => 'admin.refunds.index', 'pattern' => 'admin.refunds.*', 'permission' => 'payments.view', 'icon' => 'M3 10h18M7 15h4M5 5h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z'],
                             ['label' => 'Settlements', 'route' => 'admin.settlements.index', 'pattern' => 'admin.settlements.*', 'permission' => 'settlements.view', 'icon' => 'M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6'],
+                            ['label' => 'Payout Accounts', 'route' => 'admin.payout-accounts.index', 'pattern' => 'admin.payout-accounts.*', 'permission' => 'settlements.view', 'icon' => 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z'],
                         ],
                         'Administration' => [
                             ['label' => 'Users', 'route' => 'admin.users.index', 'pattern' => 'admin.users.*', 'permission' => 'users.view', 'icon' => 'M17 20h5v-2a3 3 0 00-5.36-1.86M17 20H7m10 0v-2c0-.66-.13-1.3-.36-1.86M7 20H2v-2a3 3 0 015.36-1.86M7 20v-2c0-.66.13-1.3.36-1.86M15 7a3 3 0 11-6 0 3 3 0 016 0zM21 9a2 2 0 11-4 0 2 2 0 014 0zM7 9a2 2 0 11-4 0 2 2 0 014 0z'],
@@ -362,6 +363,18 @@
             >
                 <h2 class="font-display font-bold text-xl text-[#171717]" x-text="$store.adminConfirm.title"></h2>
                 <p class="mt-2 text-sm text-[#555555] leading-relaxed" x-text="$store.adminConfirm.message"></p>
+
+                <div x-show="$store.adminConfirm.requireReason" x-cloak class="mt-4">
+                    <label for="admin-confirm-reason" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5" x-text="$store.adminConfirm.reasonLabel"></label>
+                    <textarea
+                        id="admin-confirm-reason"
+                        rows="3"
+                        x-model="$store.adminConfirm.reason"
+                        :placeholder="$store.adminConfirm.reasonPlaceholder"
+                        class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm text-[#171717] focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-[#FFD900]"
+                    ></textarea>
+                    <p x-show="$store.adminConfirm.reasonError" x-cloak class="mt-1 text-xs font-bold text-[#D92D20]" x-text="$store.adminConfirm.reasonError"></p>
+                </div>
 
                 <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">
                     <button

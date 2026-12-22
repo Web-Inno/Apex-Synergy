@@ -53,6 +53,16 @@
             </div>
         </div>
 
+
+ 
+    
+        <x-partner-settlement-panel
+            :settlements-url="route('restaurant.settlements.index')"
+            :preference-url="route('restaurant.settlements.preference')"
+            :payout-accounts-url="route('restaurant.payout-accounts.index')"
+        />
+
+
         {{-- Settlement History Section --}}
         <section class="rounded-[24px] bg-white border border-[#ECE8DE] shadow-sm overflow-hidden">
             <div class="p-5 border-b border-[#ECE8DE] flex flex-col sm:flex-row sm:items-center justify-between gap-3">

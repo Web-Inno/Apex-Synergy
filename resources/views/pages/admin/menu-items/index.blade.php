@@ -51,14 +51,14 @@
                     :class="filters.moderation_status === @js($tab['value'])
                         ? 'bg-[#171717] text-white border-[#171717]'
                         : 'bg-white text-[#171717] border-[#DCD6C8] hover:bg-[#FFFBE6]'"
-                    class="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-1"
+                    class="admin-tab"
                 >
                     <span>{{ $tab['label'] }}</span>
                     <span
                         :class="filters.moderation_status === @js($tab['value'])
                             ? 'bg-white/20 text-white'
                             : 'bg-[#ECE8DE]/80 text-[#171717]'"
-                        class="rounded-full px-2 py-0.5 text-[11px] font-bold leading-none"
+                        class="admin-tab-count"
                         x-text="counts[@js($tab['countKey'])] ?? 0"
                     ></span>
                 </button>
@@ -66,11 +66,11 @@
         </div>
 
         {{-- Responsive Filter Panel --}}
-        <section class="rounded-[24px] bg-white border border-[#ECE8DE] p-4 sm:p-5 shadow-sm space-y-4" aria-label="Menu item filters">
+        <section class="admin-filter-panel" aria-label="Menu item filters">
             <form @submit.prevent="applyFilters()" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
                 {{-- Searchable Restaurant Autocomplete --}}
                 <div class="relative" @click.outside="closeRestaurantDropdown()">
-                    <label for="menu-restaurant-search" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Restaurant</label>
+                    <label for="menu-restaurant-search" class="admin-label">Restaurant</label>
                     <div class="relative">
                         <input
                             id="menu-restaurant-search"
@@ -80,7 +80,7 @@
                             @input="onRestaurantSearchInput()"
                             autocomplete="off"
                             :placeholder="selectedRestaurant ? selectedRestaurant.name : 'All restaurants (type to search)…'"
-                            class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] pl-3.5 pr-9 py-2.5 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"
+                            class="admin-input pr-9"
                         />
                         <button
                             type="button"
@@ -128,25 +128,25 @@
 
                 {{-- Text Search --}}
                 <div>
-                    <label for="menu-q" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Search Menu</label>
+                    <label for="menu-q" class="admin-label">Search Menu</label>
                     <input
                         id="menu-q"
                         type="search"
                         x-model="filters.q"
                         @input="onSearchInput()"
                         placeholder="Item name, description, category…"
-                        class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"
+                        class="admin-select"
                     />
                 </div>
 
                 {{-- Category --}}
                 <div>
-                    <label for="menu-category" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Category</label>
+                    <label for="menu-category" class="admin-label">Category</label>
                     <select
                         id="menu-category"
                         x-model="filters.menu_category_id"
                         @change="applyFilters()"
-                        class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"
+                        class="admin-select"
                     >
                         <option value="">All categories</option>
                         <template x-for="cat in categories" :key="cat.id">
@@ -157,12 +157,12 @@
 
                 {{-- Sort --}}
                 <div>
-                    <label for="menu-sort" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Sort By</label>
+                    <label for="menu-sort" class="admin-label">Sort By</label>
                     <select
                         id="menu-sort"
                         x-model="filters.sort"
                         @change="applyFilters()"
-                        class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"
+                        class="admin-select"
                     >
                         <option value="newest">Newest first</option>
                         <option value="oldest">Oldest first</option>
@@ -178,12 +178,12 @@
 
                 {{-- Availability --}}
                 <div>
-                    <label for="menu-availability" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Availability</label>
+                    <label for="menu-availability" class="admin-label">Availability</label>
                     <select
                         id="menu-availability"
                         x-model="filters.is_available"
                         @change="applyFilters()"
-                        class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"
+                        class="admin-select"
                     >
                         <option value="">All</option>
                         <option value="1">Available</option>
@@ -193,12 +193,12 @@
 
                 {{-- Featured --}}
                 <div>
-                    <label for="menu-featured" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Featured</label>
+                    <label for="menu-featured" class="admin-label">Featured</label>
                     <select
                         id="menu-featured"
                         x-model="filters.is_featured"
                         @change="applyFilters()"
-                        class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"
+                        class="admin-select"
                     >
                         <option value="">All</option>
                         <option value="1">Featured only</option>
@@ -209,23 +209,23 @@
                 {{-- Created Date Range --}}
                 <div class="grid grid-cols-2 gap-2">
                     <div>
-                        <label for="menu-date-from" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Created From</label>
+                        <label for="menu-date-from" class="admin-label">Created From</label>
                         <input
                             id="menu-date-from"
                             type="date"
                             x-model="filters.date_from"
                             @change="applyFilters()"
-                            class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-2.5 py-2.5 text-xs focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"
+                            class="admin-input"
                         />
                     </div>
                     <div>
-                        <label for="menu-date-to" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Created To</label>
+                        <label for="menu-date-to" class="admin-label">Created To</label>
                         <input
                             id="menu-date-to"
                             type="date"
                             x-model="filters.date_to"
                             @change="applyFilters()"
-                            class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-2.5 py-2.5 text-xs focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"
+                            class="admin-input"
                         />
                     </div>
                 </div>
@@ -233,7 +233,7 @@
                 {{-- Rows Per Page & Reset --}}
                 <div class="flex items-end gap-2">
                     <div class="flex-1">
-                        <label for="menu-per-page" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Per Page</label>
+                        <label for="menu-per-page" class="admin-label">Per Page</label>
                         <select
                             id="menu-per-page"
                             x-model="perPage"
@@ -578,7 +578,7 @@
                     </div>
 
                     <div>
-                        <label for="moderation-reason-input" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Reason (Required) *</label>
+                        <label for="moderation-reason-input" class="admin-label">Reason (Required) *</label>
                         <textarea
                             id="moderation-reason-input"
                             rows="3"

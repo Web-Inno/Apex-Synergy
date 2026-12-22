@@ -188,6 +188,13 @@
                 </table>
             </div>
         </section>
+
+        <x-partner-settlement-panel
+            :settlements-url="route('delivery.settlements.index')"
+            :preference-url="route('delivery.settlements.preference')"
+            :payout-accounts-url="route('delivery.payout-accounts.index')"
+            :is-biker="true"
+        />
     </div>
 
     <script>

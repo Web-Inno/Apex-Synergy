@@ -57,4 +57,13 @@ return [
         ],
     ],
 
+    'mmpay' => [
+        'app_id' => env('MMPAY_APP_ID'),
+        'publishable_key' => env('MMPAY_PUBLISHABLE_KEY'),
+        'secret_key' => env('MMPAY_SECRET_KEY'),
+        'api_base_url' => env('MMPAY_API_BASE_URL', 'https://api.myanmyanpay.com/v1'),
+        'sdk_url' => env('MMPAY_SDK_URL', 'https://api.myanmyanpay.com/sdk/mmpay-sdk.js'),
+        'mode' => env('MMPAY_MODE', 'sandbox'),
+    ],
+
 ];

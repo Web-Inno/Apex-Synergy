@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SubscriptionInvoice;
+use App\Models\RestaurantSubscription;
 use App\Services\AuditLogService;
 use App\Services\Finance\SubscriptionBillingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class SubscriptionInvoiceController extends Controller
 {
@@ -48,10 +50,17 @@ class SubscriptionInvoiceController extends Controller
     ): JsonResponse {
         $validated = $request->validate([
             'payment_method' => ['nullable', 'string', 'max:30'],
-            'payment_reference' => ['nullable', 'string', 'max:150'],
+            'payment_reference' => [
+                Rule::requiredIf(fn () => (float) $invoice->amount > 0),
+                'nullable',
+                'string',
+                'max:150',
+            ],
         ]);
 
         $old = $invoice->only(['status', 'paid_at', 'payment_reference']);
+        $subscription = RestaurantSubscription::query()->find($invoice->restaurant_subscription_id);
+        $oldSubscription = $subscription?->only(['status', 'starts_at', 'ends_at']);
         $paid = $billing->markInvoicePaid(
             $invoice,
             $request->user()->id,
@@ -67,6 +76,18 @@ class SubscriptionInvoiceController extends Controller
             $old,
             $paid->only(['status', 'paid_at', 'payment_reference'])
         );
+
+        $activated = $subscription?->refresh();
+        if ($activated !== null && $oldSubscription !== null && $oldSubscription['status'] !== $activated->status) {
+            $this->audit->record(
+                $request,
+                $oldSubscription['starts_at'] !== null ? 'subscription.renewal.queued' : 'subscription.activated',
+                'subscriptions',
+                $activated,
+                $oldSubscription,
+                $activated->only(['status', 'starts_at', 'ends_at'])
+            );
+        }
 
         return response()->json(['data' => $paid]);
     }

@@ -16,6 +16,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->trustProxies(at: '*');
+        $middleware->validateCsrfTokens(except: [
+            'api/mmpay/webhook',
+        ]);
 
         $middleware->alias([
             'account.active' => EnsureAccountActive::class,

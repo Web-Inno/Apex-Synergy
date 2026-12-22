@@ -12,12 +12,12 @@
             type="button"
             @click="goToPage(page - 1)"
             :disabled="page <= 1 || loading"
-            class="inline-flex items-center justify-center rounded-xl border border-[#DCD6C8] bg-white px-3.5 py-2 text-xs font-bold text-[#171717] hover:bg-[#FFFDF8] focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
+            class="admin-btn admin-btn-sm admin-btn-secondary"
         >
             Previous
         </button>
 
-        <span class="text-xs font-bold text-[#171717] px-1.5">
+        <span class="px-1.5 text-xs font-bold text-[#171717]">
             Page <span x-text="page"></span> of <span x-text="meta.last_page"></span>
         </span>
 
@@ -25,7 +25,7 @@
             type="button"
             @click="goToPage(page + 1)"
             :disabled="page >= meta.last_page || loading"
-            class="inline-flex items-center justify-center rounded-xl border border-[#DCD6C8] bg-white px-3.5 py-2 text-xs font-bold text-[#171717] hover:bg-[#FFFDF8] focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
+            class="admin-btn admin-btn-sm admin-btn-secondary"
         >
             Next
         </button>

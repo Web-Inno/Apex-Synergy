@@ -12,6 +12,7 @@
             'perPage' => 15,
             'searchDebounceMs' => 250,
             'actionUrlTemplate' => route('admin.restaurants.approval', ['restaurant' => '__ID__']),
+            'bulkEndpoint' => $canApprove ? route('admin.restaurants.bulk') : '',
             'statusField' => 'approval_status',
             'actionLabel' => 'Restaurant',
             'canApprove' => $canApprove,
@@ -43,7 +44,7 @@
         </header>
 
         {{-- Interactive Realtime Filter & Search Panel --}}
-        <section class="rounded-[24px] bg-white border border-[#ECE8DE] p-4 sm:p-5 shadow-sm space-y-4" aria-label="Restaurant filters">
+        <section class="admin-filter-panel" aria-label="Restaurant filters">
             {{-- Quick Status Filter Pills --}}
             <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter by approval status">
                 @php
@@ -64,14 +65,14 @@
                         :class="filters.approval_status === @js($tab['value'])
                             ? 'bg-[#171717] text-white border-[#171717]'
                             : 'bg-[#FFFDF8] text-[#171717] border-[#DCD6C8] hover:bg-[#FFFBE6]'"
-                        class="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-1"
+                        class="admin-tab"
                     >
                         <span>{{ $tab['label'] }}</span>
                         <span
                             :class="filters.approval_status === @js($tab['value'])
                                 ? 'bg-white/20 text-white'
                                 : 'bg-[#ECE8DE]/70 text-[#171717]'"
-                            class="rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none"
+                            class="admin-tab-count"
                             x-text="statusCounts[@js($tab['countKey'])] ?? 0"
                         ></span>
                     </button>
@@ -80,7 +81,7 @@
 
             <form @submit.prevent="applyFilters()" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-3 items-end">
                 <div class="sm:col-span-2 xl:col-span-6">
-                    <label for="restaurant-q" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Realtime Search</label>
+                    <label for="restaurant-q" class="admin-label">Realtime Search</label>
                     <div class="relative">
                         <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#777777]">
                             <svg x-show="!searching" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -98,7 +99,7 @@
                             @input="onSearchInput()"
                             autocomplete="off"
                             placeholder="Search name, slug, phone, email, owner, NRC…"
-                            class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] pl-10 pr-10 py-2.5 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"
+                            class="admin-input pl-10 pr-10"
                         />
                         <button
                             type="button"
@@ -116,12 +117,12 @@
                 </div>
 
                 <div class="xl:col-span-3">
-                    <label for="restaurant-approval" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Approval status</label>
+                    <label for="restaurant-approval" class="admin-label">Approval status</label>
                     <select
                         id="restaurant-approval"
                         x-model="filters.approval_status"
                         @change="setApprovalFilter($event.target.value)"
-                        class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"
+                        class="admin-select"
                     >
                         <option value="">All statuses</option>
                         <option value="pending">Pending</option>
@@ -132,12 +133,12 @@
                 </div>
 
                 <div class="xl:col-span-2">
-                    <label for="restaurant-per-page" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Rows per page</label>
+                    <label for="restaurant-per-page" class="admin-label">Rows per page</label>
                     <select
                         id="restaurant-per-page"
                         x-model="perPage"
                         @change="changePerPage()"
-                        class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"
+                        class="admin-select"
                     >
                         <option value="10">10</option>
                         <option value="15">15</option>
@@ -151,7 +152,7 @@
                         type="button"
                         @click="resetFilters()"
                         :disabled="!hasActiveFilters && !searching"
-                        class="w-full rounded-xl border border-[#DCD6C8] bg-white px-4 py-2.5 text-sm font-bold text-[#171717] hover:bg-[#FFFDF8] focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-2 disabled:opacity-45 disabled:cursor-not-allowed"
+                        class="admin-btn admin-btn-secondary w-full"
                     >
                         Reset
                     </button>
@@ -161,20 +162,29 @@
 
         <x-admin.feedback />
 
+        @if ($canApprove)
+            <x-admin.bulk-bar>
+                <button type="button" x-show="hasEligibleSelection(['pending'], 'approval_status')" @click="runBulkAction('approve', { label: 'Approve Restaurants' })" :disabled="bulkBusy" class="admin-btn admin-btn-sm bg-emerald-600 text-white hover:bg-emerald-700">Approve</button>
+                <button type="button" x-show="hasEligibleSelection(['pending'], 'approval_status')" @click="runBulkAction('reject', { label: 'Reject Restaurants', requireReason: true, danger: true })" :disabled="bulkBusy" class="admin-btn admin-btn-sm bg-[#D92D20] text-white hover:bg-[#B42318]">Reject</button>
+                <button type="button" x-show="hasEligibleSelection(['approved'], 'approval_status')" @click="runBulkAction('suspend', { label: 'Suspend Restaurants', requireReason: true, danger: true })" :disabled="bulkBusy" class="admin-btn admin-btn-sm bg-amber-600 text-white hover:bg-amber-700">Suspend</button>
+                <button type="button" x-show="hasEligibleSelection(['suspended', 'rejected'], 'approval_status')" @click="runBulkAction('reactivate', { label: 'Reactivate Restaurants' })" :disabled="bulkBusy" class="admin-btn admin-btn-sm bg-[#171717] text-[#FFD900] hover:bg-[#2a2a2a]">Reactivate</button>
+            </x-admin.bulk-bar>
+        @endif
+
         {{-- Initial Load Spinner --}}
-        <div x-show="loading && !loaded" x-cloak class="rounded-[24px] bg-white border border-[#ECE8DE] p-8 text-center text-sm font-semibold text-[#777777]" aria-busy="true">
+        <div x-show="loading && !loaded" x-cloak class="admin-loading-state" aria-busy="true">
             Loading restaurants…
         </div>
 
         {{-- Empty State --}}
-        <div x-show="loaded && !loadError && items.length === 0" x-cloak class="rounded-[24px] bg-white border border-[#ECE8DE] p-8 text-center">
-            <p class="font-display font-bold text-lg text-[#171717]">No restaurants found</p>
-            <p class="mt-1 text-sm text-[#777777]">Try adjusting your search keywords or approval status filter.</p>
+        <div x-show="loaded && !loadError && items.length === 0" x-cloak class="admin-empty-state">
+            <p class="admin-empty-title">No restaurants found</p>
+            <p class="admin-empty-text">Try adjusting your search keywords or approval status filter.</p>
             <button
                 type="button"
                 x-show="hasActiveFilters"
                 @click="resetFilters()"
-                class="mt-4 inline-flex items-center rounded-xl bg-[#171717] px-4 py-2 text-xs font-bold text-white hover:bg-[#2a2a2a]"
+                class="admin-btn admin-btn-sm admin-btn-primary mt-4"
             >
                 Clear all filters
             </button>
@@ -185,26 +195,36 @@
             x-show="loaded && items.length > 0"
             x-cloak
             :class="searching ? 'opacity-65' : 'opacity-100'"
-            class="rounded-[24px] bg-white border border-[#ECE8DE] shadow-sm overflow-hidden transition-opacity duration-150"
+            class="admin-table-card transition-opacity duration-150"
         >
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-[#ECE8DE] text-sm">
+                <table class="admin-table">
                     <caption class="sr-only">Restaurant partners and approval status</caption>
-                    <thead class="bg-[#FFFDF8]">
-                        <tr class="text-left text-xs uppercase tracking-wider text-[#777777]">
-                            <th scope="col" class="px-4 py-3 font-bold">Restaurant</th>
-                            <th scope="col" class="px-4 py-3 font-bold">Owner</th>
-                            <th scope="col" class="px-4 py-3 font-bold">Contact</th>
-                            <th scope="col" class="px-4 py-3 font-bold">Commission</th>
-                            <th scope="col" class="px-4 py-3 font-bold">Approval</th>
-                            <th scope="col" class="px-4 py-3 font-bold">Created</th>
-                            <th scope="col" class="px-4 py-3 font-bold">Actions</th>
+                    <thead>
+                        <tr>
+                            @if ($canApprove)
+                                <th scope="col" class="w-10">
+                                    <input type="checkbox" :checked="allPageSelected()" @change="toggleSelectPage()" aria-label="Select this page" title="Select this page" class="rounded border-[#DCD6C8] text-[#171717] focus:ring-[#FFD900]" />
+                                </th>
+                            @endif
+                            <th scope="col">Restaurant</th>
+                            <th scope="col">Owner</th>
+                            <th scope="col">Contact</th>
+                            <th scope="col">Commission</th>
+                            <th scope="col">Approval</th>
+                            <th scope="col">Created</th>
+                            <th scope="col" class="text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-[#ECE8DE]">
+                    <tbody>
                         <template x-for="item in items" :key="item.id">
-                            <tr class="align-top hover:bg-[#FFFDF8]/70 transition-colors">
-                                <td class="px-4 py-4">
+                            <tr>
+                                @if ($canApprove)
+                                    <td>
+                                        <input type="checkbox" :checked="isSelected(item.id)" @change="toggleRow(item.id, item)" :aria-label="'Select ' + (item.name || 'restaurant')" class="rounded border-[#DCD6C8] text-[#171717] focus:ring-[#FFD900]" />
+                                    </td>
+                                @endif
+                                <td>
                                     <div class="flex items-start gap-3">
                                         <div class="h-10 w-10 shrink-0 rounded-xl border border-[#ECE8DE] bg-[#FFFBE6] overflow-hidden flex items-center justify-center">
                                             <img
@@ -239,33 +259,39 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td class="px-4 py-4">
+                                <td>
                                     <div class="font-semibold text-[#171717]" x-text="item.user?.name || '—'"></div>
                                     <div class="text-xs text-[#777777]" x-text="item.user?.email || '—'"></div>
                                     <div class="text-xs text-[#777777]" x-text="item.user?.phone || ''"></div>
-                                    <span class="mt-1 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold" :class="adminStatusClass(item.user?.status)" x-text="adminLabel(item.user?.status)"></span>
+                                    <span class="admin-badge admin-badge-sm mt-1" :class="adminStatusClass(item.user?.status)" x-text="adminLabel(item.user?.status)"></span>
                                 </td>
-                                <td class="px-4 py-4">
+                                <td>
                                     <div class="text-[#171717]" x-text="item.phone || '—'"></div>
                                     <div class="text-xs text-[#777777]" x-text="item.email || '—'"></div>
                                 </td>
-                                <td class="px-4 py-4">
+                                <td>
                                     <div class="font-semibold text-[#171717]" x-text="item.commission_rate !== null && item.commission_rate !== undefined ? `${item.commission_rate}%` : '—'"></div>
                                     <div x-show="item.commission_rate_override !== null && item.commission_rate_override !== undefined" class="text-[11px] font-semibold text-amber-700 mt-0.5">
                                         Override: <span x-text="`${item.commission_rate_override}%`"></span>
                                     </div>
                                 </td>
-                                <td class="px-4 py-4">
-                                    <span class="inline-flex rounded-full border px-2.5 py-1 text-xs font-bold" :class="adminStatusClass(item.approval_status)" x-text="adminLabel(item.approval_status)"></span>
+                                <td>
+                                    <span class="admin-badge" :class="adminStatusClass(item.approval_status)" x-text="adminLabel(item.approval_status)"></span>
                                     <div class="text-xs text-[#777777] mt-1" x-show="item.approved_at">Approved <span x-text="adminFormatDate(item.approved_at)"></span></div>
                                 </td>
-                                <td class="px-4 py-4 text-xs text-[#777777]" x-text="adminFormatDate(item.created_at)"></td>
-                                <td class="px-4 py-4">
-                                    <div class="flex flex-wrap gap-2">
+                                <td class="text-xs text-[#777777]" x-text="adminFormatDate(item.created_at)"></td>
+                                <td>
+                                    <div class="flex flex-wrap items-center justify-end gap-2">
+                                        <a
+                                            :href="detailPageUrl(item)"
+                                            class="admin-btn admin-btn-sm admin-btn-secondary"
+                                        >
+                                            View
+                                        </a>
                                         <button
                                             type="button"
                                             @click="openReview(item)"
-                                            class="inline-flex items-center gap-1 rounded-lg bg-[#FFFBE6] border border-[#FFD900] px-2.5 py-1.5 text-xs font-bold text-[#171717] hover:bg-[#FFD900] focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-2 transition-colors"
+                                            class="admin-btn admin-btn-sm admin-btn-accent"
                                         >
                                             <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -337,7 +363,7 @@
                                 <h3 id="restaurant-review-title" class="font-display font-bold text-lg text-[#171717] truncate" x-text="selectedRestaurant?.name || 'Restaurant Review'"></h3>
                                 <span
                                     x-show="selectedRestaurant?.approval_status"
-                                    class="inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold"
+                                    class="admin-badge admin-badge-sm"
                                     :class="adminStatusClass(selectedRestaurant?.approval_status)"
                                     x-text="adminLabel(selectedRestaurant?.approval_status)"
                                 ></span>
@@ -350,7 +376,7 @@
                         <a
                             x-show="selectedRestaurant?.id"
                             :href="detailPageUrl(selectedRestaurant)"
-                            class="inline-flex items-center gap-1 rounded-xl border border-[#DCD6C8] bg-white px-3 py-1.5 text-xs font-bold text-[#171717] hover:bg-[#FFFDF8]"
+                            class="admin-btn admin-btn-sm admin-btn-secondary"
                         >
                             Full Page
                             <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -361,7 +387,7 @@
                             type="button"
                             @click="closeReview()"
                             aria-label="Close restaurant review"
-                            class="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#DCD6C8] bg-white text-[#171717] hover:bg-[#FFFBE6]"
+                            class="admin-btn admin-btn-sm admin-btn-secondary"
                         >
                             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -385,7 +411,7 @@
 
                     <div x-show="reviewError" x-cloak class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800" x-text="reviewError"></div>
 
-                    <div x-show="reviewLoading" class="rounded-2xl bg-white border border-[#ECE8DE] p-6 text-center text-sm font-semibold text-[#777777]">
+                    <div x-show="reviewLoading" class="admin-loading-state" aria-busy="true">
                         Loading full restaurant profile…
                     </div>
 
@@ -397,39 +423,39 @@
                             </div>
 
                             {{-- Profile Overview --}}
-                            <section class="rounded-2xl bg-white border border-[#ECE8DE] p-4 space-y-3">
+                            <section class="admin-card p-4 space-y-3">
                                 <h4 class="font-display font-bold text-sm uppercase tracking-wider text-[#777777]">Restaurant Information</h4>
                                 <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Business Name</dt>
+                                        <dt class="admin-kv-label">Business Name</dt>
                                         <dd class="mt-0.5 font-semibold text-[#171717]" x-text="selectedRestaurant.name || '—'"></dd>
                                     </div>
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">URL Slug</dt>
+                                        <dt class="admin-kv-label">URL Slug</dt>
                                         <dd class="mt-0.5 font-mono text-xs text-[#171717]" x-text="selectedRestaurant.slug || '—'"></dd>
                                     </div>
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Contact Phone</dt>
+                                        <dt class="admin-kv-label">Contact Phone</dt>
                                         <dd class="mt-0.5 text-[#171717]" x-text="selectedRestaurant.phone || '—'"></dd>
                                     </div>
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Contact Email</dt>
+                                        <dt class="admin-kv-label">Contact Email</dt>
                                         <dd class="mt-0.5 text-[#171717] break-all" x-text="selectedRestaurant.email || '—'"></dd>
                                     </div>
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Registered On</dt>
+                                        <dt class="admin-kv-label">Registered On</dt>
                                         <dd class="mt-0.5 text-[#171717]" x-text="adminFormatDateTime(selectedRestaurant.created_at)"></dd>
                                     </div>
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Last Updated</dt>
+                                        <dt class="admin-kv-label">Last Updated</dt>
                                         <dd class="mt-0.5 text-[#171717]" x-text="adminFormatDateTime(selectedRestaurant.updated_at)"></dd>
                                     </div>
                                     <div class="sm:col-span-2">
-                                        <dt class="text-xs font-bold text-[#777777]">Description</dt>
+                                        <dt class="admin-kv-label">Description</dt>
                                         <dd class="mt-0.5 text-[#171717] whitespace-pre-line" x-text="selectedRestaurant.description || 'No description provided.'"></dd>
                                     </div>
                                     <div class="sm:col-span-2" x-show="selectedRestaurant.cuisines && selectedRestaurant.cuisines.length > 0">
-                                        <dt class="text-xs font-bold text-[#777777] mb-1">Cuisine Categories</dt>
+                                        <dt class="admin-kv-label mb-1">Cuisine Categories</dt>
                                         <dd class="flex flex-wrap gap-1.5">
                                             <template x-for="cuisine in (selectedRestaurant.cuisines || [])" :key="cuisine.id">
                                                 <span class="rounded-full bg-[#FFFDF8] border border-[#DCD6C8] px-2.5 py-0.5 text-xs font-semibold text-[#171717]" x-text="cuisine.name"></span>
@@ -440,50 +466,50 @@
                             </section>
 
                             {{-- Owner Account --}}
-                            <section class="rounded-2xl bg-white border border-[#ECE8DE] p-4 space-y-3">
+                            <section class="admin-card p-4 space-y-3">
                                 <h4 class="font-display font-bold text-sm uppercase tracking-wider text-[#777777]">Owner Account</h4>
                                 <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Owner Name</dt>
+                                        <dt class="admin-kv-label">Owner Name</dt>
                                         <dd class="mt-0.5 font-semibold text-[#171717]" x-text="selectedRestaurant.user?.name || '—'"></dd>
                                     </div>
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Account Status</dt>
+                                        <dt class="admin-kv-label">Account Status</dt>
                                         <dd class="mt-0.5">
-                                            <span class="inline-flex rounded-full border px-2 py-0.5 text-xs font-bold" :class="adminStatusClass(selectedRestaurant.user?.status)" x-text="adminLabel(selectedRestaurant.user?.status)"></span>
+                                            <span class="admin-badge" :class="adminStatusClass(selectedRestaurant.user?.status)" x-text="adminLabel(selectedRestaurant.user?.status)"></span>
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Owner Email</dt>
+                                        <dt class="admin-kv-label">Owner Email</dt>
                                         <dd class="mt-0.5 text-[#171717] break-all">
                                             <span x-text="selectedRestaurant.user?.email || '—'"></span>
                                             <span x-show="selectedRestaurant.user?.email_verified_at" class="ml-1 text-[11px] font-bold text-emerald-700">(Verified)</span>
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Owner Phone</dt>
+                                        <dt class="admin-kv-label">Owner Phone</dt>
                                         <dd class="mt-0.5 text-[#171717]">
                                             <span x-text="selectedRestaurant.user?.phone || '—'"></span>
                                             <span x-show="selectedRestaurant.user?.phone_verified_at" class="ml-1 text-[11px] font-bold text-emerald-700">(Verified)</span>
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Last Login</dt>
+                                        <dt class="admin-kv-label">Last Login</dt>
                                         <dd class="mt-0.5 text-xs text-[#171717]" x-text="adminFormatDateTime(selectedRestaurant.user?.last_login_at)"></dd>
                                     </div>
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Account Created</dt>
+                                        <dt class="admin-kv-label">Account Created</dt>
                                         <dd class="mt-0.5 text-xs text-[#171717]" x-text="adminFormatDateTime(selectedRestaurant.user?.created_at)"></dd>
                                     </div>
                                 </dl>
                             </section>
 
                             {{-- Verification & KYC Documents --}}
-                            <section class="rounded-2xl bg-white border border-[#ECE8DE] p-4 space-y-3">
+                            <section class="admin-card p-4 space-y-3">
                                 <h4 class="font-display font-bold text-sm uppercase tracking-wider text-[#777777]">Verification &amp; Documents</h4>
                                 <dl class="text-sm">
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">NRC Number</dt>
+                                        <dt class="admin-kv-label">NRC Number</dt>
                                         <dd class="mt-0.5 font-mono text-sm font-semibold text-[#171717]" x-text="selectedRestaurant.nrc_number || 'Not provided'"></dd>
                                     </div>
                                 </dl>
@@ -532,20 +558,20 @@
                             </section>
 
                             {{-- Approval, Commission & Marketplace Eligibility --}}
-                            <section class="rounded-2xl bg-white border border-[#ECE8DE] p-4 space-y-3">
+                            <section class="admin-card p-4 space-y-3">
                                 <h4 class="font-display font-bold text-sm uppercase tracking-wider text-[#777777]">Approval, Commission &amp; Eligibility</h4>
                                 <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Approval Status</dt>
+                                        <dt class="admin-kv-label">Approval Status</dt>
                                         <dd class="mt-0.5">
-                                            <span class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold" :class="adminStatusClass(selectedRestaurant.approval_status)" x-text="adminLabel(selectedRestaurant.approval_status)"></span>
+                                            <span class="admin-badge" :class="adminStatusClass(selectedRestaurant.approval_status)" x-text="adminLabel(selectedRestaurant.approval_status)"></span>
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Marketplace Eligible</dt>
+                                        <dt class="admin-kv-label">Marketplace Eligible</dt>
                                         <dd class="mt-0.5">
                                             <span
-                                                class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold"
+                                                class="admin-badge"
                                                 :class="selectedRestaurant.marketplace_eligible ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'"
                                                 x-text="selectedRestaurant.marketplace_eligible ? 'Eligible' : 'Not Eligible'"
                                             ></span>
@@ -553,26 +579,26 @@
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Standard Commission</dt>
+                                        <dt class="admin-kv-label">Standard Commission</dt>
                                         <dd class="mt-0.5 font-semibold text-[#171717]" x-text="selectedRestaurant.commission_rate !== null && selectedRestaurant.commission_rate !== undefined ? `${selectedRestaurant.commission_rate}%` : '—'"></dd>
                                     </div>
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Commission Override</dt>
+                                        <dt class="admin-kv-label">Commission Override</dt>
                                         <dd class="mt-0.5 font-semibold text-[#171717]" x-text="selectedRestaurant.commission_rate_override !== null && selectedRestaurant.commission_rate_override !== undefined ? `${selectedRestaurant.commission_rate_override}%` : 'None'"></dd>
                                     </div>
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Reviewed / Approved By</dt>
+                                        <dt class="admin-kv-label">Reviewed / Approved By</dt>
                                         <dd class="mt-0.5 text-xs text-[#171717]" x-text="selectedRestaurant.approver ? `${selectedRestaurant.approver.name} (${selectedRestaurant.approver.email})` : '—'"></dd>
                                     </div>
                                     <div>
-                                        <dt class="text-xs font-bold text-[#777777]">Approved At</dt>
+                                        <dt class="admin-kv-label">Approved At</dt>
                                         <dd class="mt-0.5 text-xs text-[#171717]" x-text="adminFormatDateTime(selectedRestaurant.approved_at)"></dd>
                                     </div>
                                 </dl>
                             </section>
 
                             {{-- Branches --}}
-                            <section class="rounded-2xl bg-white border border-[#ECE8DE] p-4 space-y-3">
+                            <section class="admin-card p-4 space-y-3">
                                 <div class="flex items-center justify-between">
                                     <h4 class="font-display font-bold text-sm uppercase tracking-wider text-[#777777]">Branches (<span x-text="selectedRestaurant.branches_count ?? (selectedRestaurant.branches?.length || 0)"></span>)</h4>
                                     <span class="text-xs text-[#777777]">
@@ -591,11 +617,11 @@
                                             <div class="flex flex-wrap items-center justify-between gap-2">
                                                 <div class="flex items-center gap-2 font-bold text-[#171717]">
                                                     <span x-text="branch.name"></span>
-                                                    <span x-show="branch.is_main" class="rounded-full bg-[#FFD900] px-2 py-0.5 text-[10px] font-bold text-[#171717]">Main</span>
+                                                    <span x-show="branch.is_main" class="admin-badge admin-badge-sm border-[#FFD900] bg-[#FFD900] text-[#171717]">Main</span>
                                                 </div>
                                                 <div class="flex flex-wrap gap-1.5">
-                                                    <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold" :class="adminStatusClass(branch.approval_status)" x-text="adminLabel(branch.approval_status)"></span>
-                                                    <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold" :class="adminStatusClass(branch.operating_status)" x-text="adminLabel(branch.operating_status)"></span>
+                                                    <span class="admin-badge admin-badge-sm" :class="adminStatusClass(branch.approval_status)" x-text="adminLabel(branch.approval_status)"></span>
+                                                    <span class="admin-badge admin-badge-sm" :class="adminStatusClass(branch.operating_status)" x-text="adminLabel(branch.operating_status)"></span>
                                                 </div>
                                             </div>
                                             <div class="text-[#777777]" x-text="[branch.address, branch.township, branch.city].filter(Boolean).join(', ') || 'No address'"></div>
@@ -611,7 +637,7 @@
                             </section>
 
                             {{-- Subscriptions --}}
-                            <section class="rounded-2xl bg-white border border-[#ECE8DE] p-4 space-y-3">
+                            <section class="admin-card p-4 space-y-3">
                                 <h4 class="font-display font-bold text-sm uppercase tracking-wider text-[#777777]">Subscription</h4>
 
                                 <div x-show="!selectedRestaurant.subscriptions || selectedRestaurant.subscriptions.length === 0" class="text-xs text-[#777777]">
@@ -630,14 +656,14 @@
                                                     • Max branches: <span x-text="sub.max_branches_snapshot ?? '—'"></span>
                                                 </div>
                                             </div>
-                                            <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold" :class="adminStatusClass(sub.status)" x-text="adminLabel(sub.status)"></span>
+                                            <span class="admin-badge admin-badge-sm" :class="adminStatusClass(sub.status)" x-text="adminLabel(sub.status)"></span>
                                         </div>
                                     </template>
                                 </div>
                             </section>
 
                             {{-- Policy Acceptances --}}
-                            <section x-show="selectedRestaurant.policy_acceptances && selectedRestaurant.policy_acceptances.length > 0" class="rounded-2xl bg-white border border-[#ECE8DE] p-4 space-y-2.5">
+                            <section x-show="selectedRestaurant.policy_acceptances && selectedRestaurant.policy_acceptances.length > 0" class="admin-card p-4 space-y-2.5">
                                 <h4 class="font-display font-bold text-sm uppercase tracking-wider text-[#777777]">Accepted Policies</h4>
                                 <ul class="divide-y divide-[#ECE8DE] text-xs">
                                     <template x-for="policy in (selectedRestaurant.policy_acceptances || [])" :key="policy.id">
@@ -665,21 +691,21 @@
                                 x-show="selectedRestaurant?.approval_status !== 'approved'"
                                 @click="setStatus(selectedRestaurant, 'approved')"
                                 :disabled="busyKey === `approval-${selectedRestaurant?.id}`"
-                                class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                                class="admin-btn admin-btn-sm admin-btn-success"
                             >Approve</button>
                             <button
                                 type="button"
                                 x-show="selectedRestaurant?.approval_status !== 'rejected'"
                                 @click="setStatus(selectedRestaurant, 'rejected')"
                                 :disabled="busyKey === `approval-${selectedRestaurant?.id}`"
-                                class="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50"
+                                class="admin-btn admin-btn-sm admin-btn-danger"
                             >Reject</button>
                             <button
                                 type="button"
                                 x-show="selectedRestaurant?.approval_status !== 'suspended'"
                                 @click="setStatus(selectedRestaurant, 'suspended')"
                                 :disabled="busyKey === `approval-${selectedRestaurant?.id}`"
-                                class="rounded-lg border border-[#DCD6C8] bg-white px-3 py-1.5 text-xs font-bold text-[#171717] hover:bg-[#FFFDF8] disabled:opacity-50"
+                                class="admin-btn admin-btn-sm admin-btn-secondary"
                             >Suspend</button>
                         </div>
                     @else
@@ -689,7 +715,7 @@
                     <button
                         type="button"
                         @click="closeReview()"
-                        class="rounded-xl bg-[#171717] px-4 py-2 text-xs font-bold text-white hover:bg-[#2a2a2a]"
+                        class="admin-btn admin-btn-sm admin-btn-primary"
                     >
                         Close
                     </button>
