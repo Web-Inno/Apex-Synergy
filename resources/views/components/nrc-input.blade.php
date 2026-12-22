@@ -17,6 +17,7 @@
         township: 'KaMaYa',
         nrcType: 'N',
         digits: '',
+        openDropdown: null,
         init() {
             const raw = @js($initialValue);
             const match = raw.match(/^(\d{1,2})\/([A-Za-z]+)\(([A-Za-z]+)\)(\d{6})$/);
@@ -29,6 +30,12 @@
                 this.syncTownship();
             }
         },
+        get regionOptions() {
+            return Object.entries(this.regions).map(([code, region]) => ({
+                code,
+                name: region.name,
+            }));
+        },
         get availableTownships() {
             return (this.regions[this.stateCode] && this.regions[this.stateCode].townships) || [];
         },
@@ -37,6 +44,22 @@
             if (!list.includes(this.township)) {
                 this.township = list[0] || '';
             }
+        },
+        selectRegion(code) {
+            this.stateCode = code;
+            this.syncTownship();
+            this.openDropdown = null;
+        },
+        selectTownship(township) {
+            this.township = township;
+            this.openDropdown = null;
+        },
+        selectType(code) {
+            this.nrcType = code;
+            this.openDropdown = null;
+        },
+        toggleDropdown(name) {
+            this.openDropdown = this.openDropdown === name ? null : name;
         },
         get formattedNrc() {
             const cleanDigits = this.digits.replace(/\D/g, '').slice(0, 6);
@@ -47,6 +70,7 @@
         }
     }"
     class="space-y-2"
+    @keydown.escape.window="openDropdown = null"
 >
     <label class="block text-xs font-semibold uppercase tracking-wider text-[#171717]/75">
         NRC Number *

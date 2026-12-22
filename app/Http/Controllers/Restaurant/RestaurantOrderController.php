@@ -60,6 +60,10 @@ class RestaurantOrderController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
+        $offers = $validated['status'] === 'ready_for_pickup'
+            ? $dispatchService->dispatchForOrder($updated)
+            : collect();
+
         if (in_array($validated['status'], ['rejected', 'cancelled'], true)) {
             $defaultReason = $validated['status'] === 'rejected'
                 ? 'Rejected by restaurant.'
@@ -73,7 +77,12 @@ class RestaurantOrderController extends Controller
             );
         }
 
-        return response()->json(['data' => $updated->refresh()->load('delivery:id,order_id,status')]);
+        return response()->json([
+            'data' => $updated->refresh()->load('delivery:id,order_id,status'),
+            'dispatch' => $validated['status'] === 'ready_for_pickup'
+                ? ['offers_sent' => $offers->count()]
+                : null,
+        ]);
     }
 
     private function resolveProfile(Request $request): RestaurantProfile

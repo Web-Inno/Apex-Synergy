@@ -169,6 +169,11 @@
                             <span class="text-[#777777]">Vehicle Type</span>
                             <span class="font-bold capitalize text-[#171717]" x-text="tracking?.partner?.vehicle_type || 'N/A'"></span>
                         </div>
+                        <div x-ref="trackingMap" wire:ignore class="relative z-0 isolate h-72 w-full rounded-2xl border border-[#E6E2D8] overflow-hidden" aria-label="Rider route tracking map"></div>
+                        <div x-show="tracking?.remaining_distance_km !== null && tracking?.remaining_distance_km !== undefined" class="text-xs text-[#666666]">
+                            Estimated to <strong class="capitalize text-[#171717]" x-text="tracking?.active_leg === 'to_dropoff' ? 'dropoff' : 'pickup'"></strong>:
+                            <strong class="text-[#171717]" x-text="Number(tracking.remaining_distance_km).toFixed(2) + ' km (straight line)' "></strong>
+                        </div>
                         <div x-show="tracking?.partner?.current_latitude !== null && tracking?.partner?.current_longitude !== null" class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900] p-3 text-xs">
                             <div class="font-bold text-[#171717]">Last Reported Rider Coordinates</div>
                             <div class="font-mono mt-0.5" x-text="tracking?.partner?.current_latitude + ', ' + tracking?.partner?.current_longitude"></div>
@@ -197,6 +202,8 @@
         window.huhuRestaurantOrderShow = function () {
             const headers = { Accept: 'application/json' };
             const orderId = @js($order->id);
+            const pickup = @js(['latitude' => $order->branch?->latitude, 'longitude' => $order->branch?->longitude]);
+            const destination = @js(['latitude' => $order->delivery_latitude, 'longitude' => $order->delivery_longitude]);
 
             return {
                 orderStatus: @js($order->order_status),
@@ -209,6 +216,7 @@
                 reasonRemarks: '',
                 reasonError: '',
                 unsubscribe: null,
+                mapController: null,
                 toast: { show: false, type: 'success', message: '' },
 
                 init() {
@@ -217,6 +225,7 @@
                         this.unsubscribe = window.apexRealtime.subscribeOrder(orderId, {
                             onOrderStatusUpdated: (e) => {
                                 if (e?.new_status) this.orderStatus = e.new_status;
+                                this.loadTracking();
                             },
                             onDeliveryLocationUpdated: () => this.loadTracking(),
                             onDeliveryPartnerAssigned: () => this.loadTracking(),
@@ -228,6 +237,10 @@
                     if (typeof this.unsubscribe === 'function') {
                         this.unsubscribe();
                         this.unsubscribe = null;
+                    }
+                    if (this.mapController) {
+                        this.mapController.destroy();
+                        this.mapController = null;
                     }
                 },
 
@@ -261,7 +274,18 @@
                             : (err?.response?.data?.message || 'Tracking information unavailable.');
                     } finally {
                         this.loadingTracking = false;
+                        this.syncMap();
                     }
+                },
+
+                syncMap() {
+                    if (!this.tracking || !this.$refs.trackingMap || typeof window.createOrderTrackingMapController !== 'function') return;
+                    if (!this.mapController) this.mapController = window.createOrderTrackingMapController();
+                    this.$nextTick(() => this.mapController?.update(this.$refs.trackingMap, {
+                        branch: pickup,
+                        destination,
+                        tracking: this.tracking,
+                    }));
                 },
 
                 async transition(status) {

@@ -20,6 +20,7 @@ return [
     'dispatch_radius_km' => (float) env('LOCATION_DISPATCH_RADIUS_KM', 5.0),
     'partner_location_max_age_seconds' => (int) env('LOCATION_PARTNER_MAX_AGE_SECONDS', 300),
     'offer_ttl_seconds' => (int) env('LOCATION_OFFER_TTL_SECONDS', 60),
+    'estimated_rider_speed_kmh' => (float) env('LOCATION_ESTIMATED_RIDER_SPEED_KMH', 20.0),
 
     /*
     |--------------------------------------------------------------------------
