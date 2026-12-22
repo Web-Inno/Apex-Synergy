@@ -66,6 +66,7 @@ use App\Http\Controllers\Restaurant\MenuItemController;
 use App\Http\Controllers\Restaurant\RestaurantBranchController;
 use App\Http\Controllers\Restaurant\RestaurantOrderController;
 use App\Http\Controllers\Restaurant\RestaurantPageController;
+use App\Http\Controllers\Restaurant\RestaurantProfileMediaController;
 use App\Http\Controllers\Restaurant\RestaurantVoucherController;
 use App\Http\Controllers\Restaurant\SubscriptionController;
 use App\Http\Controllers\RestaurantController;
@@ -380,6 +381,10 @@ Route::middleware(['auth', 'account.active', 'role:restaurant'])
         Route::put('/branches/{branch}/hours', [RestaurantBranchController::class, 'updateHours'])->name('branches.hours');
         Route::put('/branches/{branch}/menu-items/{menuItem}', [RestaurantBranchController::class, 'upsertMenuItemOverride'])
             ->name('branches.menu-items.override');
+
+        // Store profile media (logo & cover banner)
+        Route::post('/profile/media', [RestaurantProfileMediaController::class, 'update'])
+            ->name('profile.media.update');
 
         // Subscriptions, incoming orders, and earnings
         Route::get('/subscription-plans', [SubscriptionController::class, 'plans'])->name('subscription-plans.index');
