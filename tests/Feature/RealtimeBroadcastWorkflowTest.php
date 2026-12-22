@@ -160,7 +160,7 @@ test('admin payment update broadcasts payment status updated', function () {
 
     $payment = Payment::create([
         'order_id' => $ctx['order']->id,
-        'payment_method' => 'cash_on_delivery',
+        'payment_method' => 'kbzpay',
         'amount' => 12000,
         'status' => 'pending',
     ]);
@@ -206,7 +206,7 @@ test('cod delivery completion broadcasts payment status updated and order comple
     ]);
 
     $this->actingAs($ctx['partner1User'])
-        ->patchJson("/delivery/deliveries/{$delivery->id}/status", ['status' => 'delivered'])
+        ->patchJson("/delivery/deliveries/{$delivery->id}/status", ['status' => 'delivered', 'cash_collected' => 12000])
         ->assertOk();
 
     expect($payment->refresh()->status)->toBe('paid');
@@ -252,6 +252,7 @@ test('manual admin assignment cancels competing pending offers and broadcasts ev
 test('delivery request offer and responses broadcast offer lifecycle events without customer pii', function () {
     Event::fake([DeliveryOfferCreated::class, DeliveryOfferUpdated::class, DeliveryPartnerAssigned::class]);
     $ctx = seedRealtimeContext();
+    $ctx['order']->forceFill(['order_status' => 'accepted'])->save();
 
     $this->actingAs($ctx['admin'])
         ->postJson("/admin/orders/{$ctx['order']->id}/offer-delivery", [

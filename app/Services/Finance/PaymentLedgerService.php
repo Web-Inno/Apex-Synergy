@@ -53,11 +53,16 @@ class PaymentLedgerService
         Order $order,
         Delivery $delivery,
         ?Payment $payment,
-        int $riderUserId
+        int $riderUserId,
+        float $amountCollected
     ): CodRemittance {
-        return DB::transaction(function () use ($order, $delivery, $payment, $riderUserId): CodRemittance {
+        return DB::transaction(function () use ($order, $delivery, $payment, $riderUserId, $amountCollected): CodRemittance {
             $order->loadMissing('branch');
-            $amount = round((float) ($payment?->amount ?? $order->total_amount), 2);
+
+            $amount = round($amountCollected, 2);
+            if ($amount <= 0) {
+                throw new InvalidArgumentException('COD collection amount must be positive.');
+            }
 
             $remittance = CodRemittance::query()->firstOrCreate(
                 ['order_id' => $order->id],
@@ -72,7 +77,11 @@ class PaymentLedgerService
                 ]
             );
 
-            $this->ledger->record([
+            if (! $remittance->wasRecentlyCreated && round((float) $remittance->amount_collected, 2) !== $amount) {
+                throw new InvalidArgumentException('COD collection has already been recorded with a different amount.');
+            }
+
+            $transaction = $this->ledger->record([
                 'order_id' => $order->id,
                 'user_id' => $riderUserId,
                 'rider_id' => $riderUserId,
@@ -101,8 +110,24 @@ class PaymentLedgerService
                 ],
             ]);
 
+            if (round((float) $transaction->amount, 2) !== $amount) {
+                throw new InvalidArgumentException('COD collection ledger entry already exists with a different amount.');
+            }
+
             return $remittance;
         });
+    }
+
+    public function outstandingCodBalanceForPartner(int $deliveryPartnerId): float
+    {
+        return round((float) CodRemittance::query()
+            ->where('delivery_partner_id', $deliveryPartnerId)
+            ->whereIn('status', [
+                CodRemittance::STATUS_PENDING,
+                CodRemittance::STATUS_SUBMITTED,
+                CodRemittance::STATUS_DISPUTED,
+            ])
+            ->sum('amount_collected'), 2);
     }
 
     public function submitCodRemittance(
@@ -115,6 +140,10 @@ class PaymentLedgerService
 
             if ($locked->status !== CodRemittance::STATUS_PENDING) {
                 throw new InvalidArgumentException("Only pending COD remittances can be submitted (current: {$locked->status}).");
+            }
+
+            if (round((float) $locked->amount_collected - (float) $locked->amount_remitted, 2) <= 0) {
+                throw new InvalidArgumentException('COD remittance has no outstanding cash balance to submit.');
             }
 
             $locked->forceFill([
@@ -144,11 +173,16 @@ class PaymentLedgerService
                 throw new InvalidArgumentException("COD remittance cannot be verified from status [{$locked->status}].");
             }
 
-            $amount = round((float) $locked->amount_collected, 2);
+            $outstanding = round((float) $locked->amount_collected - (float) $locked->amount_remitted, 2);
+            if ($outstanding <= 0) {
+                throw new InvalidArgumentException('COD remittance has no outstanding cash balance to verify.');
+            }
+
+            $amount = round($outstanding, 2);
 
             $locked->forceFill([
                 'status' => CodRemittance::STATUS_VERIFIED,
-                'amount_remitted' => $amount,
+                'amount_remitted' => round((float) $locked->amount_remitted + $amount, 2),
                 'verified_by' => $adminUserId,
                 'verified_at' => now(),
                 'notes' => $notes ?? $locked->notes,
