@@ -472,6 +472,31 @@
                             </label>
                         </template>
                     </div>
+                    <div x-show="form.payment_method !== 'cash_on_delivery'" x-cloak class="rounded-2xl border border-[#FFD900] bg-[#FFFBE6] p-4 sm:p-5">
+                        <div class="flex flex-col sm:flex-row gap-4 sm:items-center">
+                            <div class="shrink-0 rounded-xl border border-[#171717] bg-white p-2 text-center">
+                                <svg aria-label="Demo payment QR code" role="img" viewBox="0 0 100 100" class="w-28 h-28">
+                                    <rect width="100" height="100" fill="white" />
+                                    <path fill="#171717" d="M4 4h30v30H4zm6 6v18h18V10zm3 3h12v12H13zM66 4h30v30H66zm6 6v18h18V10zm3 3h12v12H75zM4 66h30v30H4zm6 6v18h18V72zm3 3h12v12H13zM42 4h8v8h-8zm8 8h8v8h-8zm-8 8h8v8h-8zm8 8h8v8h-8zm-8 8h8v8h-8zm16 0h8v8h-8zm8 8h8v8h-8zm8-8h8v8h-8zm8 8h8v8h-8zm8-8h8v8h-8zM42 50h8v8h-8zm8 8h8v8h-8zm8-8h8v8h-8zm8 8h8v8h-8zm8 8h8v8h-8zm8-8h8v8h-8zM42 74h8v8h-8zm8 8h8v8h-8zm8-8h8v8h-8zm8 16h8v8h-8zm8-8h8v8h-8zm8 8h8v8h-8zm8-16h8v8h-8z" />
+                                </svg>
+                                <span class="block text-[9px] font-extrabold uppercase tracking-wider text-[#777]">Demo QR</span>
+                            </div>
+                            <div class="space-y-1 text-xs text-[#555]">
+                                <p class="font-extrabold text-[#171717]" x-text="'Simulated ' + (paymentMethods.find((method) => method.value === form.payment_method)?.label || 'QR') + ' payment'"></p>
+                                <p>This demo QR is illustrative only. No money is transferred or verified automatically.</p>
+                                <p>After your simulated transfer, enter its transaction ID and attach the payment receipt. The order stays pending until an admin reviews it.</p>
+                            </div>
+                        </div>
+                        <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label class="block text-xs font-bold text-[#171717]">Payment transaction ID
+                                <input type="text" x-model="form.payment_transaction_id" maxlength="150" autocomplete="off" placeholder="Enter transaction/reference ID" class="mt-1.5 w-full rounded-xl border border-[#D8D1BE] bg-white px-3 py-2.5 text-sm font-normal focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]" />
+                            </label>
+                            <label class="block text-xs font-bold text-[#171717]">Payment receipt
+                                <input x-ref="paymentReceipt" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" class="mt-1.5 block w-full rounded-xl border border-[#D8D1BE] bg-white px-3 py-2 text-xs font-normal file:mr-2 file:rounded-lg file:border-0 file:bg-[#171717] file:px-3 file:py-2 file:text-xs file:font-bold file:text-[#FFD900]" />
+                                <span class="mt-1 block text-[10px] font-normal text-[#777]">PNG, JPG, WebP, or PDF up to 5 MB</span>
+                            </label>
+                        </div>
+                    </div>
                 </section>
 
                 {{-- Step 3: Voucher & Order Note --}}
@@ -794,10 +819,10 @@
 
                 paymentMethods: [
                     { value: 'cash_on_delivery', label: 'Cash on Delivery', desc: 'Pay cash directly to the HuHu rider.' },
-                    { value: 'kbzpay', label: 'KBZPay', desc: 'Digital transfer verified by admin.' },
-                    { value: 'wavepay', label: 'WavePay', desc: 'Digital transfer verified by admin.' },
-                    { value: 'ayapay', label: 'AYA Pay', desc: 'Digital transfer verified by admin.' },
-                    { value: 'bank_transfer', label: 'Bank Transfer', desc: 'Direct bank transfer verified by admin.' },
+                    { value: 'kbzpay', label: 'KBZPay (Demo)', desc: 'Submit transaction ID and receipt for review.' },
+                    { value: 'wavepay', label: 'WavePay (Demo)', desc: 'Submit transaction ID and receipt for review.' },
+                    { value: 'ayapay', label: 'AYA Pay (Demo)', desc: 'Submit transaction ID and receipt for review.' },
+                    { value: 'bank_transfer', label: 'Bank Transfer (Demo)', desc: 'Submit transaction ID and receipt for review.' },
                 ],
 
                 form: {
@@ -808,6 +833,7 @@
                     delivery_latitude: '',
                     delivery_longitude: '',
                     payment_method: 'cash_on_delivery',
+                    payment_transaction_id: '',
                     voucher_code: new URLSearchParams(window.location.search).get('voucher') || '',
                     customer_note: '',
                 },
@@ -1123,8 +1149,20 @@
                                 payload.delivery_longitude = Number(this.form.delivery_longitude);
                             }
                         }
+                        let body = payload;
+                        if (this.form.payment_method !== 'cash_on_delivery') {
+                            const receipt = this.$refs.paymentReceipt?.files?.[0];
+                            if (!this.form.payment_transaction_id.trim() || !receipt) {
+                                this.submitError = 'Enter the payment transaction ID and attach the receipt to continue.';
+                                return;
+                            }
+                            body = new FormData();
+                            Object.entries(payload).forEach(([key, value]) => body.append(key, value ?? ''));
+                            body.append('payment_transaction_id', this.form.payment_transaction_id.trim());
+                            body.append('payment_receipt', receipt);
+                        }
 
-                        const res = await window.axios.post(@js(route('orders.store')), payload, { headers });
+                        const res = await window.axios.post(@js(route('orders.store')), body, { headers });
                         this.placedOrder = res.data?.data || null;
                     } catch (err) {
                         const data = err?.response?.data || {};

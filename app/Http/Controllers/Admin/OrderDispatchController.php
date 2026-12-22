@@ -17,6 +17,8 @@ use App\Services\Finance\PaymentLedgerService;
 use App\Services\OrderStatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -61,6 +63,10 @@ class OrderDispatchController extends Controller
                     'error' => "Order cannot be assigned a delivery partner while in [{$lockedOrder->order_status}] status.",
                     'status' => 422,
                 ];
+            }
+
+            if (! $lockedOrder->isPaymentClearedForDispatch()) {
+                return ['error' => 'Online payment must be approved before assigning this order to a rider.', 'status' => 422];
             }
 
             if ($lockedOrder->delivery()->exists()) {
@@ -133,7 +139,12 @@ class OrderDispatchController extends Controller
         return response()->json($result, 201);
     }
 
-    public function updatePaymentStatus(Request $request, Payment $payment, OrderStatusService $statusService): JsonResponse
+    public function updatePaymentStatus(
+        Request $request,
+        Payment $payment,
+        OrderStatusService $statusService,
+        \App\Services\DeliveryDispatchService $dispatchService
+    ): JsonResponse
     {
         $validated = $request->validate([
             'status' => ['required', 'string', Rule::in(['paid', 'failed', 'partially_refunded', 'refunded'])],
@@ -246,6 +257,20 @@ class OrderDispatchController extends Controller
             return response()->json(['message' => $result['error']], $result['status']);
         }
 
+        if (($result['data']->status ?? null) === 'paid') {
+            $dispatchService->dispatchNextForOrder($result['data']->order);
+        }
+
         return response()->json($result);
+    }
+
+    public function paymentReceipt(Payment $payment): StreamedResponse
+    {
+        abort_unless($payment->receipt_path && Storage::disk('local')->exists($payment->receipt_path), 404);
+
+        return Storage::disk('local')->download(
+            $payment->receipt_path,
+            $payment->receipt_original_name ?: 'order-payment-receipt'
+        );
     }
 }

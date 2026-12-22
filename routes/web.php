@@ -567,6 +567,9 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::patch('/payments/{payment}/status', [OrderDispatchController::class, 'updatePaymentStatus'])
             ->middleware('permission:payments.manage')
             ->name('payments.status');
+        Route::get('/payments/{payment}/receipt', [OrderDispatchController::class, 'paymentReceipt'])
+            ->middleware('permission:payments.view')
+            ->name('payments.receipt');
         Route::get('/cod-remittances', [AdminCodRemittanceController::class, 'index'])
             ->middleware('permission:payments.view')
             ->name('cod-remittances.index');
