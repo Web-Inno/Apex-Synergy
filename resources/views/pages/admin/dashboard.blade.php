@@ -166,7 +166,7 @@
                             <div class="mt-2 text-xs text-[#777777]">
                                 <span x-text="summary.menu_items?.pending_moderation ?? 0"></span> pending moderation
                             </div>
-                            <a href="{{ route('admin.menu-items.pending') }}" class="mt-3 inline-flex text-xs font-bold text-[#171717] underline underline-offset-2 hover:text-[#B45309] focus:outline-none focus:ring-2 focus:ring-[#FFD900] rounded">Open moderation queue</a>
+                            <a href="{{ route('admin.menu-items.index') }}" class="mt-3 inline-flex text-xs font-bold text-[#171717] underline underline-offset-2 hover:text-[#B45309] focus:outline-none focus:ring-2 focus:ring-[#FFD900] rounded">Manage menu items</a>
                         </div>
                     @endif
 
@@ -226,9 +226,9 @@
                 <h2 id="shortcuts-heading" class="font-display font-bold text-xl text-[#171717]">Management shortcuts</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     @if ($can('menu.moderate'))
-                        <a href="{{ route('admin.menu-items.pending') }}" class="rounded-[24px] bg-white border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-2">
-                            <div class="font-display font-bold text-base text-[#171717]">Menu moderation queue</div>
-                            <p class="mt-1 text-xs text-[#777777]">Approve, reject, or suspend pending restaurant menu items.</p>
+                        <a href="{{ route('admin.menu-items.index') }}" class="rounded-[24px] bg-white border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-2">
+                            <div class="font-display font-bold text-base text-[#171717]">Menu management &amp; moderation</div>
+                            <p class="mt-1 text-xs text-[#777777]">Browse all restaurant menus and approve, reject, or suspend items.</p>
                         </a>
                     @endif
                     @if ($can('service_zones.view'))

@@ -85,10 +85,7 @@
                                 <td class="px-4 py-4 text-xs capitalize text-[#777777]" x-text="item.availability_status || 'offline'"></td>
                                 @if ($canVerify)
                                     <td class="px-4 py-4">
-                                        <div class="flex flex-wrap gap-1.5">
-                                            <button type="button" x-show="item.verification_status !== 'approved'" @click="updateStatus(item, 'approved')" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">Approve</button>
-                                            <button type="button" x-show="item.verification_status !== 'rejected'" @click="updateStatus(item, 'rejected')" class="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-bold text-white">Reject</button>
-                                        </div>
+                                        <x-admin.approval-actions status-field="verification_status" />
                                     </td>
                                 @endif
                             </tr>
@@ -97,5 +94,7 @@
                 </table>
             </div>
         </div>
+
+        <x-admin.pagination label="delivery partners" />
     </div>
 </x-admin-layout>

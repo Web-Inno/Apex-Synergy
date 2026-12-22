@@ -25,6 +25,19 @@ class SubscriptionInvoiceController extends Controller
             $query->where('status', $request->string('status')->toString());
         }
 
+        if ($request->filled('q')) {
+            $term = '%'.trim($request->string('q')->toString()).'%';
+            $query->where(function ($builder) use ($term): void {
+                $builder
+                    ->where('invoice_number', 'like', $term)
+                    ->orWhere('payment_reference', 'like', $term)
+                    ->orWhereHas('restaurantProfile', function ($restaurantQuery) use ($term): void {
+                        $restaurantQuery->where('name', 'like', $term)
+                            ->orWhere('slug', 'like', $term);
+                    });
+            });
+        }
+
         return response()->json(['data' => $query->paginate(20)]);
     }
 

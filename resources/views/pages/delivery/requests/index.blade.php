@@ -168,11 +168,15 @@
                                     <p class="mt-0.5 text-[#666666] line-clamp-2" x-text="formatBranchLocation(item.order?.branch)"></p>
                                 </div>
 
-                                <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-3.5">
-                                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#777777]">Delivery Fee</p>
-                                    <p class="mt-1 font-display font-bold text-lg text-[#171717]" x-text="formatCurrency(item.order?.delivery_fee)"></p>
-                                    <p class="mt-0.5 text-[#777777]">
-                                        Order Status: <strong class="text-[#171717] capitalize" x-text="String(item.order?.order_status || '—').replace(/_/g, ' ')"></strong>
+                                <div class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900] p-3.5">
+                                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#777777]">Est. Rider Earning</p>
+                                    <p class="mt-1 font-display font-bold text-lg text-[#171717]" x-text="formatCurrency(item.estimated_earning)"></p>
+                                    <p class="mt-0.5 text-[#555555]">
+                                        <span x-show="item.estimated_distance_km !== null" x-text="Number(item.estimated_distance_km).toFixed(2) + ' km'"></span>
+                                        <span x-show="item.service_zone_name" x-text="(item.estimated_distance_km !== null ? ' • ' : '') + item.service_zone_name"></span>
+                                    </p>
+                                    <p class="mt-0.5 text-[11px] text-[#777777]">
+                                        Customer Fee: <strong class="text-[#171717]" x-text="formatCurrency(item.order?.delivery_fee)"></strong>
                                     </p>
                                 </div>
 

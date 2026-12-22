@@ -101,6 +101,42 @@
             </div>
         </section>
 
+        {{-- Rider Payout Formula & Active Service Zones --}}
+        <section class="rounded-[26px] bg-white border border-[#ECE8DE] p-5 sm:p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="font-display font-bold text-lg text-[#171717]">Payout Formula &amp; Active Service Zones</h2>
+                    <p class="text-xs text-[#777777]">How your rider earnings are calculated and the active delivery fee zones across the platform.</p>
+                </div>
+                <span x-show="compensation" x-cloak class="rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-1 text-xs font-extrabold text-[#171717]" x-text="`Base ${formatCurrency(compensation?.base_earning)} + ${formatCurrency(compensation?.per_km_rate)}/km (Min ${formatCurrency(compensation?.minimum_payout)})`"></span>
+            </div>
+
+            <div x-show="zonesLoading" class="h-20 rounded-2xl bg-[#FFFDF8] animate-pulse"></div>
+
+            <div x-show="!zonesLoading && serviceZones.length === 0" x-cloak class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 text-xs text-[#777777]">
+                No active service zones are configured yet. Standard distance fallback pricing applies.
+            </div>
+
+            <div x-show="!zonesLoading && serviceZones.length > 0" x-cloak class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <template x-for="zone in serviceZones" :key="zone.id">
+                    <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 space-y-2 text-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-sm text-[#171717]" x-text="zone.name"></span>
+                            <span class="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700" x-text="'Base ' + formatCurrency(zone.base_delivery_fee)"></span>
+                        </div>
+                        <div x-show="zone.fee_rules && zone.fee_rules.length > 0" class="space-y-1 pt-1 border-t border-[#ECE8DE]">
+                            <template x-for="rule in (zone.fee_rules || [])" :key="rule.id">
+                                <div class="flex items-center justify-between text-[#555555]">
+                                    <span x-text="`${rule.minimum_distance_km} – ${rule.maximum_distance_km ?? '∞'} km`"></span>
+                                    <span class="font-bold text-[#171717]" x-text="formatCurrency(rule.fee)"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </section>
+
         {{-- Completed Trips Breakdown (derived strictly from GET /delivery/deliveries) --}}
         <section class="rounded-[26px] bg-white border border-[#ECE8DE] p-5 sm:p-6 shadow-sm space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -158,9 +194,12 @@
             const headers = { Accept: 'application/json' };
             return {
                 loading: true,
+                zonesLoading: true,
                 error: '',
                 summary: {},
                 completedDeliveries: [],
+                serviceZones: [],
+                compensation: null,
                 toast: { show: false, type: 'success', message: '' },
                 toastTimer: null,
 
@@ -170,20 +209,27 @@
 
                 async load(showToast = false) {
                     this.loading = true;
+                    this.zonesLoading = true;
                     this.error = '';
                     try {
-                        const [earningsRes, deliveriesRes] = await Promise.all([
+                        const [earningsRes, deliveriesRes, zonesRes] = await Promise.all([
                             window.axios.get(@js(route('delivery.earnings')), { headers }),
                             window.axios.get(@js(route('delivery.deliveries.index')), { headers }),
+                            window.axios.get(@js(route('delivery.service-zones.index')), { headers }).catch(() => null),
                         ]);
                         this.summary = earningsRes.data?.data || {};
                         const all = Array.isArray(deliveriesRes.data?.data) ? deliveriesRes.data.data : [];
                         this.completedDeliveries = all.filter((d) => d.status === 'delivered');
+                        if (zonesRes?.data?.data) {
+                            this.serviceZones = zonesRes.data.data.zones || [];
+                            this.compensation = zonesRes.data.data.compensation || null;
+                        }
                         if (showToast) this.notify('Earnings summary refreshed.', 'success');
                     } catch (err) {
                         this.error = err?.response?.data?.message || 'Unable to load earnings summary.';
                     } finally {
                         this.loading = false;
+                        this.zonesLoading = false;
                     }
                 },
 

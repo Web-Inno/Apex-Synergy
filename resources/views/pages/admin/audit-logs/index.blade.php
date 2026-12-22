@@ -43,5 +43,7 @@
                 </table>
             </div>
         </div>
+
+        <x-admin.pagination label="audit logs" />
     </div>
 </x-admin-layout>

@@ -10,6 +10,7 @@ use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderTaxDetail;
 use App\Models\RestaurantBranch;
+use App\Models\ServiceZone;
 use App\Models\VerifiedOrderPhone;
 use App\Notifications\OrderStatusNotification;
 use App\Services\Campaigns\VoucherCheckoutService;
@@ -46,6 +47,86 @@ class OrderController extends Controller
         return response()->json(['data' => $orders]);
     }
 
+    public function previewDeliveryFee(
+        Request $request,
+        DeliveryPricingService $deliveryPricing
+    ): JsonResponse {
+        $validated = $request->validate([
+            'customer_address_id' => ['nullable', 'integer', 'exists:customer_addresses,id'],
+            'restaurant_branch_id' => ['nullable', 'integer', 'exists:restaurant_branches,id'],
+            'delivery_latitude' => ['nullable', 'required_with:delivery_longitude', 'numeric', 'between:-90,90'],
+            'delivery_longitude' => ['nullable', 'required_with:delivery_latitude', 'numeric', 'between:-180,180'],
+        ]);
+
+        $branchId = $validated['restaurant_branch_id'] ?? null;
+        if (! $branchId) {
+            $cart = Cart::query()
+                ->where('user_id', $request->user()->id)
+                ->latest('id')
+                ->first();
+            $branchId = $cart?->restaurant_branch_id;
+        }
+
+        if (! $branchId) {
+            return response()->json([
+                'data' => [
+                    'deliverable' => false,
+                    'reason' => 'No active restaurant branch in cart.',
+                    'delivery_fee' => null,
+                    'distance_km' => null,
+                    'service_zone_id' => null,
+                    'service_zone_name' => null,
+                ],
+            ]);
+        }
+
+        $branch = RestaurantBranch::query()->findOrFail($branchId);
+
+        $lat = isset($validated['delivery_latitude']) ? (float) $validated['delivery_latitude'] : null;
+        $lng = isset($validated['delivery_longitude']) ? (float) $validated['delivery_longitude'] : null;
+
+        if (! empty($validated['customer_address_id'])) {
+            $address = CustomerAddress::query()
+                ->where('user_id', $request->user()->id)
+                ->findOrFail($validated['customer_address_id']);
+            $lat = $address->latitude !== null ? (float) $address->latitude : null;
+            $lng = $address->longitude !== null ? (float) $address->longitude : null;
+        }
+
+        try {
+            $quote = $deliveryPricing->calculateCustomerDeliveryFee($branch, $lat, $lng);
+            $zoneName = $quote['service_zone_id']
+                ? ServiceZone::query()->whereKey($quote['service_zone_id'])->value('name')
+                : null;
+
+            return response()->json([
+                'data' => [
+                    'deliverable' => true,
+                    'reason' => null,
+                    'delivery_fee' => $quote['fee'],
+                    'distance_km' => $quote['distance_km'],
+                    'service_zone_id' => $quote['service_zone_id'],
+                    'service_zone_name' => $zoneName,
+                    'delivery_fee_rule_id' => $quote['delivery_fee_rule_id'],
+                    'has_coordinates' => $lat !== null && $lng !== null,
+                ],
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'data' => [
+                    'deliverable' => false,
+                    'reason' => $e->getMessage(),
+                    'delivery_fee' => null,
+                    'distance_km' => null,
+                    'service_zone_id' => null,
+                    'service_zone_name' => null,
+                    'delivery_fee_rule_id' => null,
+                    'has_coordinates' => $lat !== null && $lng !== null,
+                ],
+            ]);
+        }
+    }
+
     public function previewVoucher(
         Request $request,
         VoucherCheckoutService $voucherCheckout
@@ -55,6 +136,7 @@ class OrderController extends Controller
             'restaurant_branch_id' => ['required', 'integer', 'exists:restaurant_branches,id'],
             'subtotal' => ['required', 'numeric', 'min:0'],
             'delivery_fee' => ['nullable', 'numeric', 'min:0'],
+            'payment_method' => ['nullable', 'string', Rule::in(['cash_on_delivery', 'kbzpay', 'wavepay', 'ayapay', 'bank_transfer'])],
         ]);
 
         $branch = RestaurantBranch::query()
@@ -67,7 +149,8 @@ class OrderController extends Controller
                 $request->user(),
                 $branch,
                 (float) $validated['subtotal'],
-                (float) ($validated['delivery_fee'] ?? 0)
+                (float) ($validated['delivery_fee'] ?? 0),
+                $validated['payment_method'] ?? null
             );
         } catch (InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
@@ -266,7 +349,8 @@ class OrderController extends Controller
                         $user,
                         $branch,
                         (float) $subtotal,
-                        (float) $deliveryFee
+                        (float) $deliveryFee,
+                        $validated['payment_method']
                     );
                 } catch (InvalidArgumentException $e) {
                     return ['error' => $e->getMessage(), 'status' => 422];

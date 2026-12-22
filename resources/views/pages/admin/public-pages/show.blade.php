@@ -21,7 +21,7 @@
         <div x-show="loading" x-cloak class="rounded-[24px] bg-white border border-[#ECE8DE] p-8 text-center text-sm text-[#777777]">Loading page…</div>
 
         <div x-show="!loading && page" x-cloak class="space-y-6">
-            <form @submit.prevent="savePage()" class="rounded-[24px] bg-white border border-[#ECE8DE] p-6 shadow-sm space-y-4">
+            <form @submit.prevent="updatePage()" class="rounded-[24px] bg-white border border-[#ECE8DE] p-6 shadow-sm space-y-4">
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block text-xs font-bold uppercase text-[#777777] mb-1">Title *</label>
@@ -44,23 +44,27 @@
                     <input type="checkbox" x-model="pageForm.is_published" class="rounded border-[#CFC9BC]" />
                     <span>Published</span>
                 </label>
-                <div>
-                    <button type="submit" class="rounded-xl bg-[#171717] text-[#FFD900] px-5 py-2.5 text-xs font-bold">Save Page</button>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <button type="submit" :disabled="busyKey !== null" class="rounded-xl bg-[#171717] text-[#FFD900] px-5 py-2.5 text-xs font-bold disabled:opacity-50">Save Page</button>
+                    <button type="button" @click="deletePage()" :disabled="busyKey !== null" class="rounded-xl bg-red-600 text-white px-4 py-2.5 text-xs font-bold hover:bg-red-700 disabled:opacity-50">Delete Page</button>
                 </div>
             </form>
 
             <section class="rounded-[24px] bg-white border border-[#ECE8DE] p-6 shadow-sm space-y-4">
                 <h3 class="font-display font-bold text-lg text-[#171717]">FAQs</h3>
                 <template x-for="faq in (page?.faqs || [])" :key="faq.id">
-                    <div class="rounded-xl border border-[#ECE8DE] bg-[#FFFDF8] p-3.5 space-y-1">
-                        <div class="font-bold text-sm text-[#171717]" x-text="faq.question"></div>
-                        <div class="text-xs text-[#777777]" x-text="faq.answer"></div>
+                    <div class="rounded-xl border border-[#ECE8DE] bg-[#FFFDF8] p-3.5 flex items-start justify-between gap-3">
+                        <div class="space-y-1">
+                            <div class="font-bold text-sm text-[#171717]" x-text="faq.question"></div>
+                            <div class="text-xs text-[#777777]" x-text="faq.answer"></div>
+                        </div>
+                        <button type="button" @click="deleteFaq(faq)" :disabled="busyKey !== null" class="shrink-0 rounded-lg bg-red-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50">Delete</button>
                     </div>
                 </template>
-                <form @submit.prevent="addFaq()" class="space-y-2 pt-2">
+                <form @submit.prevent="createFaq()" class="space-y-2 pt-2">
                     <input type="text" required x-model="newFaq.question" placeholder="FAQ Question" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-2 text-sm" />
                     <textarea rows="2" required x-model="newFaq.answer" placeholder="FAQ Answer" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-2 text-sm"></textarea>
-                    <button type="submit" class="rounded-xl bg-[#FFD900] text-[#171717] px-4 py-2 text-xs font-extrabold">Add FAQ</button>
+                    <button type="submit" :disabled="busyKey === 'create-faq'" class="rounded-xl bg-[#FFD900] text-[#171717] px-4 py-2 text-xs font-extrabold disabled:opacity-50">Add FAQ</button>
                 </form>
             </section>
         </div>

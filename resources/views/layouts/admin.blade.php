@@ -117,7 +117,7 @@
                         'Operations' => [
                             ['label' => 'Orders', 'route' => 'admin.orders.index', 'pattern' => 'admin.orders.*', 'permission' => 'orders.view', 'icon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2'],
                             ['label' => 'Live Deliveries', 'route' => 'admin.deliveries.monitor', 'pattern' => 'admin.deliveries.*', 'permission' => 'orders.track', 'icon' => 'M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11zM12 12a2 2 0 100-4 2 2 0 000 4z'],
-                            ['label' => 'Menu Moderation', 'route' => 'admin.menu-items.pending', 'pattern' => 'admin.menu-items.*', 'permission' => 'menu.moderate', 'icon' => 'M12 3v18M5 8h14M7 21h10M8 3h8l1 5H7z'],
+                            ['label' => 'Menu Management', 'route' => 'admin.menu-items.index', 'pattern' => 'admin.menu-items.*', 'permission' => 'menu.moderate', 'icon' => 'M12 3v18M5 8h14M7 21h10M8 3h8l1 5H7z'],
                             ['label' => 'Refunds', 'route' => 'admin.refunds.index', 'pattern' => 'admin.refunds.*', 'permission' => 'payments.view', 'icon' => 'M3 10h18M7 15h4M5 5h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z'],
                             ['label' => 'Settlements', 'route' => 'admin.settlements.index', 'pattern' => 'admin.settlements.*', 'permission' => 'settlements.view', 'icon' => 'M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6'],
                         ],

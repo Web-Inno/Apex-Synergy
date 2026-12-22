@@ -40,6 +40,7 @@ use App\Http\Controllers\Customer\FavouriteController;
 use App\Http\Controllers\Customer\OrderController;
 use App\Http\Controllers\Customer\OrderPhoneVerificationController;
 use App\Http\Controllers\Customer\ReviewController;
+use App\Http\Controllers\Customer\VoucherWalletController;
 use App\Http\Controllers\Delivery\CodRemittanceController as DeliveryCodRemittanceController;
 use App\Http\Controllers\Delivery\DeliveryAvailabilityController;
 use App\Http\Controllers\Delivery\DeliveryOrderController;
@@ -245,6 +246,9 @@ Route::middleware(['auth', 'account.active', 'role:customer'])
     ->group(function () {
         Route::prefix('orders')->name('orders.')->group(function () {
             Route::get('/', [OrderController::class, 'index'])->name('index');
+            Route::post('/delivery-fee-preview', [OrderController::class, 'previewDeliveryFee'])
+                ->middleware('throttle:60,1')
+                ->name('delivery-fee-preview');
             Route::post('/voucher-preview', [OrderController::class, 'previewVoucher'])
                 ->middleware('throttle:30,1')
                 ->name('voucher-preview');
@@ -270,6 +274,12 @@ Route::middleware(['auth', 'account.active', 'role:customer'])
 
         Route::get('/favourites', [FavouriteController::class, 'index'])->name('favourites.index');
         Route::post('/favourites/{restaurant}/toggle', [FavouriteController::class, 'toggle'])->name('favourites.toggle');
+
+        // Customer voucher wallet & claiming
+        Route::get('/customer/vouchers', [VoucherWalletController::class, 'index'])->name('customer.vouchers.index');
+        Route::post('/customer/vouchers/claim', [VoucherWalletController::class, 'claim'])
+            ->middleware('throttle:30,1')
+            ->name('customer.vouchers.claim');
     });
 
 /*
@@ -456,6 +466,7 @@ Route::middleware(['auth', 'account.active', 'role:delivery_partner'])
         // Dispatch offers, assigned deliveries, and earnings
         Route::get('/requests', [DeliveryRequestController::class, 'index'])->name('requests.index');
         Route::patch('/requests/{deliveryRequest}/respond', [DeliveryRequestController::class, 'respond'])->name('requests.respond');
+        Route::get('/service-zones', [DeliveryRequestController::class, 'serviceZones'])->name('service-zones.index');
 
         Route::get('/deliveries', [DeliveryOrderController::class, 'index'])->name('deliveries.index');
         Route::patch('/deliveries/{delivery}/status', [DeliveryOrderController::class, 'updateStatus'])->name('deliveries.status');
@@ -484,6 +495,15 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::get('/restaurants', [AdminListController::class, 'restaurants'])
             ->middleware('permission:restaurants.view')
             ->name('restaurants.index');
+        Route::get('/restaurants/{restaurant}', [AdminListController::class, 'showRestaurant'])
+            ->whereNumber('restaurant')
+            ->middleware('permission:restaurants.view')
+            ->name('restaurants.show');
+        Route::get('/restaurants/{restaurant}/documents/{type}', [AdminListController::class, 'restaurantDocument'])
+            ->whereNumber('restaurant')
+            ->whereIn('type', ['nrc_front', 'nrc_back', 'business_document'])
+            ->middleware('permission:restaurants.view')
+            ->name('restaurants.document');
         Route::get('/branches', [AdminListController::class, 'branches'])
             ->middleware('permission:branches.view')
             ->name('branches.index');
@@ -555,6 +575,7 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         // Promotional vouchers
         Route::middleware('permission:vouchers.manage')->group(function () {
             Route::get('/vouchers', [VoucherController::class, 'index'])->name('vouchers.index');
+            Route::get('/vouchers/{voucher}/claims', [VoucherController::class, 'claims'])->name('vouchers.claims');
             Route::post('/vouchers', [VoucherController::class, 'store'])->name('vouchers.store');
             Route::patch('/vouchers/{voucher}', [VoucherController::class, 'update'])->name('vouchers.update');
             Route::delete('/vouchers/{voucher}', [VoucherController::class, 'destroy'])->name('vouchers.destroy');
@@ -806,8 +827,10 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
             Route::delete('/faqs/{faq}', [PublicPageAdminController::class, 'destroyFaq'])->name('faqs.destroy');
         });
 
-        // Menu-item moderation queue
+        // Menu management & moderation
         Route::middleware('permission:menu.moderate')->group(function () {
+            Route::get('/menu-items', [MenuModerationController::class, 'index'])->name('menu-items.index');
+            Route::get('/menu-items/restaurants', [MenuModerationController::class, 'restaurants'])->name('menu-items.restaurants');
             Route::get('/menu-items/pending', [MenuModerationController::class, 'pending'])->name('menu-items.pending');
             Route::patch('/menu-items/{menuItem}/moderate', [MenuModerationController::class, 'moderate'])->name('menu-items.moderate');
         });
