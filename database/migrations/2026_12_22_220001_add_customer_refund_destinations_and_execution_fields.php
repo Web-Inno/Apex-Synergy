@@ -24,7 +24,9 @@ return new class extends Migration
         });
 
         Schema::table('refunds', function (Blueprint $table) {
-            $table->string('refund_method', 30)->default('original_payment')->after('refund_type');
+            // This migration runs before the later refund-allocation migration
+            // that adds refund_type, so position the column after an existing field.
+            $table->string('refund_method', 30)->default('original_payment')->after('status');
             $table->foreignId('customer_refund_destination_id')->nullable()->after('refund_method')
                 ->constrained('customer_refund_destinations')->nullOnDelete();
             $table->json('destination_snapshot')->nullable()->after('customer_refund_destination_id');
@@ -34,7 +36,8 @@ return new class extends Migration
             $table->text('admin_note')->nullable()->after('reason');
             $table->text('rejection_reason')->nullable()->after('admin_note');
             $table->text('failed_reason')->nullable()->after('rejection_reason');
-            $table->foreignId('approved_by')->nullable()->after('requested_by')->constrained('users')->nullOnDelete();
+            // requested_by is added by a later migration; do not depend on it here.
+            $table->foreignId('approved_by')->nullable()->after('processed_by')->constrained('users')->nullOnDelete();
             $table->timestamp('approved_at')->nullable()->after('approved_by');
         });
     }
