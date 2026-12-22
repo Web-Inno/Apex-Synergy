@@ -60,7 +60,7 @@
                 <span class="h-1.5 w-1.5 rounded-full bg-white"></span>
             </div>
             <h2 class="font-display font-bold text-3xl xl:text-4xl leading-[1.12] tracking-tight text-[#171717]">
-                Fast Delivery, Happy Moments!
+                Fast Ordering, Happy Moments!
             </h2>
             <p class="mt-2.5 text-sm xl:text-[15px] font-medium text-[#171717]/75 leading-relaxed max-w-sm">
                 Whether you're ordering, cooking, or delivering — HuHu brings everyone together.
