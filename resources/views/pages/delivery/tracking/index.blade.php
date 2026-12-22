@@ -125,9 +125,10 @@
 
                 <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-[#777777]">
                     <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#FF665F] border border-white shadow-xs" aria-hidden="true"></span> Rider (Live)</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#171717] border border-[#FFD900]" aria-hidden="true"></span> Pickup Branch</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#FFD900] border border-[#171717]" aria-hidden="true"></span> Pickup Branch</span>
                     <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 border border-white" aria-hidden="true"></span> Customer Dropoff</span>
-                    <span class="ml-auto text-[11px]" x-text="'Breadcrumbs: ' + routePoints.length"></span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-4 h-1 rounded bg-[#FFD900]" aria-hidden="true"></span> Rider to pickup</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-4 h-1 rounded bg-emerald-500" aria-hidden="true"></span> Rider to dropoff</span>
                 </div>
             </section>
 

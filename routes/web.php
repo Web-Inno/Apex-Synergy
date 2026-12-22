@@ -46,6 +46,7 @@ use App\Http\Controllers\Delivery\DeliveryAvailabilityController;
 use App\Http\Controllers\Delivery\DeliveryOrderController;
 use App\Http\Controllers\Delivery\DeliveryPageController;
 use App\Http\Controllers\Delivery\DeliveryRequestController;
+use App\Http\Controllers\Delivery\RiderPayoutController;
 use App\Http\Controllers\DeliveryLocationController;
 use App\Http\Controllers\EarningsController;
 use App\Http\Controllers\GeocodingController;
@@ -473,6 +474,11 @@ Route::middleware(['auth', 'account.active', 'role:delivery_partner'])
 
         Route::get('/earnings', [EarningsController::class, 'deliveryPartner'])->name('earnings');
         Route::get('/settlements', [PartnerSettlementController::class, 'deliveryPartner'])->name('settlements.index');
+        Route::get('/payout-details', [RiderPayoutController::class, 'details'])->name('payout-details.show');
+        Route::put('/payout-details', [RiderPayoutController::class, 'updateDetails'])->name('payout-details.update');
+        Route::get('/payout-details/qr', [RiderPayoutController::class, 'qr'])->name('payout-details.qr');
+        Route::get('/payout-history', [RiderPayoutController::class, 'history'])->name('payout-history.index');
+        Route::get('/payout-history/{settlement}/receipt', [RiderPayoutController::class, 'receipt'])->name('payout-history.receipt');
         Route::get('/cod-remittances', [DeliveryCodRemittanceController::class, 'index'])->name('cod-remittances.index');
         Route::post('/cod-remittances/{remittance}/submit', [DeliveryCodRemittanceController::class, 'submit'])->name('cod-remittances.submit');
     });
@@ -628,6 +634,7 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
             Route::post('/settlements/generate-monthly-riders', [SettlementController::class, 'generateMonthlyRiders'])
                 ->name('settlements.generate-monthly-riders');
             Route::patch('/settlements/{settlement}/process', [SettlementController::class, 'process'])->name('settlements.process');
+            Route::post('/settlements/{settlement}/receipt', [SettlementController::class, 'uploadReceipt'])->name('settlements.receipt');
         });
 
         // Subscription plans & invoices

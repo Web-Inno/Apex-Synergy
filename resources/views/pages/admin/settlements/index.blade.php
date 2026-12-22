@@ -69,6 +69,7 @@
                             <th class="px-4 py-3 font-bold">Reference</th>
                             <th class="px-4 py-3 font-bold">Type</th>
                             <th class="px-4 py-3 font-bold">Amount</th>
+                            <th class="px-4 py-3 font-bold">Period</th>
                             <th class="px-4 py-3 font-bold">Status</th>
                             <th class="px-4 py-3 font-bold">Actions</th>
                         </tr>
@@ -81,6 +82,7 @@
                                 </td>
                                 <td class="px-4 py-4 text-xs capitalize text-[#777777]" x-text="adminLabel(item.settlement_type)"></td>
                                 <td class="px-4 py-4 font-bold text-[#171717]" x-text="adminFormatMoney(item.amount)"></td>
+                                <td class="px-4 py-4 text-xs text-[#555]" x-text="item.period_start ? `${new Date(item.period_start).toLocaleDateString()} – ${new Date(item.period_end).toLocaleDateString()}` : '—'"></td>
                                 <td class="px-4 py-4">
                                     <span class="rounded-full px-2.5 py-0.5 text-xs font-bold capitalize" :class="adminStatusClass(item.status)" x-text="item.status"></span>
                                 </td>
