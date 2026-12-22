@@ -73,6 +73,16 @@ class RestaurantBranch extends Model
         return $this->hasMany(BranchMenuItem::class);
     }
 
+    public function serviceAreas(): HasMany
+    {
+        return $this->hasMany(RestaurantServiceArea::class);
+    }
+
+    public function deliveryZones(): HasMany
+    {
+        return $this->hasMany(RestaurantDeliveryZone::class);
+    }
+
     public function isApproved(): bool
     {
         return $this->approval_status === 'approved';

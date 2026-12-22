@@ -17,7 +17,7 @@ class CoverageService
         private readonly SubscriptionBenefitService $benefits
     ) {}
 
-    public function effectiveRadiusKm(RestaurantBranch $branch, bool $enforceSubscriptionCap = false): float
+    public function effectiveRadiusKm(RestaurantBranch $branch, bool $enforceSubscriptionCap = true): float
     {
         $branchRadius = (float) $branch->delivery_radius_km;
 
@@ -53,8 +53,10 @@ class CoverageService
         RestaurantBranch $branch,
         float $customerLat,
         float $customerLng,
-        bool $enforceSubscriptionCap = false
+        bool $enforceSubscriptionCap = true
     ): array {
+        // Listing queries often select branches beneath an already-approved restaurant and
+        // omit the relation; load it here so coverage has the same result as checkout.
         $branch->loadMissing('restaurantProfile');
 
         if ($branch->approval_status !== 'approved' || $branch->restaurantProfile?->approval_status !== 'approved') {
@@ -119,5 +121,17 @@ class CoverageService
             'effective_radius_km' => $effectiveRadius,
             'estimated_minutes' => max(15, $prepMinutes + $travelMinutes),
         ];
+    }
+
+    /** Customer discovery shares the same radius/area calculation as checkout, while its
+     * query already applies approval/online visibility filters. */
+    public function coversCoordinates(RestaurantBranch $branch, float $customerLat, float $customerLng): bool
+    {
+        $distance = $this->location->distanceKm((float) $branch->latitude, (float) $branch->longitude, $customerLat, $customerLng);
+        if ($distance > $this->effectiveRadiusKm($branch)) return false;
+        $zones = RestaurantDeliveryZone::query()->with('serviceZone')->where('restaurant_branch_id', $branch->id)->where('approval_status', 'approved')->where('is_active', true)->get();
+        if ($zones->isEmpty()) return true;
+        $pricing = app(DeliveryPricingService::class);
+        return $zones->contains(fn (RestaurantDeliveryZone $assignment) => $assignment->serviceZone?->is_active && $pricing->zoneContainsPoint($assignment->serviceZone->boundary ?? [], $customerLat, $customerLng));
     }
 }

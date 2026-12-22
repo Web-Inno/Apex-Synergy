@@ -105,6 +105,13 @@
                                 Favourites
                             </a>
 
+                            <a
+                                href="{{ route('customer.refunds.index') }}"
+                                class="hidden lg:inline-flex px-3.5 py-1.5 rounded-full text-sm font-bold transition-colors {{ request()->routeIs('customer.refunds.*') ? 'bg-[#FFD900] text-[#171717] shadow-sm' : 'text-[#171717]/80 hover:bg-[#FFFBE6] hover:text-[#171717]' }}"
+                            >
+                                Refunds
+                            </a>
+
                             {{-- Cart Action Pill --}}
                             <a
                                 href="{{ $cartUrl }}"

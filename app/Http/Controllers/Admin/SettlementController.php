@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\DeliveryPartnerProfile;
 use App\Models\FinancialTransaction;
+use App\Models\PayoutAccount;
 use App\Models\RestaurantProfile;
 use App\Models\Settlement;
 use App\Services\AuditLogService;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SettlementController extends Controller
 {
@@ -43,6 +45,7 @@ class SettlementController extends Controller
             ->with([
                 'restaurantProfile:id,name',
                 'deliveryPartner:id,user_id,vehicle_type',
+                'deliveryPartner.user:id,name',
                 'processor:id,name',
                 'transactions',
             ])
@@ -82,6 +85,7 @@ class SettlementController extends Controller
         $settlement->load([
             'restaurantProfile:id,name',
             'deliveryPartner:id,user_id,vehicle_type',
+            'deliveryPartner.user:id,name',
             'processor:id,name',
             'transactions',
         ]);
@@ -90,6 +94,32 @@ class SettlementController extends Controller
             'data' => $settlement,
             'meta' => $this->limitationMeta($settlement->transactions->isNotEmpty()),
         ]);
+    }
+
+    /** Searchable, least-privilege recipient catalogue for settlement creation. */
+    public function recipients(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'type' => ['required', Rule::in(['restaurant', 'delivery_partner'])],
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
+        $term = trim((string) ($validated['q'] ?? ''));
+
+        if ($validated['type'] === 'restaurant') {
+            $rows = RestaurantProfile::query()
+                ->with('user:id,name,email')
+                ->when($term !== '', fn ($q) => $q->where(fn ($search) => $search->where('name', 'like', "%{$term}%")->orWhere('slug', 'like', "%{$term}%")->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$term}%")->orWhere('email', 'like', "%{$term}%"))))
+                ->orderBy('name')->limit(20)->get(['id', 'user_id', 'name', 'slug', 'approval_status'])
+                ->map(fn (RestaurantProfile $r) => ['id' => $r->id, 'label' => $r->name, 'detail' => '@'.$r->slug.' · '.($r->user?->name ?? 'No owner').' · '.ucfirst($r->approval_status)]);
+        } else {
+            $rows = DeliveryPartnerProfile::query()
+                ->with('user:id,name,email,phone')
+                ->when($term !== '', fn ($q) => $q->whereHas('user', fn ($u) => $u->where('name', 'like', "%{$term}%")->orWhere('email', 'like', "%{$term}%")->orWhere('phone', 'like', "%{$term}%")))
+                ->orderByDesc('id')->limit(20)->get(['id', 'user_id', 'vehicle_type', 'vehicle_number', 'verification_status'])
+                ->map(fn (DeliveryPartnerProfile $p) => ['id' => $p->id, 'label' => $p->user?->name ?? "Rider #{$p->id}", 'detail' => trim(($p->vehicle_type ?? 'Vehicle').' '.($p->vehicle_number ?? '')).' · '.ucfirst($p->verification_status)]);
+        }
+
+        return response()->json(['data' => $rows->values()]);
     }
 
     public function store(Request $request): JsonResponse
@@ -207,6 +237,49 @@ class SettlementController extends Controller
         ], 201);
     }
 
+    public function approvedPayoutAccounts(Settlement $settlement): JsonResponse
+    {
+        $ownerType = $settlement->settlement_type === Settlement::TYPE_RESTAURANT_PAYOUT
+            ? RestaurantProfile::class
+            : DeliveryPartnerProfile::class;
+        $ownerId = $settlement->settlement_type === Settlement::TYPE_RESTAURANT_PAYOUT
+            ? $settlement->restaurant_profile_id
+            : $settlement->delivery_partner_id;
+
+        if (! $ownerId) {
+            return response()->json(['data' => []]);
+        }
+
+        $accounts = PayoutAccount::query()
+            ->with('paymentMethod')
+            ->where('owner_type', $ownerType)
+            ->where('owner_id', $ownerId)
+            ->where('verification_status', PayoutAccount::STATUS_APPROVED)
+            ->where('is_active', true)
+            ->orderByDesc('is_default')
+            ->latest('id')
+            ->get()
+            ->map(fn (PayoutAccount $account): array => [
+                'id' => $account->id,
+                'provider_name' => $account->paymentMethod?->name,
+                'provider_code' => $account->paymentMethod?->code,
+                'account_holder_name' => $account->account_holder_name,
+                'masked_receiving_number' => $account->maskedReceivingPhone() ?? $account->maskedBankAccountNumber(),
+                'is_default' => $account->is_default,
+                'has_qr' => filled($account->qr_image_path),
+                'qr_url' => filled($account->qr_image_path) ? route('admin.payout-accounts.qr', $account) : null,
+            ]);
+
+        return response()->json(['data' => $accounts]);
+    }
+
+    public function transferReceipt(Settlement $settlement): StreamedResponse
+    {
+        abort_if(blank($settlement->transfer_receipt_path) || ! Storage::disk('local')->exists($settlement->transfer_receipt_path), 404);
+
+        return Storage::disk('local')->response($settlement->transfer_receipt_path);
+    }
+
     public function process(Request $request, Settlement $settlement): JsonResponse
     {
         $validated = $request->validate([
@@ -214,6 +287,9 @@ class SettlementController extends Controller
             'receipt' => ['required_if:status,processed', 'nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240'],
             'financial_transaction_ids' => ['nullable', 'array'],
             'financial_transaction_ids.*' => ['integer', 'distinct', 'exists:financial_transactions,id'],
+            'payout_account_id' => ['nullable', 'integer', 'exists:payout_accounts,id'],
+            'external_transaction_reference' => ['nullable', 'string', 'max:150'],
+            'transfer_receipt' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
         ]);
 
         $providedTransactionIds = array_values(array_map('intval', $validated['financial_transaction_ids'] ?? []));
@@ -224,9 +300,12 @@ class SettlementController extends Controller
                 'message' => 'Financial transactions cannot be attached while cancelling a settlement.',
             ], 422);
         }
+        $uploadedReceipt = $request->file('transfer_receipt') ?? $request->file('receipt');
+        $receiptPath = $uploadedReceipt
+            ? $uploadedReceipt->store('settlement-receipts/'.$settlement->id, 'local')
+            : null;
 
-        $receiptPath = $request->file('receipt')?->store('settlement-receipts', 'local');
-        $result = DB::transaction(function () use ($request, $settlement, $newStatus, $providedTransactionIds, $receiptPath) {
+        $result = DB::transaction(function () use ($request, $settlement, $newStatus, $providedTransactionIds, $validated, $receiptPath) {
             $locked = Settlement::query()
                 ->whereKey($settlement->id)
                 ->lockForUpdate()
@@ -291,8 +370,36 @@ class SettlementController extends Controller
                 $locked->transactions()->syncWithoutDetaching($allTransactionIds);
             }
 
+            $payoutAccount = null;
+            if (! empty($validated['payout_account_id'])) {
+                $payoutAccount = PayoutAccount::query()
+                    ->with('paymentMethod')
+                    ->whereKey((int) $validated['payout_account_id'])
+                    ->lockForUpdate()
+                    ->first();
+
+                $expectedOwnerType = $locked->settlement_type === Settlement::TYPE_RESTAURANT_PAYOUT
+                    ? RestaurantProfile::class
+                    : DeliveryPartnerProfile::class;
+                $expectedOwnerId = $locked->settlement_type === Settlement::TYPE_RESTAURANT_PAYOUT
+                    ? $locked->restaurant_profile_id
+                    : $locked->delivery_partner_id;
+
+                if (! $payoutAccount || $payoutAccount->owner_type !== $expectedOwnerType || (int) $payoutAccount->owner_id !== (int) $expectedOwnerId) {
+                    return ['error' => 'Selected payout account does not belong to this settlement recipient.', 'status' => 422];
+                }
+
+                if (! $payoutAccount->isApprovedAndActive()) {
+                    return ['error' => 'Selected payout account must be approved and active before processing payout.', 'status' => 422];
+                }
+            }
+
             $locked->forceFill([
                 'status' => Settlement::STATUS_PROCESSED,
+                'payout_account_id' => $payoutAccount?->id,
+                'payout_account_snapshot' => $payoutAccount?->toSettlementSnapshot(),
+                'external_transaction_reference' => $validated['external_transaction_reference'] ?? $locked->external_transaction_reference,
+                'transfer_receipt_path' => $receiptPath ?? $locked->transfer_receipt_path,
                 'processed_by' => $request->user()->id,
                 'processed_at' => now(),
                 'receipt_path' => $receiptPath,

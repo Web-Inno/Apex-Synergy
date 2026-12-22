@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\RestaurantBranch;
 use App\Models\RestaurantProfile;
 use App\Services\LocationService;
+use App\Services\Location\CoverageService;
 use App\Services\RestaurantMarketplaceEligibilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,7 @@ class RestaurantController extends Controller
     public function index(Request $request): JsonResponse
     {
         $locationService = app(LocationService::class);
+        $coverageService = app(CoverageService::class);
         $maxSearchRadius = (float) config('location.max_search_radius_km', 50.0);
         $defaultSearchRadius = (float) config('location.default_search_radius_km', 5.0);
 
@@ -66,6 +68,7 @@ class RestaurantController extends Controller
                 'cover_image',
                 'phone',
                 'email',
+                'approval_status',
             ]);
 
         $locationMeta = [
@@ -104,6 +107,8 @@ class RestaurantController extends Controller
                         'minimum_order_amount',
                         'average_preparation_time',
                         'operating_status',
+                        'location_verification_status',
+                        'coverage_suspended',
                     ]);
                 }])
                 ->orderBy('name')
@@ -111,9 +116,10 @@ class RestaurantController extends Controller
                 ->get();
 
             $ranked = $restaurants
-                ->map(function (RestaurantProfile $restaurant) use ($locationService, $lat, $lng, $searchRadiusKm) {
+                ->map(function (RestaurantProfile $restaurant) use ($locationService, $coverageService, $lat, $lng, $searchRadiusKm) {
                     $nearest = $restaurant->branches
-                        ->map(function (RestaurantBranch $branch) use ($locationService, $lat, $lng) {
+                        ->map(function (RestaurantBranch $branch) use ($locationService, $lat, $lng, $restaurant) {
+                            $branch->setRelation('restaurantProfile', $restaurant);
                             return [
                                 'branch' => $branch,
                                 'distance_km' => $locationService->distanceKm(
@@ -124,10 +130,10 @@ class RestaurantController extends Controller
                                 ),
                             ];
                         })
-                        ->filter(function (array $candidate) use ($searchRadiusKm) {
-                            $maxAllowed = min($searchRadiusKm, (float) $candidate['branch']->delivery_radius_km);
-
-                            return $candidate['distance_km'] <= $maxAllowed;
+                        ->filter(function (array $candidate) use ($searchRadiusKm, $coverageService, $lat, $lng) {
+                            $maxAllowed = min($searchRadiusKm, $coverageService->effectiveRadiusKm($candidate['branch']));
+                            if ($candidate['distance_km'] > $maxAllowed) return false;
+                            return $coverageService->coversCoordinates($candidate['branch'], (float) $lat, (float) $lng);
                         })
                         ->sortBy('distance_km')
                         ->first();
@@ -158,7 +164,7 @@ class RestaurantController extends Controller
                             'township' => $branch->township,
                             'latitude' => (float) $branch->latitude,
                             'longitude' => (float) $branch->longitude,
-                            'delivery_radius_km' => (float) $branch->delivery_radius_km,
+                            'delivery_radius_km' => $coverageService->effectiveRadiusKm($branch),
                             'minimum_order_amount' => (float) $branch->minimum_order_amount,
                             'average_preparation_time' => $branch->average_preparation_time,
                             'operating_status' => $branch->operating_status,

@@ -8,6 +8,8 @@ use App\Models\Order;
 use App\Models\RestaurantBranch;
 use App\Models\RestaurantDeliveryZone;
 use App\Models\RestaurantServiceArea;
+use App\Models\RiderDeliveryZone;
+use App\Models\ServiceZone;
 use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -76,9 +78,16 @@ class LocationManagementController extends Controller
         ]);
 
         DB::transaction(function () use ($request, $branch, $validated): void {
-            RestaurantDeliveryZone::query()->where('restaurant_branch_id', $branch->id)->delete();
+            $lockedBranch = RestaurantBranch::query()->whereKey($branch->id)->lockForUpdate()->firstOrFail();
+            $zoneIds = collect($validated['service_zone_ids'])->map(fn ($id) => (int) $id)->sort()->values();
+            $activeIds = ServiceZone::query()->whereIn('id', $zoneIds)->where('is_active', true)->lockForUpdate()->pluck('id')->sort()->values();
+            if ($activeIds->all() !== $zoneIds->all()) {
+                abort(422, 'Only active service zones can be assigned to a branch.');
+            }
+            $old = RestaurantDeliveryZone::query()->where('restaurant_branch_id', $lockedBranch->id)->pluck('service_zone_id')->sort()->values()->all();
+            RestaurantDeliveryZone::query()->where('restaurant_branch_id', $lockedBranch->id)->delete();
 
-            foreach ($validated['service_zone_ids'] as $zoneId) {
+            foreach ($zoneIds as $zoneId) {
                 RestaurantDeliveryZone::create([
                     'restaurant_branch_id' => $branch->id,
                     'service_zone_id' => $zoneId,
@@ -88,6 +97,8 @@ class LocationManagementController extends Controller
                     'approved_at' => now(),
                 ]);
             }
+            $this->audit->record($request, 'branch.delivery_zones.synced', 'restaurant_branches', $lockedBranch,
+                ['service_zone_ids' => $old], ['service_zone_ids' => $zoneIds->all()]);
         });
 
         return response()->json([
@@ -96,6 +107,40 @@ class LocationManagementController extends Controller
                 ->with('serviceZone:id,name')
                 ->get(),
         ]);
+    }
+
+    public function syncRiderZones(Request $request, DeliveryPartnerProfile $deliveryPartner): JsonResponse
+    {
+        $validated = $request->validate([
+            'service_zone_ids' => ['required', 'array'],
+            'service_zone_ids.*' => ['integer', 'distinct', 'exists:service_zones,id'],
+        ]);
+
+        DB::transaction(function () use ($request, $deliveryPartner, $validated): void {
+            $partner = DeliveryPartnerProfile::query()->whereKey($deliveryPartner->id)->lockForUpdate()->firstOrFail();
+            $zoneIds = collect($validated['service_zone_ids'])->map(fn ($id) => (int) $id)->sort()->values();
+            $activeIds = ServiceZone::query()->whereIn('id', $zoneIds)->where('is_active', true)->lockForUpdate()->pluck('id')->sort()->values();
+            if ($activeIds->all() !== $zoneIds->all()) abort(422, 'Only active service zones can be assigned to a delivery partner.');
+            $old = RiderDeliveryZone::query()->where('delivery_partner_id', $partner->id)->pluck('service_zone_id')->sort()->values()->all();
+            RiderDeliveryZone::query()->where('delivery_partner_id', $partner->id)->delete();
+            $zones = ServiceZone::query()->whereIn('id', $zoneIds)->get()->keyBy('id');
+            foreach ($zoneIds as $zoneId) {
+                $zone = $zones[$zoneId];
+                RiderDeliveryZone::create([
+                    'delivery_partner_id' => $partner->id,
+                    'service_zone_id' => $zoneId,
+                    'is_active' => true,
+                    // Operating areas are snapshotted so pricing-zone edits do not silently
+                    // change dispatch eligibility for configured riders.
+                    'boundary_snapshot' => $zone->boundary,
+                    'zone_name_snapshot' => $zone->name,
+                ]);
+            }
+            $this->audit->record($request, 'delivery_partner.delivery_zones.synced', 'delivery_partner_profiles', $partner,
+                ['service_zone_ids' => $old], ['service_zone_ids' => $zoneIds->all()]);
+        });
+
+        return response()->json(['data' => RiderDeliveryZone::query()->where('delivery_partner_id', $deliveryPartner->id)->with('serviceZone:id,name,base_delivery_fee,is_active')->get()]);
     }
 
     public function areaAnalytics(): JsonResponse

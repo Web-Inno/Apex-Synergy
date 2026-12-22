@@ -14,9 +14,17 @@ class Refund extends Model
 
     public const STATUS_APPROVED = 'approved';
 
+    public const STATUS_PROCESSING = 'processing';
+
     public const STATUS_PROCESSED = 'processed';
 
     public const STATUS_REJECTED = 'rejected';
+
+    public const STATUS_FAILED = 'failed';
+
+    public const METHOD_ORIGINAL = 'original_payment';
+
+    public const METHOD_MANUAL = 'manual_transfer';
 
     public const TYPE_GENERAL = 'general';
 
@@ -32,8 +40,10 @@ class Refund extends Model
     public const STATUSES = [
         self::STATUS_PENDING,
         self::STATUS_APPROVED,
+        self::STATUS_PROCESSING,
         self::STATUS_PROCESSED,
         self::STATUS_REJECTED,
+        self::STATUS_FAILED,
     ];
 
     /**
@@ -50,6 +60,12 @@ class Refund extends Model
         'payment_id',
         'order_item_id',
         'refund_type',
+        'refund_method',
+        'customer_refund_destination_id',
+        'destination_snapshot',
+        'execution_method',
+        'external_transaction_reference',
+        'transfer_receipt_path',
         'quantity',
         'amount',
         'tax_refund_amount',
@@ -57,8 +73,13 @@ class Refund extends Model
         'commission_adjustment_amount',
         'allocation_snapshot',
         'reason',
+        'admin_note',
+        'rejection_reason',
+        'failed_reason',
         'status',
         'requested_by',
+        'approved_by',
+        'approved_at',
         'processed_by',
         'processed_at',
     ];
@@ -71,7 +92,9 @@ class Refund extends Model
             'restaurant_adjustment_amount' => 'decimal:2',
             'commission_adjustment_amount' => 'decimal:2',
             'allocation_snapshot' => 'array',
+            'destination_snapshot' => 'array',
             'quantity' => 'integer',
+            'approved_at' => 'datetime',
             'processed_at' => 'datetime',
         ];
     }
@@ -96,11 +119,22 @@ class Refund extends Model
         return $this->belongsTo(OrderItem::class);
     }
 
+    public function destination(): BelongsTo
+    {
+        return $this->belongsTo(CustomerRefundDestination::class, 'customer_refund_destination_id');
+    }
+
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
     public function canTransitionTo(string $status): bool
     {
         $allowed = match ($this->status) {
-            self::STATUS_PENDING => [self::STATUS_APPROVED, self::STATUS_PROCESSED, self::STATUS_REJECTED],
-            self::STATUS_APPROVED => [self::STATUS_PROCESSED, self::STATUS_REJECTED],
+            self::STATUS_PENDING => [self::STATUS_APPROVED, self::STATUS_PROCESSING, self::STATUS_PROCESSED, self::STATUS_REJECTED],
+            self::STATUS_APPROVED => [self::STATUS_PROCESSING, self::STATUS_PROCESSED, self::STATUS_REJECTED, self::STATUS_FAILED],
+            self::STATUS_PROCESSING => [self::STATUS_PROCESSED, self::STATUS_FAILED, self::STATUS_REJECTED],
             default => [],
         };
 
@@ -109,6 +143,6 @@ class Refund extends Model
 
     public function isTerminal(): bool
     {
-        return in_array($this->status, [self::STATUS_PROCESSED, self::STATUS_REJECTED], true);
+        return in_array($this->status, [self::STATUS_PROCESSED, self::STATUS_REJECTED, self::STATUS_FAILED], true);
     }
 }

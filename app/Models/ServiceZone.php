@@ -30,4 +30,14 @@ class ServiceZone extends Model
     {
         return $this->hasMany(DeliveryFeeRule::class);
     }
+
+    public function branchAssignments(): HasMany
+    {
+        return $this->hasMany(RestaurantDeliveryZone::class);
+    }
+
+    public function riderAssignments(): HasMany
+    {
+        return $this->hasMany(RiderDeliveryZone::class);
+    }
 }

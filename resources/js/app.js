@@ -42,6 +42,7 @@ import {
     adminOrders,
     adminPublicPageEdit,
     adminPublicPages,
+    adminRecordReview,
     adminRefunds,
     adminRestaurantShow,
     adminRestaurants,
@@ -51,6 +52,7 @@ import {
     adminSettlements,
     adminSettings,
     adminStatusClass,
+    adminSubscriptionShow,
     adminSubscriptions,
     adminVouchers,
     registerAdminUi,
@@ -77,6 +79,7 @@ window.adminMenuModeration = adminMenuModeration;
 window.adminOrders = adminOrders;
 window.adminPublicPageEdit = adminPublicPageEdit;
 window.adminPublicPages = adminPublicPages;
+window.adminRecordReview = adminRecordReview;
 window.adminRefunds = adminRefunds;
 window.adminRestaurants = adminRestaurants;
 window.adminRestaurantShow = adminRestaurantShow;
@@ -86,6 +89,7 @@ window.adminSettlementShow = adminSettlementShow;
 window.adminSettlements = adminSettlements;
 window.adminSettings = adminSettings;
 window.adminStatusClass = adminStatusClass;
+window.adminSubscriptionShow = adminSubscriptionShow;
 window.adminSubscriptions = adminSubscriptions;
 window.adminVouchers = adminVouchers;
 

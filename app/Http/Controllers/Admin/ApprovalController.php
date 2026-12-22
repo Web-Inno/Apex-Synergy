@@ -11,7 +11,6 @@ use App\Models\SubscriptionInvoice;
 use App\Services\AuditLogService;
 use App\Services\Finance\SubscriptionBillingService;
 use App\Services\RestaurantMarketplaceEligibilityService;
-use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -116,8 +115,10 @@ class ApprovalController extends Controller
 
         $validated = $request->validate([
             'status' => ['required', 'string', Rule::in(['active', 'cancelled', 'expired', 'suspended'])],
-            'starts_at' => ['nullable', 'date'],
-            'ends_at' => ['nullable', 'date'],
+            'starts_at' => ['nullable', 'date_format:Y-m-d'],
+            // Terms are always computed server-side from the plan; accepting this would
+            // permit backdating and overlapping subscription periods.
+            'ends_at' => ['prohibited'],
             'is_complimentary' => ['sometimes', 'boolean'],
             'suspension_reason' => ['nullable', 'string', 'max:500'],
             'payment_method' => ['nullable', 'string', 'max:30'],

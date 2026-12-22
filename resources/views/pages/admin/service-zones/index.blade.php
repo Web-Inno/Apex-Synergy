@@ -46,6 +46,14 @@
 
         <x-admin.feedback />
 
+        <form @submit.prevent="searchZones()" class="admin-filter-panel flex flex-wrap items-end gap-3" aria-label="Search service zones">
+            <div class="min-w-[16rem] flex-1">
+                <label class="admin-label" for="zone-search">Search zones</label>
+                <input id="zone-search" type="search" x-model="zoneSearch" placeholder="Zone name" class="admin-input" />
+            </div>
+            <button type="submit" class="admin-btn admin-btn-primary">Search</button>
+        </form>
+
         <div x-show="loading" x-cloak class="rounded-[24px] bg-white border border-[#ECE8DE] p-8 text-center text-sm font-semibold text-[#777777]">
             Loading service zones…
         </div>
@@ -132,6 +140,12 @@
                     </div>
                 </div>
             </template>
+        </div>
+
+        <div x-show="zoneMeta.last_page > 1" class="flex items-center justify-end gap-2 text-xs">
+            <button type="button" @click="load(zoneMeta.current_page - 1)" :disabled="zoneMeta.current_page <= 1 || loading" class="admin-btn admin-btn-sm admin-btn-secondary">Previous</button>
+            <span x-text="`Page ${zoneMeta.current_page} of ${zoneMeta.last_page}`"></span>
+            <button type="button" @click="load(zoneMeta.current_page + 1)" :disabled="zoneMeta.current_page >= zoneMeta.last_page || loading" class="admin-btn admin-btn-sm admin-btn-secondary">Next</button>
         </div>
 
         {{-- ============================================================== --}}
