@@ -8,6 +8,7 @@ use App\Models\RestaurantSubscription;
 use App\Models\SubscriptionInvoice;
 use App\Services\Location\CoverageService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 
@@ -27,6 +28,7 @@ class RestaurantMarketplaceEligibilityService
         $subscription = $restaurant->subscriptions()
             ->with(['plan', 'invoice'])
             ->where('status', 'active')
+            ->confirmedPayment()
             ->whereNotNull('starts_at')
             ->where('starts_at', '<=', $now)
             ->where(function ($query) use ($now) {
@@ -47,6 +49,61 @@ class RestaurantMarketplaceEligibilityService
         return $subscription;
     }
 
+    /**
+     * @return Collection<int, RestaurantSubscription>
+     */
+    public function scheduledSubscriptions(RestaurantProfile $restaurant): Collection
+    {
+        $now = now();
+
+        return $restaurant->subscriptions()
+            ->with(['plan', 'invoice'])
+            ->where('status', 'active')
+            ->confirmedPayment()
+            ->whereNotNull('starts_at')
+            ->where('starts_at', '>', $now)
+            ->where(function ($query) {
+                $query->whereColumn('ends_at', '>', 'starts_at')
+                    ->orWhere(function ($lifetimeQuery) {
+                        $lifetimeQuery->whereNull('ends_at')
+                            ->whereHas('plan', fn ($planQuery) => $planQuery->where('is_lifetime', true));
+                    });
+            })
+            ->orderBy('starts_at')
+            ->orderBy('id')
+            ->get();
+    }
+
+    public function nextScheduledSubscription(RestaurantProfile $restaurant): ?RestaurantSubscription
+    {
+        return $this->scheduledSubscriptions($restaurant)->first();
+    }
+
+    public function hasActiveOrScheduledCoverageAfter(RestaurantSubscription $subscription): bool
+    {
+        if ($subscription->ends_at === null) {
+            return true;
+        }
+
+        $boundary = $subscription->ends_at;
+
+        return RestaurantSubscription::query()
+            ->where('restaurant_profile_id', $subscription->restaurant_profile_id)
+            ->whereKeyNot($subscription->id)
+            ->where('status', 'active')
+            ->confirmedPayment()
+            ->whereNotNull('starts_at')
+            ->where('starts_at', '<=', $boundary)
+            ->where(function ($query) use ($boundary) {
+                $query->where('ends_at', '>', $boundary)
+                    ->orWhere(function ($lifetimeQuery) {
+                        $lifetimeQuery->whereNull('ends_at')
+                            ->whereHas('plan', fn ($planQuery) => $planQuery->where('is_lifetime', true));
+                    });
+            })
+            ->exists();
+    }
+
     public function hasValidSubscription(RestaurantProfile $restaurant): bool
     {
         $cacheKey = self::CACHE_PREFIX.$restaurant->id.':sub';
@@ -63,7 +120,12 @@ class RestaurantMarketplaceEligibilityService
             $ttl = max(1, min(300, (int) now()->diffInSeconds($sub->ends_at, false)));
             Cache::put($cacheKey, true, $ttl);
         } elseif (! $valid) {
-            Cache::put($cacheKey, false, 60);
+            $nextScheduled = $this->nextScheduledSubscription($restaurant);
+            $ttl = 60;
+            if ($nextScheduled !== null && $nextScheduled->starts_at !== null) {
+                $ttl = max(1, min(60, (int) now()->diffInSeconds($nextScheduled->starts_at, false)));
+            }
+            Cache::put($cacheKey, false, $ttl);
         }
 
         return $valid;
@@ -146,6 +208,9 @@ class RestaurantMarketplaceEligibilityService
             }
             if ($latestSub->status === 'expired' || ($latestSub->ends_at !== null && $latestSub->ends_at->lte(now()))) {
                 return 'Subscription has expired.';
+            }
+            if ($latestSub->status === 'active' && $latestSub->starts_at !== null && $latestSub->starts_at->gt(now())) {
+                return 'Subscription is scheduled to start on '.$latestSub->starts_at->toDateTimeString().'.';
             }
 
             return 'Subscription is not active.';

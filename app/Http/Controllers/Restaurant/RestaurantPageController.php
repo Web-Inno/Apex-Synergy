@@ -166,7 +166,7 @@ class RestaurantPageController extends Controller
         $profile = $this->resolveProfile($request);
         abort_unless($subscription->restaurant_profile_id === $profile->id, 403);
 
-        $subscription->load('plan');
+        $subscription->load(['plan', 'invoice']);
 
         return view('pages.restaurants.subscriptions.show', [
             'subscription' => $subscription,

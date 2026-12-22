@@ -113,6 +113,30 @@ class RestaurantProfile extends Model
         return $this->approval_status === 'approved';
     }
 
+    public function logoUrl(): ?string
+    {
+        return $this->resolvePublicMediaUrl($this->logo);
+    }
+
+    public function coverImageUrl(): ?string
+    {
+        return $this->resolvePublicMediaUrl($this->cover_image);
+    }
+
+    private function resolvePublicMediaUrl(?string $path): ?string
+    {
+        if (! is_string($path) || trim($path) === '') {
+            return null;
+        }
+
+        $trimmed = trim($path);
+        if (preg_match('/^(https?:\/\/|data:|\/)/i', $trimmed) === 1) {
+            return $trimmed;
+        }
+
+        return '/storage/'.ltrim($trimmed, '/');
+    }
+
     public function canCreateBranch(): bool
     {
         $subscription = $this->activeSubscription;

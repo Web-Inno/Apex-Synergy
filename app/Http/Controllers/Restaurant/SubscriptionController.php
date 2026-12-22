@@ -13,6 +13,7 @@ use App\Services\RestaurantMarketplaceEligibilityService;
 use App\Services\Subscription\SubscriptionBenefitService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -42,6 +43,7 @@ class SubscriptionController extends Controller
         $active = $publicationService->validSubscription($profile);
         $eligibility = app(RestaurantMarketplaceEligibilityService::class);
         $benefits = app(SubscriptionBenefitService::class);
+        $scheduled = $eligibility->scheduledSubscriptions($profile);
 
         $remainingDays = ($active !== null && $active->ends_at !== null)
             ? max(0, (int) now()->startOfDay()->diffInDays($active->ends_at->startOfDay(), false))
@@ -50,6 +52,8 @@ class SubscriptionController extends Controller
         return response()->json([
             'data' => $profile->subscriptions()->with(['plan', 'invoice'])->latest()->get(),
             'active_subscription' => $active?->loadMissing(['plan', 'invoice']),
+            'scheduled_subscription' => $scheduled->first(),
+            'scheduled_subscriptions' => $scheduled->values(),
             'eligibility' => [
                 'marketplace_eligible' => $eligibility->canAppearInMarketplace($profile),
                 'failure_reason' => $eligibility->getEligibilityFailureReason($profile),
@@ -75,23 +79,46 @@ class SubscriptionController extends Controller
             ->where('is_active', true)
             ->findOrFail($validated['subscription_plan_id']);
 
-        $subscription = RestaurantSubscription::create([
-            'restaurant_profile_id' => $profile->id,
-            'subscription_plan_id' => $plan->id,
-            'max_branches_snapshot' => $plan->max_branches,
-            'max_menu_items_snapshot' => $plan->max_menu_items,
-            'commission_rate_snapshot' => $plan->commission_rate,
-            'status' => 'pending',
-        ]);
+        $result = DB::transaction(function () use ($profile, $plan, $validated, $billing): array {
+            RestaurantProfile::query()
+                ->whereKey($profile->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $invoice = $billing->createInvoiceForSubscription(
-            $subscription,
-            $validated['payment_method'] ?? null
-        );
+            if ($billing->hasActiveOrScheduledLifetimeSubscription($profile->id)) {
+                return [
+                    'error' => 'This restaurant already has an active lifetime subscription.',
+                    'status' => 422,
+                ];
+            }
+
+            $subscription = RestaurantSubscription::create([
+                'restaurant_profile_id' => $profile->id,
+                'subscription_plan_id' => $plan->id,
+                'max_branches_snapshot' => $plan->max_branches,
+                'max_menu_items_snapshot' => $plan->max_menu_items,
+                'commission_rate_snapshot' => $plan->commission_rate,
+                'status' => 'pending',
+            ]);
+
+            $invoice = $billing->createInvoiceForSubscription(
+                $subscription,
+                $validated['payment_method'] ?? null
+            );
+
+            return [
+                'subscription' => $subscription->load('plan'),
+                'invoice' => $invoice,
+            ];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json(['message' => $result['error']], $result['status']);
+        }
 
         return response()->json([
-            'data' => $subscription->load('plan'),
-            'invoice' => $invoice,
+            'data' => $result['subscription'],
+            'invoice' => $result['invoice'],
         ], 201);
     }
 

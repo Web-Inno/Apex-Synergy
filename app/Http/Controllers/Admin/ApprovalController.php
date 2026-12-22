@@ -106,8 +106,12 @@ class ApprovalController extends Controller
         return response()->json(['data' => $deliveryPartner->refresh()]);
     }
 
-    public function updateSubscription(Request $request, RestaurantSubscription $subscription): JsonResponse
-    {
+    public function updateSubscription(
+        Request $request,
+        RestaurantSubscription $subscription,
+        SubscriptionBillingService $billing,
+        RestaurantMarketplaceEligibilityService $eligibility
+    ): JsonResponse {
         Gate::authorize('update', $subscription);
 
         $validated = $request->validate([
@@ -121,57 +125,68 @@ class ApprovalController extends Controller
             'activation_reason' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $updates = ['status' => $validated['status']];
-        if (array_key_exists('is_complimentary', $validated)) {
-            $updates['is_complimentary'] = (bool) $validated['is_complimentary'];
-        }
-        if ($validated['status'] === 'suspended') {
-            $updates['suspension_reason'] = $validated['suspension_reason'] ?? 'Suspended by administrator.';
-        }
+        $result = DB::transaction(function () use ($request, $subscription, $validated, $billing, $eligibility): array {
+            RestaurantProfile::query()
+                ->whereKey($subscription->restaurant_profile_id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($validated['status'] === 'active') {
-            $plan = $subscription->plan;
-            $isComplimentary = (bool) ($updates['is_complimentary'] ?? $subscription->is_complimentary);
-            $existingInvoice = $subscription->invoice;
-            $alreadyPaid = $existingInvoice !== null && $existingInvoice->status === SubscriptionInvoice::STATUS_PAID;
+            $locked = RestaurantSubscription::query()
+                ->with(['plan', 'invoice'])
+                ->whereKey($subscription->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            if (! $isComplimentary && (float) ($plan?->price ?? 0) > 0 && ! $alreadyPaid && empty($validated['payment_reference'])) {
-                return response()->json([
-                    'message' => 'Verified payment reference or a paid subscription invoice is required before activating a paid subscription.',
-                ], 422);
+            $updates = ['status' => $validated['status']];
+            if (array_key_exists('is_complimentary', $validated)) {
+                $updates['is_complimentary'] = (bool) $validated['is_complimentary'];
+            }
+            if ($validated['status'] === 'suspended') {
+                $updates['suspension_reason'] = $validated['suspension_reason'] ?? 'Suspended by administrator.';
             }
 
-            $startsAt = isset($validated['starts_at'])
-                ? Carbon::parse($validated['starts_at'])
-                : ($subscription->starts_at ?? now());
+            if ($validated['status'] === 'active') {
+                $plan = $locked->plan;
+                $isComplimentary = (bool) ($updates['is_complimentary'] ?? $locked->is_complimentary);
+                $existingInvoice = $locked->invoice;
+                $alreadyPaid = $existingInvoice !== null && $existingInvoice->status === SubscriptionInvoice::STATUS_PAID;
 
-            $updates['starts_at'] = $startsAt;
-
-            if ($plan->is_lifetime) {
-                $updates['ends_at'] = isset($validated['ends_at']) ? Carbon::parse($validated['ends_at']) : null;
-            } else {
-                $endsAt = isset($validated['ends_at'])
-                    ? Carbon::parse($validated['ends_at'])
-                    : ($plan->billing_cycle === 'yearly' ? $startsAt->copy()->addYear() : $startsAt->copy()->addMonth());
-
-                if ($endsAt->lte($startsAt)) {
-                    return response()->json([
-                        'message' => 'Time-based subscriptions must have an end date after starts_at.',
-                    ], 422);
+                if (! $isComplimentary && (float) ($plan?->price ?? 0) > 0 && ! $alreadyPaid && empty($validated['payment_reference'])) {
+                    return [
+                        'error' => 'Verified payment reference or a paid subscription invoice is required before activating a paid subscription.',
+                        'status' => 422,
+                    ];
                 }
 
-                $updates['ends_at'] = $endsAt;
+                if ($billing->hasActiveOrScheduledLifetimeSubscription($locked->restaurant_profile_id, $locked->id)) {
+                    return [
+                        'error' => 'This restaurant already has an active lifetime subscription.',
+                        'status' => 422,
+                    ];
+                }
+
+                $explicitStartsAt = isset($validated['starts_at']) ? Carbon::parse($validated['starts_at']) : null;
+                $explicitEndsAt = isset($validated['ends_at']) ? Carbon::parse($validated['ends_at']) : null;
+
+                try {
+                    $window = $billing->resolveActivationWindow($locked, $explicitStartsAt, $explicitEndsAt);
+                } catch (\InvalidArgumentException $e) {
+                    return [
+                        'error' => $e->getMessage(),
+                        'status' => 422,
+                    ];
+                }
+
+                $updates['starts_at'] = $window['starts_at'];
+                $updates['ends_at'] = $window['ends_at'];
             }
-        }
 
-        DB::transaction(function () use ($request, $subscription, $updates, $validated): void {
-            $old = $subscription->only(['status', 'starts_at', 'ends_at', 'is_complimentary']);
+            $old = $locked->only(['status', 'starts_at', 'ends_at', 'is_complimentary']);
 
-            $subscription->forceFill($updates)->save();
+            $locked->forceFill($updates)->save();
 
-            if ($validated['status'] === 'active' && ! ($updates['is_complimentary'] ?? $subscription->is_complimentary)) {
-                $billing = app(SubscriptionBillingService::class);
-                $invoice = $billing->createInvoiceForSubscription($subscription, $validated['payment_method'] ?? null);
+            if ($validated['status'] === 'active' && ! ($updates['is_complimentary'] ?? $locked->is_complimentary)) {
+                $invoice = $billing->createInvoiceForSubscription($locked, $validated['payment_method'] ?? null);
                 $billing->markInvoicePaid(
                     $invoice,
                     $request->user()->id,
@@ -180,24 +195,32 @@ class ApprovalController extends Controller
                 );
             }
 
-            app(RestaurantMarketplaceEligibilityService::class)->invalidateCache($subscription->restaurant_profile_id);
+            $eligibility->invalidateCache($locked->restaurant_profile_id);
 
             $this->audit->record(
                 $request,
                 'subscription.status.updated',
                 'subscriptions',
-                $subscription,
+                $locked,
                 $old,
                 [
-                    ...$subscription->only(['status', 'starts_at', 'ends_at', 'is_complimentary']),
+                    ...$locked->only(['status', 'starts_at', 'ends_at', 'is_complimentary']),
                     'payment_method' => $validated['payment_method'] ?? null,
                     'payment_reference' => $validated['payment_reference'] ?? null,
                     'activation_reason' => $validated['activation_reason'] ?? null,
                 ]
             );
+
+            return ['subscription' => $locked->refresh()->load(['plan', 'invoice'])];
         });
 
-        return response()->json(['data' => $subscription->refresh()->load('plan')]);
+        if (isset($result['error'])) {
+            return response()->json(['message' => $result['error']], $result['status']);
+        }
+
+        $eligibility->invalidateCache($subscription->restaurant_profile_id);
+
+        return response()->json(['data' => $result['subscription']]);
     }
 
     public function subscriptionOverview(Request $request, RestaurantMarketplaceEligibilityService $eligibility): JsonResponse

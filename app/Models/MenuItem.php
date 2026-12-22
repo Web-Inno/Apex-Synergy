@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\MenuItemImageService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -32,6 +33,10 @@ class MenuItem extends Model
         'is_featured',
     ];
 
+    protected $appends = [
+        'image_url',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -41,6 +46,11 @@ class MenuItem extends Model
             'is_featured' => 'boolean',
             'reviewed_at' => 'datetime',
         ];
+    }
+
+    public function getImageUrlAttribute(): ?string
+    {
+        return app(MenuItemImageService::class)->publicUrl($this->image);
     }
 
     public function reviewer(): BelongsTo

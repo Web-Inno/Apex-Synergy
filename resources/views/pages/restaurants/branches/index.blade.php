@@ -1,5 +1,7 @@
 <x-restaurant-layout title="Branches — HuHu Partner" active-nav="branches">
-    <div x-data="huhuRestaurantBranches()" class="space-y-6">
+    <div x-data="huhuRestaurantBranches()" @keydown.escape.window="closeAlertModal()" class="space-y-6">
+        <x-restaurant-toast model="toast" />
+
         <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
                 <h1 class="font-display font-bold text-2xl sm:text-3xl text-[#171717]">My Branches</h1>
@@ -22,7 +24,7 @@
             Branch creation is disabled until your restaurant is approved and has an active subscription with remaining branch quota.
         </div>
 
-        <div x-show="error" x-cloak role="alert" class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-xs font-bold text-[#FF665F]" x-text="error"></div>
+        <div x-show="loadError" x-cloak role="alert" class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-xs font-bold text-[#FF665F]" x-text="loadError"></div>
         <div x-show="loading" class="h-44 rounded-[24px] bg-white border border-[#ECE8DE] animate-pulse"></div>
 
         <div x-show="!loading && items.length === 0" x-cloak class="rounded-[24px] bg-white border border-[#ECE8DE] p-8 text-center">
@@ -38,8 +40,22 @@
                             <p class="text-xs text-[#777777]" x-text="branch.address"></p>
                         </div>
                         <div class="flex flex-col items-end gap-1">
-                            <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase bg-[#FFFBE6] border border-[#FFD900] text-[#171717]" x-text="branch.approval_status"></span>
-                            <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase" :class="branch.operating_status === 'online' ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-700'" x-text="branch.operating_status"></span>
+                            <span
+                                class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase border"
+                                :class="branch.approval_status === 'approved'
+                                    ? 'bg-[#FFFBE6] border-[#FFD900] text-[#171717]'
+                                    : (branch.approval_status === 'rejected' || branch.approval_status === 'suspended'
+                                        ? 'bg-[#FFF2F1] border-[#FF665F]/40 text-[#D9382F]'
+                                        : 'bg-[#F5F3EE] border-[#DFDCD2] text-[#666666]')"
+                                x-text="branch.approval_status"
+                            ></span>
+                            <span
+                                class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase"
+                                :class="branch.operating_status === 'online'
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : (branch.operating_status === 'busy' ? 'bg-amber-50 text-amber-800' : 'bg-gray-100 text-gray-700')"
+                                x-text="branch.operating_status"
+                            ></span>
                         </div>
                     </div>
 
@@ -49,46 +65,134 @@
                     </div>
 
                     <div class="flex flex-wrap gap-2 pt-1">
-                        <button type="button" @click="setStatus(branch.id, 'online')" :disabled="busyId === branch.id || branch.operating_status === 'online'" class="rounded-xl bg-emerald-600 text-white px-3 py-1.5 text-xs font-bold disabled:opacity-40">Go Online</button>
-                        <button type="button" @click="setStatus(branch.id, 'busy')" :disabled="busyId === branch.id || branch.operating_status === 'busy'" class="rounded-xl bg-[#FFD900] text-[#171717] px-3 py-1.5 text-xs font-bold disabled:opacity-40">Busy</button>
-                        <button type="button" @click="setStatus(branch.id, 'offline')" :disabled="busyId === branch.id || branch.operating_status === 'offline'" class="rounded-xl bg-[#FFFDF8] border border-[#E6E2D8] text-[#171717] px-3 py-1.5 text-xs font-bold disabled:opacity-40">Offline</button>
+                        <button type="button" @click="setStatus(branch, 'online')" :disabled="busyId === branch.id || branch.operating_status === 'online'" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-40">Go Online</button>
+                        <button type="button" @click="setStatus(branch, 'busy')" :disabled="busyId === branch.id || branch.operating_status === 'busy'" class="rounded-xl bg-[#FFD900] hover:bg-[#F5CE00] text-[#171717] px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-40">Busy</button>
+                        <button type="button" @click="setStatus(branch, 'offline')" :disabled="busyId === branch.id || branch.operating_status === 'offline'" class="rounded-xl bg-[#FFFDF8] border border-[#E6E2D8] hover:border-[#171717] text-[#171717] px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-40">Offline</button>
                     </div>
                 </div>
             </template>
+        </div>
+
+        {{-- Floating Pop-up Alert Modal (e.g. "This branch must be approved before going online.") --}}
+        <div
+            x-show="alertModal.open"
+            x-cloak
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Branch status notice"
+            class="fixed inset-0 z-[1100] flex items-center justify-center p-4"
+        >
+            <div
+                x-show="alertModal.open"
+                x-transition.opacity.duration.150ms
+                @click="closeAlertModal()"
+                class="fixed inset-0 bg-[#171717]/60 backdrop-blur-xs"
+                aria-hidden="true"
+            ></div>
+
+            <div
+                x-show="alertModal.open"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                x-transition:leave-end="opacity-0 scale-95 translate-y-2"
+                @click.stop
+                class="relative z-10 w-full max-w-sm rounded-[28px] bg-white border border-[#ECE8DE] p-6 sm:p-7 text-center shadow-2xl space-y-4"
+            >
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 text-[#D9382F] inline-flex items-center justify-center">
+                    <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008zM10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                    </svg>
+                </div>
+
+                <div class="space-y-1.5">
+                    <h2 class="font-display font-bold text-xl text-[#171717]" x-text="alertModal.title"></h2>
+                    <p class="text-xs sm:text-sm text-[#555555] leading-relaxed" x-text="alertModal.message"></p>
+                </div>
+
+                <div class="pt-1">
+                    <button
+                        type="button"
+                        @click="closeAlertModal()"
+                        class="w-full rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] font-extrabold text-xs sm:text-sm py-3 px-5 transition-colors"
+                    >
+                        OK, Got It
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 
     <script>
         window.huhuRestaurantBranches = function () {
-            const headers = { Accept: 'application/json' };
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const headers = { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken };
+
             return {
                 loading: true,
                 busyId: null,
-                error: '',
+                loadError: '',
                 items: [],
                 meta: {},
+                toast: { show: false, type: 'success', message: '' },
+                toastTimer: null,
+                alertModal: {
+                    open: false,
+                    title: 'Action Not Allowed',
+                    message: '',
+                },
+
                 init() { this.load(); },
+
+                openAlertModal(title, message) {
+                    this.alertModal = {
+                        open: true,
+                        title: title || 'Action Not Allowed',
+                        message: message || 'Unable to update branch status.',
+                    };
+                },
+
+                closeAlertModal() {
+                    this.alertModal.open = false;
+                },
+
+                notify(type, message) {
+                    if (this.toastTimer) clearTimeout(this.toastTimer);
+                    this.toast = { show: true, type, message };
+                    this.toastTimer = setTimeout(() => {
+                        this.toast.show = false;
+                    }, 3500);
+                },
+
                 async load() {
                     this.loading = true;
-                    this.error = '';
+                    this.loadError = '';
                     try {
                         const res = await window.axios.get(@js(route('restaurant.branches.index')), { headers });
                         this.items = res.data?.data || [];
                         this.meta = res.data?.meta || {};
                     } catch (err) {
-                        this.error = err?.response?.data?.message || 'Unable to load branches.';
+                        this.loadError = err?.response?.data?.message || 'Unable to load branches.';
                     } finally {
                         this.loading = false;
                     }
                 },
-                async setStatus(id, status) {
-                    this.busyId = id;
-                    this.error = '';
+
+                async setStatus(branch, status) {
+                    this.busyId = branch.id;
                     try {
-                        await window.axios.patch(`/restaurant/branches/${encodeURIComponent(id)}/status`, { operating_status: status }, { headers });
+                        await window.axios.patch(
+                            `/restaurant/branches/${encodeURIComponent(branch.id)}/status`,
+                            { operating_status: status },
+                            { headers }
+                        );
+                        this.notify('success', `${branch.name} is now ${status}.`);
                         await this.load();
                     } catch (err) {
-                        this.error = err?.response?.data?.message || 'Could not update branch status.';
+                        const message = err?.response?.data?.message || 'Could not update branch status.';
+                        this.openAlertModal('Cannot Update Branch Status', message);
                     } finally {
                         this.busyId = null;
                     }
