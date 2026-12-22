@@ -424,17 +424,26 @@ class OrderController extends Controller
             ]);
 
             foreach ($formatted['items'] as $line) {
-                $order->items()->create([
+                $orderItem = $order->items()->create([
                     'menu_item_id' => $line['menu_item_id'],
                     'menu_item_variant_id' => $line['menu_item_variant_id'],
                     'item_name' => $line['menu_item_name'],
                     'variant_name' => $line['variant_name'],
                     'unit_price' => $line['unit_price'],
                     'quantity' => $line['quantity'],
-                    'addon_total' => 0,
+                    'addon_total' => $line['addon_total'] ?? 0,
                     'line_total' => $line['line_total'],
                     'special_instructions' => $line['special_instructions'],
                 ]);
+
+                foreach ($line['addons'] ?? [] as $addon) {
+                    $orderItem->addons()->create([
+                        'addon_id' => $addon['addon_id'],
+                        'addon_name' => $addon['name'] ?? 'Addon',
+                        'unit_price' => $addon['unit_price'],
+                        'quantity' => $addon['quantity'],
+                    ]);
+                }
             }
 
             $order->statusHistories()->create([
@@ -501,6 +510,12 @@ class OrderController extends Controller
     public function cancel(Request $request, Order $order, OrderStatusService $statusService): JsonResponse
     {
         abort_unless($order->customer_id === $request->user()->id, 403);
+
+        if ($order->order_status !== 'pending') {
+            return response()->json([
+                'message' => 'Only pending orders can be cancelled.',
+            ], 422);
+        }
 
         $validated = $request->validate([
             'reason' => ['nullable', 'string', 'max:500'],

@@ -128,6 +128,7 @@ it('tracks COD cash collection on delivery and verifies rider COD remittance', f
     $this->actingAs($rider)
         ->patchJson(route('delivery.deliveries.status', $delivery), [
             'status' => 'delivered',
+            'cash_collected' => 12000,
         ])
         ->assertOk();
 

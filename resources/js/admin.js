@@ -807,6 +807,10 @@ export function adminRestaurantShow(config = {}) {
                 this.busyKey = null;
             }
         },
+
+        updateStatus(item, status) {
+            return this.setStatus(item, status);
+        },
     };
 }
 

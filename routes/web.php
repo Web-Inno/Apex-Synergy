@@ -654,6 +654,9 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::get('/finance/ledger', [FinancialReportController::class, 'ledger'])
             ->middleware('permission:reports.view')
             ->name('finance.ledger');
+        Route::get('/finance/reconciliation', [FinancialReportController::class, 'reconciliation'])
+            ->middleware('permission:reports.view')
+            ->name('finance.reconciliation');
 
         // Tax Configuration & Remittance Reconciliation
         Route::get('/tax-rules', [TaxManagementController::class, 'index'])

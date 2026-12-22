@@ -180,6 +180,13 @@ class OrderDispatchController extends Controller
                 ];
             }
 
+            if ($requestedStatus === 'paid' && $lockedPayment->payment_method === 'cash_on_delivery') {
+                return [
+                    'error' => 'Cash on delivery payments must be marked paid through delivery cash collection, not manual status updates.',
+                    'status' => 422,
+                ];
+            }
+
             $now = now();
             $oldValues = [
                 'status' => $previousStatus,
@@ -215,7 +222,7 @@ class OrderDispatchController extends Controller
                 );
             }
 
-            if ($requestedStatus === 'paid' && $order->order_status === 'delivered') {
+            if (in_array($requestedStatus, ['paid', 'partially_refunded', 'refunded'], true) && $order->order_status === 'delivered') {
                 $statusService->transition($order->refresh(), 'completed', $request->user(), 'Payment verified and delivered order completed.');
             }
 

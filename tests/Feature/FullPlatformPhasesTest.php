@@ -412,6 +412,7 @@ test('wave 3: service zones, delivery requests, settlements, support tickets, an
         'total_amount' => 10000,
         'commission_rate' => 15,
         'commission_amount' => 1200,
+        'order_status' => 'accepted',
         'recipient_name' => 'Alice',
         'recipient_phone' => '09111222333',
         'delivery_address' => 'Yangon',

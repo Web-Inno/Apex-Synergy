@@ -285,7 +285,7 @@ test('partner earnings use pickup-to-dropoff gps breadcrumbs, filter spikes, and
     ]);
 
     $this->actingAs($ctx['bikerUser'])
-        ->patchJson(route('delivery.deliveries.status', $delivery), ['status' => 'delivered'])
+        ->patchJson(route('delivery.deliveries.status', $delivery), ['status' => 'delivered', 'cash_collected' => 9500])
         ->assertOk();
 
     $delivery->refresh();
@@ -358,7 +358,7 @@ test('missing gps breadcrumbs fall back to branch-to-customer estimate and minim
     ]);
 
     $this->actingAs($ctx['bikerUser'])
-        ->patchJson(route('delivery.deliveries.status', $delivery), ['status' => 'delivered'])
+        ->patchJson(route('delivery.deliveries.status', $delivery), ['status' => 'delivered', 'cash_collected' => 8000])
         ->assertOk();
 
     $delivery->refresh();

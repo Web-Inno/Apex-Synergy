@@ -26,6 +26,13 @@ class CodRemittanceController extends Controller
             'pending_amount' => round((float) $remittances->where('status', CodRemittance::STATUS_PENDING)->sum('amount_collected'), 2),
             'submitted_amount' => round((float) $remittances->where('status', CodRemittance::STATUS_SUBMITTED)->sum('amount_collected'), 2),
             'verified_amount' => round((float) $remittances->where('status', CodRemittance::STATUS_VERIFIED)->sum('amount_remitted'), 2),
+            'outstanding_amount' => round((float) $remittances
+                ->whereIn('status', [
+                    CodRemittance::STATUS_PENDING,
+                    CodRemittance::STATUS_SUBMITTED,
+                    CodRemittance::STATUS_DISPUTED,
+                ])
+                ->sum(fn (CodRemittance $remittance) => max(0.0, (float) $remittance->amount_collected - (float) $remittance->amount_remitted)), 2),
         ];
 
         return response()->json([
