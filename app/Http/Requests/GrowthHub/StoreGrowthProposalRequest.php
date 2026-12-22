@@ -13,6 +13,18 @@ class StoreGrowthProposalRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $user = $this->user();
+        if ($user && $user->isAdminStaff()) {
+            $this->merge([
+                'contact_name' => $this->input('contact_name') ?: $user->name,
+                'email' => $this->input('email') ?: $user->email,
+                'phone' => $this->input('phone') ?: ($user->phone ?: 'N/A'),
+            ]);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */

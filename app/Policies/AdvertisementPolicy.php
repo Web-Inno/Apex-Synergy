@@ -9,7 +9,7 @@ class AdvertisementPolicy
 {
     public function view(User $user, Advertisement $advertisement): bool
     {
-        if ($user->hasRole('admin') && $user->hasPermission('advertisements.view')) {
+        if ($user->isAdminStaff() && $user->hasPermission('advertisements.view')) {
             return true;
         }
 
@@ -20,7 +20,7 @@ class AdvertisementPolicy
 
     public function update(User $user, Advertisement $advertisement): bool
     {
-        if ($user->hasRole('admin') && $user->hasPermission('advertisements.update')) {
+        if ($user->isAdminStaff() && $user->hasPermission('advertisements.update')) {
             return true;
         }
 

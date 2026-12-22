@@ -9,13 +9,13 @@ class RestaurantSubscriptionPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasRole('admin')
+        return $user->isAdminStaff()
             || ($user->hasRole('restaurant') && $user->restaurantProfile !== null);
     }
 
     public function view(User $user, RestaurantSubscription $subscription): bool
     {
-        if ($user->hasRole('admin')) {
+        if ($user->isAdminStaff()) {
             return true;
         }
 
@@ -32,6 +32,6 @@ class RestaurantSubscriptionPolicy
 
     public function update(User $user, RestaurantSubscription $subscription): bool
     {
-        return $user->hasRole('admin');
+        return $user->isAdminStaff();
     }
 }

@@ -14,7 +14,7 @@ class AdvertisementTrackingController extends Controller
 {
     public function track(Request $request, Advertisement $advertisement): JsonResponse
     {
-        if ($request->user()?->hasRole('admin')) {
+        if ($request->user()?->isAdminStaff()) {
             return response()->json(['recorded' => false, 'reason' => 'admin_preview_excluded']);
         }
 

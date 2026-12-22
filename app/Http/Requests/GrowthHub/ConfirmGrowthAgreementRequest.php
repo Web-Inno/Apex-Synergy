@@ -8,7 +8,7 @@ class ConfirmGrowthAgreementRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->role?->slug === 'admin';
+        return $this->user()?->isAdminStaff() ?? false;
     }
 
     /**

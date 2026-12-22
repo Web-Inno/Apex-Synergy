@@ -2833,11 +2833,14 @@ export function adminVouchers(config = {}) {
 export function adminRoles(config = {}) {
     return {
         endpoint: config.endpoint,
+        storeUrl: config.storeUrl || '',
         syncUrlTemplate: config.syncUrlTemplate,
         roles: [],
         modules: [],
         selectedRoleId: null,
         selectedPermissionIds: [],
+        createOpen: false,
+        newRole: { name: '', description: '', grant_admin_access: true },
         loading: true,
         loadError: '',
         feedback: '',
@@ -2901,6 +2904,31 @@ export function adminRoles(config = {}) {
                 this.selectedPermissionIds = this.selectedPermissionIds.filter(
                     (id) => id !== permissionId
                 );
+            }
+        },
+
+        async createRole() {
+            if (!this.storeUrl || this.busyKey) return;
+            this.busyKey = 'create-role';
+            this.feedback = '';
+            this.actionError = '';
+            this.actionErrors = {};
+
+            try {
+                const response = await adminHttp.post(this.storeUrl, this.newRole);
+                const created = response?.data;
+                this.newRole = { name: '', description: '', grant_admin_access: true };
+                this.createOpen = false;
+                await this.load();
+                if (created?.id) {
+                    this.selectRole(created.id);
+                }
+                this.feedback = 'Staff role created. Select its module permissions and save.';
+            } catch (error) {
+                this.actionError = error.message || 'Unable to create role.';
+                this.actionErrors = error.errors || {};
+            } finally {
+                this.busyKey = null;
             }
         },
 
@@ -4440,6 +4468,123 @@ export function adminPublicPageEdit(config = {}) {
             } catch (error) {
                 this.actionError = error.message || 'Unable to delete FAQ.';
                 this.actionErrors = error.errors || {};
+            } finally {
+                this.busyKey = null;
+            }
+        },
+    };
+}
+
+export function adminStaff(config = {}) {
+    return {
+        endpoint: config.endpoint,
+        storeUrl: config.storeUrl,
+        roleUrlTemplate: config.roleUrlTemplate,
+        statusUrlTemplate: config.statusUrlTemplate,
+        currentUserId: config.currentUserId,
+        staff: [],
+        staffRoles: [],
+        createOpen: false,
+        form: {
+            name: '',
+            email: '',
+            phone: '',
+            password: '',
+            role_id: '',
+        },
+        loading: true,
+        loadError: '',
+        feedback: '',
+        actionError: '',
+        actionErrors: {},
+        busyKey: null,
+
+        async init() {
+            await this.load();
+        },
+
+        async load() {
+            this.loading = true;
+            this.loadError = '';
+
+            try {
+                const response = await adminHttp.get(this.endpoint);
+                this.staff = Array.isArray(response?.staff) ? response.staff : [];
+                this.staffRoles = Array.isArray(response?.staff_roles) ? response.staff_roles : [];
+            } catch (error) {
+                this.loadError = error.message || 'Unable to load admin staff.';
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        async createStaff() {
+            if (this.busyKey) return;
+            this.busyKey = 'create-staff';
+            this.feedback = '';
+            this.actionError = '';
+            this.actionErrors = {};
+
+            try {
+                await adminHttp.post(this.storeUrl, this.form);
+                this.form = { name: '', email: '', phone: '', password: '', role_id: '' };
+                this.createOpen = false;
+                this.feedback = 'Admin staff account created.';
+                await this.load();
+            } catch (error) {
+                this.actionError = error.message || 'Unable to create admin staff account.';
+                this.actionErrors = error.errors || {};
+            } finally {
+                this.busyKey = null;
+            }
+        },
+
+        async updateStaffRole(member, newRoleId) {
+            if (this.busyKey || !newRoleId) return;
+            this.busyKey = `role-${member.id}`;
+            this.feedback = '';
+            this.actionError = '';
+
+            try {
+                await adminHttp.patch(
+                    this.roleUrlTemplate.replace('__ID__', member.id),
+                    { role_id: Number(newRoleId) }
+                );
+                this.feedback = `Updated role for ${member.name}.`;
+                await this.load();
+            } catch (error) {
+                this.actionError = error.message || 'Unable to update staff role.';
+                await this.load();
+            } finally {
+                this.busyKey = null;
+            }
+        },
+
+        async toggleStatus(member) {
+            if (this.busyKey) return;
+            const nextStatus = member.status === 'active' ? 'suspended' : 'active';
+            const confirmed = await window.adminConfirm({
+                title: `${nextStatus === 'suspended' ? 'Suspend' : 'Activate'} ${member.name}`,
+                message: `Set ${member.email} status to ${nextStatus}?`,
+                confirmLabel: nextStatus === 'suspended' ? 'Suspend' : 'Activate',
+                danger: nextStatus === 'suspended',
+            });
+
+            if (!confirmed) return;
+
+            this.busyKey = `status-${member.id}`;
+            this.feedback = '';
+            this.actionError = '';
+
+            try {
+                await adminHttp.patch(
+                    this.statusUrlTemplate.replace('__ID__', member.id),
+                    { status: nextStatus }
+                );
+                this.feedback = `${member.name} is now ${nextStatus}.`;
+                await this.load();
+            } catch (error) {
+                this.actionError = error.message || 'Unable to update staff status.';
             } finally {
                 this.busyKey = null;
             }
