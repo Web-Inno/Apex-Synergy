@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Restaurant;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\RestaurantProfile;
+use App\Services\DeliveryDispatchService;
 use App\Services\OrderStatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,7 +33,12 @@ class RestaurantOrderController extends Controller
         return response()->json(['data' => $orders]);
     }
 
-    public function updateStatus(Request $request, Order $order, OrderStatusService $statusService): JsonResponse
+    public function updateStatus(
+        Request $request,
+        Order $order,
+        OrderStatusService $statusService,
+        DeliveryDispatchService $dispatchService
+    ): JsonResponse
     {
         $profile = $this->resolveProfile($request);
         $branchBelongsToOwner = $profile->branches()->whereKey($order->restaurant_branch_id)->exists();
@@ -55,7 +61,16 @@ class RestaurantOrderController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        return response()->json(['data' => $updated]);
+        $offers = $validated['status'] === 'ready_for_pickup'
+            ? $dispatchService->dispatchForOrder($updated)
+            : collect();
+
+        return response()->json([
+            'data' => $updated,
+            'dispatch' => $validated['status'] === 'ready_for_pickup'
+                ? ['offers_sent' => $offers->count()]
+                : null,
+        ]);
     }
 
     private function resolveProfile(Request $request): RestaurantProfile

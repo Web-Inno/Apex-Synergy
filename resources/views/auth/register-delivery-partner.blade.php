@@ -186,7 +186,7 @@
 
                         <div>
                             <label for="phone" class="block text-xs font-semibold uppercase tracking-wider text-[#171717]/75 mb-1.5">Phone *</label>
-                            <input id="phone" name="phone" type="tel" maxlength="20" pattern="[0-9+\-\s()]{7,20}" value="{{ old('phone') }}" placeholder="09..." :required="step === 2" class="block w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-sm text-[#171717]" />
+                            <input id="phone" name="phone" type="tel" inputmode="numeric" maxlength="20" pattern="[0-9]{7,20}" oninput="this.value = this.value.replace(/[^0-9]/g, '')" value="{{ old('phone') }}" placeholder="09..." :required="step === 2" class="block w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-sm text-[#171717]" />
                             @error('phone') <p class="mt-1 text-xs font-semibold text-[#FF665F]">{{ $message }}</p> @enderror
                         </div>
                     </div>

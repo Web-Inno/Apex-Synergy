@@ -23,13 +23,16 @@ class DeliveryDispatchService
     {
         $order->loadMissing('branch');
 
-        $centerLat = $order->delivery_latitude !== null
-            ? (float) $order->delivery_latitude
-            : (float) $order->branch->latitude;
+        // Riders need to be near the restaurant pickup point, not the customer's dropoff.
+        $centerLat = $order->branch?->latitude;
+        $centerLng = $order->branch?->longitude;
 
-        $centerLng = $order->delivery_longitude !== null
-            ? (float) $order->delivery_longitude
-            : (float) $order->branch->longitude;
+        if ($centerLat === null || $centerLng === null) {
+            return collect();
+        }
+
+        $centerLat = (float) $centerLat;
+        $centerLng = (float) $centerLng;
 
         $dispatchRadiusKm = $radiusKm ?? (float) config('location.dispatch_radius_km', 5.0);
         $maxAgeSeconds = (int) config('location.partner_location_max_age_seconds', 300);
