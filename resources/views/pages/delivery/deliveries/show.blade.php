@@ -95,10 +95,10 @@
                                 type="button"
                                 x-show="delivery.status === 'accepted'"
                                 @click="updateStatus('picked_up')"
-                                :disabled="submitting"
+                                :disabled="submitting || delivery.order?.order_status !== 'ready_for_pickup'"
                                 class="rounded-2xl bg-[#FFD900] hover:bg-[#f2ce00] text-[#171717] px-5 py-3 text-xs font-extrabold transition-colors disabled:opacity-50"
                             >
-                                <span x-text="submitting ? 'Updating...' : 'Mark Picked Up'"></span>
+                                <span x-text="submitting ? 'Updating...' : (delivery.order?.order_status === 'ready_for_pickup' ? 'Mark Picked Up' : 'Waiting for Ready for Pickup')"></span>
                             </button>
 
                             <button
@@ -150,9 +150,17 @@
                     </div>
                 </section>
 
-                <div x-show="delivery.status === 'failed' && delivery.failure_reason" x-cloak class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-xs sm:text-sm">
-                    <p class="font-extrabold uppercase tracking-wider text-[#D9382F]">Failure Remarks</p>
-                    <p class="mt-1 font-semibold text-[#171717]" x-text="delivery.failure_reason"></p>
+                <div x-show="['failed', 'cancelled'].includes(delivery.status)" x-cloak class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-xs sm:text-sm">
+                    <p class="font-extrabold uppercase tracking-wider text-[#D9382F]" x-text="delivery.status === 'cancelled' ? 'Delivery Cancelled' : 'Failure Remarks'"></p>
+                    <p class="mt-1 font-semibold text-[#171717]" x-text="delivery.failure_reason || 'This delivery was cancelled and cannot proceed.'"></p>
+                </div>
+
+                <div
+                    x-show="delivery.status === 'accepted' && !['ready_for_pickup', 'picked_up', 'on_the_way', 'delivered', 'completed', 'cancelled', 'rejected'].includes(delivery.order?.order_status)"
+                    x-cloak
+                    class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900] p-4 text-xs sm:text-sm text-[#171717]"
+                >
+                    <strong>Waiting for Restaurant:</strong> This order is currently <strong class="capitalize" x-text="String(delivery.order?.order_status || 'pending').replace(/_/g, ' ')"></strong>. You can mark it <strong>Picked Up</strong> once the restaurant accepts and marks it <strong>Ready for Pickup</strong>.
                 </div>
 
                 {{-- Map + Stops Grid --}}
@@ -179,7 +187,7 @@
                             </div>
                         </div>
 
-                        <div x-ref="tripMap" class="w-full h-80 sm:h-96 rounded-2xl border border-[#ECE8DE] overflow-hidden bg-[#F7F4EC]"></div>
+                        <div x-ref="tripMap" class="relative z-0 isolate w-full h-80 sm:h-96 rounded-2xl border border-[#ECE8DE] overflow-hidden bg-[#F7F4EC]"></div>
 
                         <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#777777]">
                             <div class="flex flex-wrap items-center gap-3">
@@ -349,7 +357,7 @@
 
                 stepClass(stepKey, idx) {
                     const current = this.delivery?.status;
-                    if (current === 'failed') {
+                    if (current === 'failed' || current === 'cancelled') {
                         return 'bg-white/5 border-white/10 text-white/50';
                     }
                     const currentIdx = orderMap.indexOf(current);
@@ -489,7 +497,7 @@
                 statusBadgeClass(status) {
                     const s = String(status || '').toLowerCase();
                     if (s === 'delivered') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
-                    if (s === 'failed') return 'bg-[#FFF2F1] text-[#D9382F] border-[#FF665F]/40';
+                    if (s === 'failed' || s === 'cancelled') return 'bg-[#FFF2F1] text-[#D9382F] border-[#FF665F]/40';
                     return 'bg-[#FFFBE6] text-[#171717] border-[#FFD900]';
                 },
 

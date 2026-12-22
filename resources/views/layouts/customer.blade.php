@@ -27,9 +27,10 @@
             $profileUrl = Route::has('customer.profile.show')
                 ? route('customer.profile.show')
                 : (Route::has('profile.edit') ? route('profile.edit') : url('/profile'));
+            $dashboardUrl = Route::has('dashboard') ? route('dashboard') : url('/dashboard');
             $homeUrl = Route::has('customer.dashboard')
                 ? route('customer.dashboard')
-                : (Route::has('dashboard') ? route('dashboard') : url('/'));
+                : $dashboardUrl;
 
             $isRestaurants = $activeNav === 'restaurants' || request()->routeIs('customer.restaurants.*', 'restaurants.*');
             $isOrders = $activeNav === 'orders' || request()->routeIs('customer.orders.*');
@@ -143,6 +144,9 @@
                                     <a href="{{ $profileUrl }}" role="menuitem" class="block px-4 py-2 text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
                                         Account Profile
                                     </a>
+                                    <a href="{{ $dashboardUrl }}" role="menuitem" class="block px-4 py-2 text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6] hover:text-[#171717] transition-colors">
+                                        Customer Dashboard
+                                    </a>
 
                                     @auth
                                         @if (Route::has('logout'))
@@ -212,6 +216,9 @@
                         </a>
                         <a href="{{ $profileUrl }}" @click="mobileDrawerOpen = false" class="px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6]">
                             Profile Settings
+                        </a>
+                        <a href="{{ $dashboardUrl }}" @click="mobileDrawerOpen = false" class="px-3.5 py-2 rounded-2xl text-sm font-semibold text-[#171717]/85 hover:bg-[#FFFBE6]">
+                            Customer Dashboard
                         </a>
 
                         @auth

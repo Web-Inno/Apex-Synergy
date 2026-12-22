@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Restaurant;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\RestaurantProfile;
+use App\Services\DeliveryDispatchService;
 use App\Services\OrderStatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,8 +33,12 @@ class RestaurantOrderController extends Controller
         return response()->json(['data' => $orders]);
     }
 
-    public function updateStatus(Request $request, Order $order, OrderStatusService $statusService): JsonResponse
-    {
+    public function updateStatus(
+        Request $request,
+        Order $order,
+        OrderStatusService $statusService,
+        DeliveryDispatchService $dispatchService
+    ): JsonResponse {
         $profile = $this->resolveProfile($request);
         $branchBelongsToOwner = $profile->branches()->whereKey($order->restaurant_branch_id)->exists();
 
@@ -55,7 +60,20 @@ class RestaurantOrderController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        return response()->json(['data' => $updated]);
+        if (in_array($validated['status'], ['rejected', 'cancelled'], true)) {
+            $defaultReason = $validated['status'] === 'rejected'
+                ? 'Rejected by restaurant.'
+                : 'Cancelled by restaurant.';
+
+            $dispatchService->cancelDispatchForOrder(
+                $updated,
+                $request->user(),
+                $validated['remarks'] ?? $defaultReason,
+                true
+            );
+        }
+
+        return response()->json(['data' => $updated->refresh()->load('delivery:id,order_id,status')]);
     }
 
     private function resolveProfile(Request $request): RestaurantProfile

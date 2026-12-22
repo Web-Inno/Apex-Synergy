@@ -12,6 +12,7 @@ use App\Models\VerifiedOrderPhone;
 use App\Notifications\OrderStatusNotification;
 use App\Services\CartPricingService;
 use App\Services\ContactNormalizer;
+use App\Services\DeliveryDispatchService;
 use App\Services\DeliveryPricingService;
 use App\Services\LocationService;
 use App\Services\MenuPublicationService;
@@ -40,9 +41,15 @@ class OrderController extends Controller
         return response()->json(['data' => $orders]);
     }
 
-    public function show(Request $request, Order $order): JsonResponse
+    public function show(Request $request, Order $order, DeliveryDispatchService $dispatchService): JsonResponse
     {
         abort_unless($order->customer_id === $request->user()->id, 403);
+
+        try {
+            $dispatchService->expireStaleOffersAndCascade($order->id);
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         $order->load([
             'branch:id,name,slug,phone,address,latitude,longitude',
@@ -52,7 +59,10 @@ class OrderController extends Controller
             'payments:id,order_id,payment_method,amount,status,paid_at',
         ]);
 
-        return response()->json(['data' => $order]);
+        return response()->json([
+            'data' => $order,
+            'dispatch' => $dispatchService->getDispatchState($order),
+        ]);
     }
 
     public function store(
@@ -61,7 +71,8 @@ class OrderController extends Controller
         LocationService $locationService,
         MenuPublicationService $publicationService,
         DeliveryPricingService $deliveryPricing,
-        ContactNormalizer $normalizer
+        ContactNormalizer $normalizer,
+        DeliveryDispatchService $dispatchService
     ): JsonResponse {
         $validated = $request->validate([
             'customer_address_id' => ['nullable', 'integer', 'exists:customer_addresses,id'],
@@ -284,28 +295,78 @@ class OrderController extends Controller
             "Order {$order->order_number} has been placed."
         ));
 
-        return response()->json(['data' => $order], 201);
+        try {
+            $dispatchService->dispatchNextForOrder($order);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return response()->json([
+            'data' => $order,
+            'dispatch' => $dispatchService->getDispatchState($order),
+        ], 201);
     }
 
-    public function cancel(Request $request, Order $order, OrderStatusService $statusService): JsonResponse
-    {
+    public function cancel(
+        Request $request,
+        Order $order,
+        OrderStatusService $statusService,
+        DeliveryDispatchService $dispatchService
+    ): JsonResponse {
         abort_unless($order->customer_id === $request->user()->id, 403);
 
         $validated = $request->validate([
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $reason = $validated['reason'] ?? 'Cancelled by customer.';
+
         try {
-            $updated = $statusService->transition(
-                $order,
-                'cancelled',
-                $request->user(),
-                $validated['reason'] ?? 'Cancelled by customer.'
-            );
+            $updated = DB::transaction(function () use ($order, $request, $statusService, $dispatchService, $reason) {
+                $lockedOrder = Order::query()
+                    ->whereKey($order->id)
+                    ->lockForUpdate()
+                    ->with('branch.restaurantProfile.user')
+                    ->firstOrFail();
+
+                if ($lockedOrder->order_status !== 'pending') {
+                    throw new InvalidArgumentException(
+                        'Orders can only be cancelled before the restaurant accepts them.'
+                    );
+                }
+
+                $cancelledOrder = $statusService->transition(
+                    $lockedOrder,
+                    'cancelled',
+                    $request->user(),
+                    $reason
+                );
+
+                $dispatchService->cancelDispatchForOrder(
+                    $cancelledOrder,
+                    $request->user(),
+                    $reason,
+                    false
+                );
+
+                $restaurantOwner = $lockedOrder->branch?->restaurantProfile?->user;
+
+                DB::afterCommit(function () use ($cancelledOrder, $restaurantOwner, $reason, $request) {
+                    if ($restaurantOwner && $restaurantOwner->id !== $request->user()->id) {
+                        $restaurantOwner->notify(new OrderStatusNotification(
+                            $cancelledOrder,
+                            'Order cancelled by customer',
+                            "Order {$cancelledOrder->order_number} was cancelled by the customer ({$reason})."
+                        ));
+                    }
+                });
+
+                return $cancelledOrder;
+            });
         } catch (InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        return response()->json(['data' => $updated]);
+        return response()->json(['data' => $updated->refresh()]);
     }
 }

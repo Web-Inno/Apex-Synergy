@@ -119,7 +119,7 @@
 
                 <div
                     x-ref="trackingMap"
-                    class="w-full h-[360px] sm:h-[430px] rounded-2xl border border-[#ECE8DE] bg-[#FFFDF8] overflow-hidden z-10"
+                    class="relative z-0 isolate w-full h-[360px] sm:h-[430px] rounded-2xl border border-[#ECE8DE] bg-[#FFFDF8] overflow-hidden"
                     aria-label="Live rider tracking map"
                 ></div>
 

@@ -13,7 +13,7 @@
     x-transition:leave-end="opacity-0 translate-y-2"
     role="status"
     aria-live="polite"
-    class="fixed top-20 right-4 sm:right-6 z-50 max-w-sm w-[calc(100vw-2rem)]"
+    class="fixed top-20 right-4 sm:right-6 z-[1200] max-w-sm w-[calc(100vw-2rem)]"
 >
     <div
         :class="{{ $model }}.type === 'error'

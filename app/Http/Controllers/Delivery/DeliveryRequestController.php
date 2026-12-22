@@ -121,7 +121,7 @@ class DeliveryRequestController extends Controller
      * List pending offers for the authenticated partner.
      * Deliberately omits customer full address and phone prior to assignment.
      */
-    public function index(Request $request): JsonResponse|View
+    public function index(Request $request, DeliveryDispatchService $dispatchService): JsonResponse|View
     {
         if (! $request->expectsJson()) {
             return view('pages.delivery.requests.index');
@@ -129,6 +129,12 @@ class DeliveryRequestController extends Controller
 
         $profile = $request->user()?->deliveryPartnerProfile;
         abort_if(! $profile, 404, 'Delivery partner profile not found.');
+
+        try {
+            $dispatchService->expireStaleOffersAndCascade(null, $profile->id);
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         $requests = DeliveryRequest::query()
             ->where('delivery_partner_id', $profile->id)
@@ -155,8 +161,11 @@ class DeliveryRequestController extends Controller
         return response()->json(['data' => $requests]);
     }
 
-    public function respond(Request $request, DeliveryRequest $deliveryRequest): JsonResponse
-    {
+    public function respond(
+        Request $request,
+        DeliveryRequest $deliveryRequest,
+        DeliveryDispatchService $dispatchService
+    ): JsonResponse {
         $profile = $request->user()?->deliveryPartnerProfile;
         abort_if(! $profile || $deliveryRequest->delivery_partner_id !== $profile->id, 403);
 
@@ -164,7 +173,9 @@ class DeliveryRequestController extends Controller
             'action' => ['required', 'string', Rule::in(['accepted', 'rejected'])],
         ]);
 
-        $result = DB::transaction(function () use ($deliveryRequest, $profile, $validated) {
+        $cascadeOrder = null;
+
+        $result = DB::transaction(function () use ($deliveryRequest, $profile, $validated, &$cascadeOrder) {
             $locked = DeliveryRequest::query()
                 ->whereKey($deliveryRequest->id)
                 ->lockForUpdate()
@@ -186,6 +197,8 @@ class DeliveryRequestController extends Controller
                     $now->toIso8601String()
                 );
 
+                $cascadeOrder = Order::query()->find($locked->order_id);
+
                 return ['error' => 'This delivery request has expired.', 'status' => 422];
             }
 
@@ -199,6 +212,8 @@ class DeliveryRequestController extends Controller
                     $now->toIso8601String()
                 );
 
+                $cascadeOrder = Order::query()->find($locked->order_id);
+
                 return ['data' => $locked->refresh()];
             }
 
@@ -208,6 +223,23 @@ class DeliveryRequestController extends Controller
                 ->lockForUpdate()
                 ->with(['branch.restaurantProfile.user', 'customer'])
                 ->firstOrFail();
+
+            if (in_array($lockedOrder->order_status, ['cancelled', 'rejected', 'completed', 'failed'], true)) {
+                $locked->forceFill(['status' => 'cancelled', 'responded_at' => $now])->save();
+
+                DeliveryOfferUpdated::dispatch(
+                    $locked,
+                    'pending',
+                    'cancelled',
+                    $now->toIso8601String()
+                );
+
+                return ['error' => 'This order is no longer active for delivery.', 'status' => 422];
+            }
+
+            if (! $profile->isApproved() || $profile->availability_status === 'offline') {
+                return ['error' => 'Your rider account must be approved and online to accept deliveries.', 'status' => 422];
+            }
 
             if ($lockedOrder->delivery()->exists()) {
                 $locked->forceFill(['status' => 'cancelled', 'responded_at' => $now])->save();
@@ -289,6 +321,14 @@ class DeliveryRequestController extends Controller
 
             return ['data' => $locked->refresh(), 'delivery' => $delivery];
         });
+
+        if ($cascadeOrder !== null) {
+            try {
+                $dispatchService->dispatchNextForOrder($cascadeOrder);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         if (isset($result['error'])) {
             return response()->json(['message' => $result['error']], $result['status']);
