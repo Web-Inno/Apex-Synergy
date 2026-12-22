@@ -141,6 +141,10 @@ export function adminStatusClass(value) {
         return 'bg-emerald-50 text-emerald-700 border-emerald-200';
     }
 
+    if (normalized === 'scheduled') {
+        return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+    }
+
     if ([
         'pending',
         'unpaid',
@@ -956,19 +960,48 @@ export function adminSubscriptions(config = {}) {
             this.statusForms = { ...this.statusForms, [item.id]: null };
         },
 
+        effectiveStatus(item) {
+            if (!item) return 'pending';
+            if (item.effective_status) return item.effective_status;
+            if (item.status === 'active') {
+                const now = new Date();
+                if (item.starts_at && new Date(item.starts_at) > now) return 'scheduled';
+                if (item.ends_at && new Date(item.ends_at) <= now) return 'expired';
+                return 'active';
+            }
+            return item.status || 'pending';
+        },
+
+        upgradeTypeLabel(type) {
+            if (type === 'immediate_upgrade') return 'Immediate Upgrade';
+            if (type === 'scheduled_downgrade') return 'Scheduled Downgrade';
+            return 'Standard Stacking';
+        },
+
+        upgradeTypeClass(type) {
+            if (type === 'immediate_upgrade') return 'bg-purple-50 text-purple-800 border-purple-200';
+            if (type === 'scheduled_downgrade') return 'bg-amber-50 text-amber-800 border-amber-200';
+            return 'bg-[#F5F3EE] text-[#555555] border-[#DFDCD2]';
+        },
+
         openActivateModal(item) {
             if (!this.canManage || !item?.id) return;
             this.clearMessages();
             this.activatingItem = item;
             const alreadyPaid = item.invoice?.status === 'paid';
+            const payable = item.invoice !== null && item.invoice !== undefined
+                ? Number(item.invoice.amount || 0)
+                : Number(item.plan?.price || 0);
             const isFree = Number(item.plan?.price || 0) <= 0;
             this.activateForm = {
-                is_complimentary: Boolean(item.is_complimentary) || isFree,
+                is_complimentary: Boolean(item.is_complimentary) || (isFree && item.upgrade_type !== 'immediate_upgrade'),
                 payment_method: item.invoice?.payment_method || 'bank_transfer',
                 payment_reference: item.invoice?.payment_reference || '',
                 starts_at: '',
                 ends_at: '',
-                activation_reason: alreadyPaid ? 'Invoice already paid' : '',
+                activation_reason: alreadyPaid
+                    ? 'Invoice already paid'
+                    : (payable <= 0 && item.upgrade_type === 'immediate_upgrade' ? 'Covered by proration credit' : ''),
             };
             this.activateModalOpen = true;
         },
@@ -983,10 +1016,12 @@ export function adminSubscriptions(config = {}) {
             const item = this.activatingItem;
             const form = this.activateForm;
             const alreadyPaid = item.invoice?.status === 'paid';
-            const isPaidPlan = Number(item.plan?.price || 0) > 0;
+            const payable = item.invoice !== null && item.invoice !== undefined
+                ? Number(item.invoice.amount || 0)
+                : Number(item.plan?.price || 0);
 
             if (
-                isPaidPlan &&
+                payable > 0 &&
                 !form.is_complimentary &&
                 !alreadyPaid &&
                 !String(form.payment_reference || '').trim()

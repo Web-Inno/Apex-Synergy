@@ -1,9 +1,7 @@
 @php
     $menuIndexUrl = route('restaurant.pages.menu.index');
     $menuEditUrl = route('restaurant.pages.menu.edit', $menuItem);
-    $imageUrl = $menuItem->image
-        ? (preg_match('/^(https?:\/\/|data:|\/)/i', $menuItem->image) ? $menuItem->image : '/storage/'.ltrim($menuItem->image, '/'))
-        : null;
+    $imageUrl = $menuItem->image_url;
 @endphp
 
 <x-restaurant-layout title="{{ $menuItem->name }} — Menu Item" active-nav="menu">
@@ -39,7 +37,26 @@
         <section class="rounded-[26px] bg-white border border-[#ECE8DE] p-6 sm:p-8 shadow-sm space-y-6">
             <div class="flex flex-col sm:flex-row gap-6">
                 @if ($imageUrl)
-                    <img src="{{ $imageUrl }}" alt="{{ $menuItem->name }}" class="w-full sm:w-40 h-40 rounded-2xl object-cover border border-[#ECE8DE] shrink-0" />
+                    <button
+                        type="button"
+                        @click="openLightbox(@js($imageUrl), @js($menuItem->name))"
+                        class="group relative w-full sm:w-44 h-44 rounded-2xl overflow-hidden border border-[#ECE8DE] shrink-0 bg-[#FFFDF8] cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-[#FFD900]"
+                        aria-label="View full dish photo"
+                        title="Click to view photo"
+                    >
+                        <img src="{{ $imageUrl }}" alt="{{ $menuItem->name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-150" />
+                        <span class="pointer-events-none absolute inset-0 bg-[#171717]/0 group-hover:bg-[#171717]/25 flex items-center justify-center transition-colors">
+                            <span class="rounded-full bg-[#171717]/80 text-white text-[11px] font-bold px-3 py-1 opacity-0 group-hover:opacity-100 transition-opacity">View Photo</span>
+                        </span>
+                    </button>
+                @else
+                    <div class="w-full sm:w-44 h-44 rounded-2xl bg-[#FFFDF8] border border-dashed border-[#DFD9CC] flex flex-col items-center justify-center text-center p-4 shrink-0">
+                        <svg class="w-8 h-8 text-[#999999]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3.75 19.5h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5z"/>
+                        </svg>
+                        <span class="mt-2 text-xs font-bold text-[#777777]">No Dish Photo</span>
+                        <a href="{{ $menuEditUrl }}" class="mt-1 text-[11px] font-extrabold text-[#171717] underline">Upload Photo</a>
+                    </div>
                 @endif
 
                 <div class="flex-1 min-w-0 space-y-3">
@@ -168,11 +185,15 @@
                 <button type="button" :disabled="deleting" @click="deleteItem()" class="rounded-2xl bg-[#FF665F] disabled:opacity-50 text-white font-bold text-sm px-5 py-2.5" x-text="deleting ? 'Deleting...' : 'Delete Item'"></button>
             </x-slot:footer>
         </x-restaurant-modal>
+
+        {{-- Photo Preview Lightbox --}}
+        <x-restaurant-image-lightbox show="lightboxOpen" src="lightboxSrc" title="lightboxTitle" />
     </div>
 
     <script>
         window.huhuRestaurantMenuShow = function () {
-            const headers = { Accept: 'application/json' };
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const headers = { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken };
             const itemId = @js($menuItem->id);
 
             return {
@@ -186,6 +207,17 @@
                 attaching: false,
                 attachError: '',
                 toast: { show: false, type: 'success', message: '' },
+
+                lightboxOpen: false,
+                lightboxSrc: '',
+                lightboxTitle: '',
+
+                openLightbox(src, title) {
+                    if (!src) return;
+                    this.lightboxSrc = src;
+                    this.lightboxTitle = title || 'Dish Photo';
+                    this.lightboxOpen = true;
+                },
 
                 notify(type, message) {
                     this.toast = { show: true, type, message };

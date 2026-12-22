@@ -4,13 +4,17 @@ namespace App\Http\Controllers\Restaurant;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Restaurant\StoreMenuItemRequest;
+use App\Http\Requests\Restaurant\UpdateMenuItemRequest;
 use App\Models\MenuItem;
 use App\Models\RestaurantProfile;
+use App\Services\MenuItemImageService;
 use App\Services\MenuPublicationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use RuntimeException;
+use Throwable;
 
 class MenuItemController extends Controller
 {
@@ -31,8 +35,11 @@ class MenuItemController extends Controller
         return response()->json(['data' => $items]);
     }
 
-    public function store(StoreMenuItemRequest $request, MenuPublicationService $publicationService): JsonResponse
-    {
+    public function store(
+        StoreMenuItemRequest $request,
+        MenuPublicationService $publicationService,
+        MenuItemImageService $imageService
+    ): JsonResponse {
         $profile = $this->resolveProfile($request);
         $validated = $request->validated();
 
@@ -42,46 +49,75 @@ class MenuItemController extends Controller
 
         abort_unless($categoryExists, 422, 'The selected menu category does not belong to your restaurant.');
 
-        $result = DB::transaction(function () use ($profile, $validated, $publicationService) {
-            $lockedProfile = RestaurantProfile::query()
-                ->whereKey($profile->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+        $uploadedFile = $request->hasFile('image') ? $request->file('image') : null;
+        $storedImagePath = null;
 
-            $blockReason = $publicationService->submissionBlockReason($lockedProfile, true);
-            if ($blockReason !== null) {
-                return ['error' => $blockReason, 'status' => 422];
-            }
+        try {
+            $result = DB::transaction(function () use (
+                $profile,
+                $validated,
+                $publicationService,
+                $imageService,
+                $uploadedFile,
+                &$storedImagePath
+            ) {
+                $lockedProfile = RestaurantProfile::query()
+                    ->whereKey($profile->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            $item = new MenuItem([
-                'restaurant_profile_id' => $lockedProfile->id,
-                'menu_category_id' => $validated['menu_category_id'],
-                'name' => $validated['name'],
-                'description' => $validated['description'] ?? null,
-                'image' => $validated['image'] ?? null,
-                'base_price' => $validated['base_price'],
-                'preparation_time' => $validated['preparation_time'] ?? null,
-                'is_available' => $validated['is_available'] ?? true,
-                'is_featured' => $validated['is_featured'] ?? false,
-            ]);
+                $blockReason = $publicationService->submissionBlockReason($lockedProfile, true);
+                if ($blockReason !== null) {
+                    return ['error' => $blockReason, 'status' => 422];
+                }
 
-            $item->forceFill([
-                'moderation_status' => MenuItem::MODERATION_PENDING,
-                'moderation_reason' => null,
-                'reviewed_by' => null,
-                'reviewed_at' => null,
-            ])->save();
+                $imagePath = $uploadedFile !== null
+                    ? ($storedImagePath = $imageService->store($uploadedFile))
+                    : ($validated['image'] ?? null);
 
-            foreach ($validated['variants'] ?? [] as $variant) {
-                $item->variants()->create([
-                    'name' => $variant['name'],
-                    'price' => $variant['price'],
-                    'is_available' => $variant['is_available'] ?? true,
+                $item = new MenuItem([
+                    'restaurant_profile_id' => $lockedProfile->id,
+                    'menu_category_id' => $validated['menu_category_id'],
+                    'name' => $validated['name'],
+                    'description' => $validated['description'] ?? null,
+                    'image' => $imagePath,
+                    'base_price' => $validated['base_price'],
+                    'preparation_time' => $validated['preparation_time'] ?? null,
+                    'is_available' => $validated['is_available'] ?? true,
+                    'is_featured' => $validated['is_featured'] ?? false,
                 ]);
+
+                $item->forceFill([
+                    'moderation_status' => MenuItem::MODERATION_PENDING,
+                    'moderation_reason' => null,
+                    'reviewed_by' => null,
+                    'reviewed_at' => null,
+                ])->save();
+
+                foreach ($validated['variants'] ?? [] as $variant) {
+                    $item->variants()->create([
+                        'name' => $variant['name'],
+                        'price' => $variant['price'],
+                        'is_available' => $variant['is_available'] ?? true,
+                    ]);
+                }
+
+                return ['data' => $item->load('variants')];
+            });
+        } catch (RuntimeException $e) {
+            if ($storedImagePath !== null) {
+                $imageService->deleteIfManaged($storedImagePath);
+            }
+            report($e);
+
+            return response()->json(['message' => 'Unable to upload menu item image. Please try again.'], 500);
+        } catch (Throwable $e) {
+            if ($storedImagePath !== null) {
+                $imageService->deleteIfManaged($storedImagePath);
             }
 
-            return ['data' => $item->load('variants')];
-        });
+            throw $e;
+        }
 
         if (isset($result['error'])) {
             return response()->json(['message' => $result['error']], $result['status']);
@@ -90,25 +126,15 @@ class MenuItemController extends Controller
         return response()->json(['data' => $result['data']], 201);
     }
 
-    public function update(Request $request, MenuItem $menuItem): JsonResponse
-    {
+    public function update(
+        UpdateMenuItemRequest $request,
+        MenuItem $menuItem,
+        MenuItemImageService $imageService
+    ): JsonResponse {
         $profile = $this->resolveProfile($request);
         abort_unless($menuItem->restaurant_profile_id === $profile->id, 403);
 
-        $validated = $request->validate([
-            'menu_category_id' => ['sometimes', 'integer'],
-            'name' => ['sometimes', 'required', 'string', 'max:150'],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'image' => ['nullable', 'string', 'max:255'],
-            'base_price' => ['sometimes', 'numeric', 'min:0'],
-            'preparation_time' => ['nullable', 'integer', 'min:1', 'max:300'],
-            'is_available' => ['sometimes', 'boolean'],
-            'is_featured' => ['sometimes', 'boolean'],
-            'variants' => ['sometimes', 'array'],
-            'variants.*.name' => ['required_with:variants', 'string', 'max:100'],
-            'variants.*.price' => ['required_with:variants', 'numeric', 'min:0'],
-            'variants.*.is_available' => ['sometimes', 'boolean'],
-        ]);
+        $validated = $request->validated();
 
         if (isset($validated['menu_category_id'])) {
             $categoryExists = $profile->menuCategories()
@@ -119,40 +145,104 @@ class MenuItemController extends Controller
         }
 
         $variantsInput = $validated['variants'] ?? null;
-        unset($validated['variants']);
+        $removeImage = (bool) ($validated['remove_image'] ?? false);
+        $uploadedFile = $request->hasFile('image') ? $request->file('image') : null;
+        $hasStringImageField = $uploadedFile === null && array_key_exists('image', $validated);
+        $stringImageValue = $hasStringImageField ? $validated['image'] : null;
 
-        $customerVisibleEdited = $variantsInput !== null
-            || array_key_exists('menu_category_id', $validated)
-            || array_key_exists('name', $validated)
-            || array_key_exists('description', $validated)
-            || array_key_exists('image', $validated)
-            || array_key_exists('base_price', $validated);
+        unset($validated['variants'], $validated['remove_image'], $validated['image']);
 
-        DB::transaction(function () use ($menuItem, $validated, $variantsInput, $customerVisibleEdited) {
-            $menuItem->fill($validated);
+        $storedNewPath = null;
+        $previousImage = null;
+        $finalImage = null;
 
-            if ($customerVisibleEdited && $menuItem->moderation_status === MenuItem::MODERATION_APPROVED) {
-                $menuItem->forceFill([
-                    'moderation_status' => MenuItem::MODERATION_PENDING,
-                    'moderation_reason' => null,
-                    'reviewed_by' => null,
-                    'reviewed_at' => null,
-                ]);
-            }
+        try {
+            DB::transaction(function () use (
+                $menuItem,
+                $validated,
+                $variantsInput,
+                $removeImage,
+                $uploadedFile,
+                $hasStringImageField,
+                $stringImageValue,
+                $imageService,
+                &$storedNewPath,
+                &$previousImage,
+                &$finalImage
+            ) {
+                $lockedItem = MenuItem::query()
+                    ->whereKey($menuItem->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            $menuItem->save();
+                $previousImage = $lockedItem->image;
+                $finalImage = $previousImage;
+                $imageModified = false;
 
-            if ($variantsInput !== null) {
-                $menuItem->variants()->delete();
-                foreach ($variantsInput as $variant) {
-                    $menuItem->variants()->create([
-                        'name' => $variant['name'],
-                        'price' => $variant['price'],
-                        'is_available' => $variant['is_available'] ?? true,
+                if ($uploadedFile !== null) {
+                    $storedNewPath = $imageService->store($uploadedFile);
+                    $finalImage = $storedNewPath;
+                    $validated['image'] = $finalImage;
+                    $imageModified = true;
+                } elseif ($removeImage) {
+                    $finalImage = null;
+                    $validated['image'] = null;
+                    $imageModified = $previousImage !== null;
+                } elseif ($hasStringImageField) {
+                    $finalImage = $stringImageValue;
+                    $validated['image'] = $finalImage;
+                    $imageModified = $finalImage !== $previousImage;
+                }
+
+                $customerVisibleEdited = $variantsInput !== null
+                    || $imageModified
+                    || array_key_exists('menu_category_id', $validated)
+                    || array_key_exists('name', $validated)
+                    || array_key_exists('description', $validated)
+                    || array_key_exists('base_price', $validated);
+
+                $lockedItem->fill($validated);
+
+                if ($customerVisibleEdited && $lockedItem->moderation_status === MenuItem::MODERATION_APPROVED) {
+                    $lockedItem->forceFill([
+                        'moderation_status' => MenuItem::MODERATION_PENDING,
+                        'moderation_reason' => null,
+                        'reviewed_by' => null,
+                        'reviewed_at' => null,
                     ]);
                 }
+
+                $lockedItem->save();
+
+                if ($variantsInput !== null) {
+                    $lockedItem->variants()->delete();
+                    foreach ($variantsInput as $variant) {
+                        $lockedItem->variants()->create([
+                            'name' => $variant['name'],
+                            'price' => $variant['price'],
+                            'is_available' => $variant['is_available'] ?? true,
+                        ]);
+                    }
+                }
+            });
+        } catch (RuntimeException $e) {
+            if ($storedNewPath !== null) {
+                $imageService->deleteIfManaged($storedNewPath);
             }
-        });
+            report($e);
+
+            return response()->json(['message' => 'Unable to upload menu item image. Please try again.'], 500);
+        } catch (Throwable $e) {
+            if ($storedNewPath !== null) {
+                $imageService->deleteIfManaged($storedNewPath);
+            }
+
+            throw $e;
+        }
+
+        if ($previousImage !== null && $previousImage !== $finalImage) {
+            $imageService->deleteIfManaged($previousImage);
+        }
 
         return response()->json(['data' => $menuItem->refresh()->load('variants')]);
     }
@@ -196,12 +286,29 @@ class MenuItemController extends Controller
         return response()->json(['data' => $result['data']]);
     }
 
-    public function destroy(Request $request, MenuItem $menuItem): JsonResponse
-    {
+    public function destroy(
+        Request $request,
+        MenuItem $menuItem,
+        MenuItemImageService $imageService
+    ): JsonResponse {
         $profile = $this->resolveProfile($request);
         abort_unless($menuItem->restaurant_profile_id === $profile->id, 403);
 
-        $menuItem->delete();
+        $previousImage = null;
+
+        DB::transaction(function () use ($menuItem, &$previousImage) {
+            $lockedItem = MenuItem::query()
+                ->whereKey($menuItem->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $previousImage = $lockedItem->image;
+            $lockedItem->delete();
+        });
+
+        if ($previousImage !== null) {
+            $imageService->deleteIfManaged($previousImage);
+        }
 
         return response()->json(['message' => 'Menu item deleted.']);
     }

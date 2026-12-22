@@ -10,11 +10,56 @@
             <p class="mt-1 text-sm text-[#777777]">Set your branch details and pin its exact kitchen location on the map for delivery radius matching.</p>
         </div>
 
-        <div x-show="success" x-cloak role="status" class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900] p-4 text-sm font-bold text-[#171717]">
-            Branch submitted for admin approval!
-        </div>
-
         <div x-show="error" x-cloak role="alert" class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-xs font-bold text-[#FF665F]" x-text="error"></div>
+
+        {{-- Floating SweetAlert-style Success Modal (above Leaflet map z-index) --}}
+        <div
+            x-show="successModalOpen"
+            x-cloak
+            role="dialog"
+            aria-modal="true"
+            aria-label="Branch submitted"
+            class="fixed inset-0 z-[1100] flex items-center justify-center p-4"
+        >
+            <div
+                x-show="successModalOpen"
+                x-transition.opacity.duration.150ms
+                class="fixed inset-0 bg-[#171717]/60 backdrop-blur-xs"
+                aria-hidden="true"
+            ></div>
+
+            <div
+                x-show="successModalOpen"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                class="relative z-10 w-full max-w-sm rounded-[28px] bg-white border border-[#ECE8DE] p-6 sm:p-7 text-center shadow-2xl space-y-4"
+            >
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 inline-flex items-center justify-center">
+                    <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                    </svg>
+                </div>
+
+                <div class="space-y-1.5">
+                    <h2 class="font-display font-bold text-xl text-[#171717]">Branch Submitted!</h2>
+                    <p class="text-xs sm:text-sm text-[#666666] leading-relaxed">
+                        Your new branch has been submitted for admin approval. Redirecting to Branches in
+                        <strong class="text-[#171717]" x-text="redirectSeconds + 's'"></strong>...
+                    </p>
+                </div>
+
+                <div class="pt-1">
+                    <button
+                        type="button"
+                        @click="goToBranches()"
+                        class="w-full rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] font-extrabold text-xs sm:text-sm py-3 px-5 transition-colors"
+                    >
+                        Go to Branches Now
+                    </button>
+                </div>
+            </div>
+        </div>
 
         <form @submit.prevent="submit()" class="bg-white rounded-[28px] border border-[#ECE8DE] p-6 sm:p-8 shadow-huhu-soft space-y-5">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -79,9 +124,14 @@
 
     <script>
         window.huhuRestaurantBranchCreate = function () {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const indexUrl = @js($indexUrl);
+
             return {
                 saving: false,
-                success: false,
+                successModalOpen: false,
+                redirectSeconds: 2,
+                redirectTimer: null,
                 error: '',
                 form: {
                     name: '',
@@ -98,10 +148,14 @@
                     is_main: false,
                 },
 
+                goToBranches() {
+                    if (this.redirectTimer) clearInterval(this.redirectTimer);
+                    window.location.href = indexUrl;
+                },
+
                 async submit() {
                     this.saving = true;
                     this.error = '';
-                    this.success = false;
 
                     try {
                         const payload = {
@@ -120,9 +174,20 @@
                         };
 
                         await window.axios.post(@js(route('restaurant.branches.store')), payload, {
-                            headers: { Accept: 'application/json' },
+                            headers: {
+                                Accept: 'application/json',
+                                'X-CSRF-TOKEN': csrfToken,
+                            },
                         });
-                        this.success = true;
+
+                        this.redirectSeconds = 2;
+                        this.successModalOpen = true;
+                        this.redirectTimer = setInterval(() => {
+                            this.redirectSeconds -= 1;
+                            if (this.redirectSeconds <= 0) {
+                                this.goToBranches();
+                            }
+                        }, 1000);
                     } catch (err) {
                         const errors = err?.response?.data?.errors;
                         if (errors) {

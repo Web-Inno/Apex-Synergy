@@ -36,7 +36,13 @@ class SyncSubscriptionExpiryCommand extends Command
             $eligibility->invalidateCache($subscription->restaurant_profile_id);
 
             if ($subscription->restaurantProfile !== null) {
+                $successor = $eligibility->activeValidSubscription($subscription->restaurantProfile);
+
                 $benefits->handleSubscriptionDowngrade($subscription->restaurantProfile);
+
+                if ($successor !== null) {
+                    continue;
+                }
 
                 $pausedCount = Advertisement::query()
                     ->where('restaurant_profile_id', $subscription->restaurant_profile_id)
@@ -75,12 +81,17 @@ class SyncSubscriptionExpiryCommand extends Command
         $upcoming = RestaurantSubscription::query()
             ->with(['restaurantProfile.user', 'plan'])
             ->where('status', 'active')
+            ->where(fn ($query) => $query->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
             ->whereNotNull('ends_at')
             ->where('ends_at', '>', $now)
             ->where('ends_at', '<=', $now->copy()->addDays(7))
             ->get();
 
         foreach ($upcoming as $subscription) {
+            if ($eligibility->hasActiveOrScheduledCoverageAfter($subscription)) {
+                continue;
+            }
+
             $daysLeft = (int) $now->startOfDay()->diffInDays($subscription->ends_at->startOfDay(), false);
 
             $milestone = match (true) {
