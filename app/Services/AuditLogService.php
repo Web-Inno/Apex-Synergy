@@ -20,6 +20,10 @@ class AuditLogService
         'credential',
         'authorization',
         'private_key',
+        'otp',
+        'nrc',
+        'bank_account',
+        'phone',
     ];
 
     /**
