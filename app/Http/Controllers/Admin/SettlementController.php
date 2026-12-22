@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -98,6 +99,8 @@ class SettlementController extends Controller
             'delivery_partner_id' => ['nullable', 'integer', 'exists:delivery_partner_profiles,id', 'required_without:restaurant_profile_id'],
             'settlement_type' => ['required', 'string', Rule::in($this->settlementTypes())],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:9999999999.99'],
+            'period_start' => ['nullable', 'date'],
+            'period_end' => ['nullable', 'date', 'after_or_equal:period_start'],
             'financial_transaction_ids' => ['nullable', 'array'],
             'financial_transaction_ids.*' => ['integer', 'distinct', 'exists:financial_transactions,id'],
         ]);
@@ -165,6 +168,8 @@ class SettlementController extends Controller
                 'amount' => $validated['amount'],
                 'status' => Settlement::STATUS_PENDING,
                 'reference' => 'STL-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)),
+                'period_start' => $validated['period_start'] ?? null,
+                'period_end' => $validated['period_end'] ?? null,
             ]);
 
             if ($transactionIds !== []) {
@@ -206,6 +211,7 @@ class SettlementController extends Controller
     {
         $validated = $request->validate([
             'status' => ['required', 'string', Rule::in([Settlement::STATUS_PROCESSED, Settlement::STATUS_CANCELLED])],
+            'receipt' => ['required_if:status,processed', 'nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240'],
             'financial_transaction_ids' => ['nullable', 'array'],
             'financial_transaction_ids.*' => ['integer', 'distinct', 'exists:financial_transactions,id'],
         ]);
@@ -219,7 +225,8 @@ class SettlementController extends Controller
             ], 422);
         }
 
-        $result = DB::transaction(function () use ($request, $settlement, $newStatus, $providedTransactionIds) {
+        $receiptPath = $request->file('receipt')?->store('settlement-receipts', 'local');
+        $result = DB::transaction(function () use ($request, $settlement, $newStatus, $providedTransactionIds, $receiptPath) {
             $locked = Settlement::query()
                 ->whereKey($settlement->id)
                 ->lockForUpdate()
@@ -288,6 +295,8 @@ class SettlementController extends Controller
                 'status' => Settlement::STATUS_PROCESSED,
                 'processed_by' => $request->user()->id,
                 'processed_at' => now(),
+                'receipt_path' => $receiptPath,
+                'receipt_original_name' => $request->file('receipt')?->getClientOriginalName(),
             ])->save();
 
             $this->recordSettlementPayoutLedger($locked, $request->user()->id);
@@ -321,6 +330,17 @@ class SettlementController extends Controller
             'data' => $result['data'],
             'meta' => $this->limitationMeta($result['ledger_reconciled']),
         ]);
+    }
+
+    public function uploadReceipt(Request $request, Settlement $settlement): JsonResponse
+    {
+        $request->validate(['receipt' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240']]);
+        abort_unless($settlement->settlement_type === Settlement::TYPE_BIKER_PAYOUT && $settlement->status === Settlement::STATUS_PROCESSED, 422, 'Receipt can only be attached to a processed rider payout.');
+        $path = $request->file('receipt')->store('settlement-receipts', 'local');
+        if ($settlement->receipt_path) Storage::disk('local')->delete($settlement->receipt_path);
+        $settlement->forceFill(['receipt_path' => $path, 'receipt_original_name' => $request->file('receipt')->getClientOriginalName()])->save();
+        $this->audit->record($request, 'settlement.receipt_uploaded', 'settlements', $settlement, null, ['receipt_original_name' => $settlement->receipt_original_name]);
+        return response()->json(['data' => ['receipt_available' => true]]);
     }
 
     public function generateWeeklyRestaurants(

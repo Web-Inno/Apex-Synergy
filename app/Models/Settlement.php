@@ -35,6 +35,8 @@ class Settlement extends Model
         'processed_by',
         'processed_at',
         'notes',
+        'receipt_path',
+        'receipt_original_name',
     ];
 
     protected function casts(): array

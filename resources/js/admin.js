@@ -3260,6 +3260,10 @@ export function adminSettlements(config = {}) {
 
         async processSettlement(item, status) {
             if (!this.canManage) return;
+            if (status === 'processed' && item.settlement_type === 'biker_payout') {
+                window.location.href = `/admin/settlements/${item.id}`;
+                return;
+            }
 
             await this.mutate(
                 `settlement-${item.id}`,
@@ -3291,6 +3295,7 @@ export function adminSettlementShow(config = {}) {
     return {
         endpoint: config.endpoint,
         processUrl: config.processUrl,
+        receiptUrl: config.receiptUrl,
         loading: true,
         loadError: '',
         settlement: null,
@@ -3338,7 +3343,17 @@ export function adminSettlementShow(config = {}) {
             this.actionErrors = {};
 
             try {
-                await adminHttp.patch(this.processUrl, { status });
+                if (status === 'processed' && this.settlement.settlement_type === 'biker_payout') {
+                    const file = this.$refs.receipt?.files?.[0];
+                    if (!file) throw new Error('Attach the payment receipt before marking this rider payout processed.');
+                    const form = new FormData();
+                    form.append('status', status);
+                    form.append('receipt', file);
+                    form.append('_method', 'PATCH');
+                    await adminHttp.post(this.processUrl, form);
+                } else {
+                    await adminHttp.patch(this.processUrl, { status });
+                }
                 this.feedback = `Settlement marked ${adminLabel(status).toLowerCase()}.`;
                 await this.load();
             } catch (error) {

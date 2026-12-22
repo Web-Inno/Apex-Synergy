@@ -13,3 +13,4 @@ Schedule::command('delivery:process-dispatch')->everyMinute()->withoutOverlappin
 Schedule::command('growth:sync-schedules')->hourly();
 Schedule::command('subscriptions:sync-expiry')->hourly();
 Schedule::command('orders:expire-abandoned')->everyMinute();
+Schedule::command('settlements:generate-weekly-riders')->weeklyOn(1, '00:15')->timezone('Asia/Yangon')->withoutOverlapping();

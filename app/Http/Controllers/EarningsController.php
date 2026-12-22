@@ -8,6 +8,8 @@ use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Models\Settlement;
+use Carbon\CarbonImmutable;
 use Illuminate\View\View;
 
 class EarningsController extends Controller
@@ -110,6 +112,16 @@ class EarningsController extends Controller
             ->whereIn('status', [CodRemittance::STATUS_PENDING, CodRemittance::STATUS_SUBMITTED])
             ->sum('amount_collected');
 
+        $weekStart = CarbonImmutable::now('Asia/Yangon')->startOfWeek(CarbonImmutable::MONDAY);
+        $weekEnd = $weekStart->addDays(6)->endOfDay();
+        $weekEarnings = (float) FinancialTransaction::query()->where('rider_id', $request->user()->id)
+            ->where('transaction_type', FinancialTransaction::TYPE_RIDER_EARNING)->where('status', FinancialTransaction::STATUS_POSTED)
+            ->whereBetween('posted_at', [$weekStart->utc(), min($weekEnd, CarbonImmutable::now('Asia/Yangon'))->utc()])->sum('amount');
+        $unsettledBalance = (float) FinancialTransaction::query()->where('rider_id', $request->user()->id)
+            ->where('transaction_type', FinancialTransaction::TYPE_RIDER_EARNING)->where('status', FinancialTransaction::STATUS_POSTED)
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('settlement_transactions')->whereColumn('settlement_transactions.financial_transaction_id', 'financial_transactions.id'))->sum('amount');
+        $latestPayout = Settlement::query()->where('delivery_partner_id', $profile->id)->where('settlement_type', Settlement::TYPE_BIKER_PAYOUT)->where('status', Settlement::STATUS_PROCESSED)->latest('processed_at')->first();
+
         return response()->json([
             'data' => [
                 'completed_deliveries' => (clone $query)->count(),
@@ -120,6 +132,12 @@ class EarningsController extends Controller
                 'settled_payout' => round($settledPayout, 2),
                 'pending_payout' => round(max(0, $postedEarnings - $settledPayout), 2),
                 'pending_cod_remittance' => round($pendingCodRemittance, 2),
+                'week_earnings' => round($weekEarnings, 2),
+                'week_start' => $weekStart->toIso8601String(),
+                'week_end' => $weekEnd->toIso8601String(),
+                'next_settlement_at' => $weekStart->addWeek()->toIso8601String(),
+                'unsettled_balance' => round(max(0, $unsettledBalance), 2),
+                'latest_payout' => $latestPayout,
             ],
         ]);
     }

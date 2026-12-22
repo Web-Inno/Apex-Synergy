@@ -32,49 +32,49 @@
         <div x-show="error" x-cloak role="alert" class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-xs sm:text-sm font-bold text-[#D9382F]" x-text="error"></div>
 
         {{-- 4 Official KPI Cards from GET /delivery/earnings --}}
-        <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
             <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#777777]">Completed Trips</span>
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#777777]">Lifetime Earnings</span>
                     <span class="w-9 h-9 rounded-xl bg-[#FFFBE6] border border-[#FFD900] text-[#171717] inline-flex items-center justify-center" aria-hidden="true">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
                         </svg>
                     </span>
                 </div>
-                <div class="mt-3 font-display font-bold text-3xl text-[#171717]" x-text="loading ? '—' : Number(summary.completed_deliveries || 0).toLocaleString()"></div>
-                <p class="mt-1 text-xs text-[#777777]">Delivered assignments</p>
+                <div class="mt-3 font-display font-bold text-3xl text-[#171717]" x-text="loading ? '—' : formatCurrency(summary.total_earnings)"></div>
+                <p class="mt-1 text-xs text-[#777777]">Earnings from completed deliveries</p>
             </div>
 
             <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#777777]">Total Earnings</span>
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#777777]">This Week</span>
                     <span class="w-9 h-9 rounded-xl bg-[#171717] text-[#FFD900] inline-flex items-center justify-center" aria-hidden="true">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                         </svg>
                     </span>
                 </div>
-                <div class="mt-3 font-display font-bold text-3xl text-[#171717]" x-text="loading ? '—' : formatCurrency(summary.total_earnings)"></div>
-                <p class="mt-1 text-xs text-[#777777]">Accumulated delivery payouts</p>
+                <div class="mt-3 font-display font-bold text-3xl text-[#171717]" x-text="loading ? '—' : formatCurrency(summary.week_earnings)"></div>
+                <p class="mt-1 text-xs text-[#777777]">Asia/Yangon Monday to Sunday</p>
             </div>
 
             <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#777777]">Distance Covered</span>
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#777777]">Unsettled Balance</span>
                     <span class="w-9 h-9 rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] text-[#171717] inline-flex items-center justify-center" aria-hidden="true">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
                         </svg>
                     </span>
                 </div>
-                <div class="mt-3 font-display font-bold text-3xl text-[#171717]" x-text="loading ? '—' : (Number(summary.total_distance_km || 0).toFixed(2) + ' km')"></div>
-                <p class="mt-1 text-xs text-[#777777]">Total billed trip distance</p>
+                <div class="mt-3 font-display font-bold text-3xl text-[#171717]" x-text="loading ? '—' : formatCurrency(summary.unsettled_balance)"></div>
+                <p class="mt-1 text-xs text-[#777777]">Awaiting weekly payout batch</p>
             </div>
 
             <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#777777]">Cash Collected (COD)</span>
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#777777]">COD Cash Collected</span>
                     <span class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 inline-flex items-center justify-center" aria-hidden="true">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
@@ -82,23 +82,22 @@
                     </span>
                 </div>
                 <div class="mt-3 font-display font-bold text-3xl text-[#171717]" x-text="loading ? '—' : formatCurrency(summary.cash_collected)"></div>
-                <p class="mt-1 text-xs text-[#777777]">Cash collected on delivery</p>
+                <p class="mt-1 text-xs text-[#777777]">Collected cash is separate from earnings</p>
+            </div>
+
+            <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#777777]">Latest Settled Payout</span>
+                <div class="mt-3 font-display font-bold text-2xl text-[#171717]" x-text="loading ? '—' : (summary.latest_payout ? formatCurrency(summary.latest_payout.amount) : 'None yet')"></div>
+                <p class="mt-1 truncate text-xs text-[#777777]" x-text="summary.latest_payout?.reference || 'No payout processed' "></p>
             </div>
         </section>
 
-        {{-- Settlement History Limitation Notice --}}
-        <section class="rounded-[24px] bg-[#FFFBE6] border border-[#FFD900] p-4 sm:p-5 flex items-start gap-3">
-            <span class="w-9 h-9 rounded-xl bg-[#171717] text-[#FFD900] inline-flex items-center justify-center shrink-0" aria-hidden="true">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-            </span>
-            <div class="text-xs sm:text-sm text-[#171717]">
-                <p class="font-extrabold">Settlement & Withdrawal History</p>
-                <p class="mt-0.5 text-[#555555] leading-relaxed">
-                    Settlement batches are processed by operations administrators. A self-service rider payout or bank withdrawal history endpoint is not currently available; for settlement inquiries, contact Support.
-                </p>
-            </div>
+        <section class="rounded-[26px] bg-white border border-[#ECE8DE] p-5 shadow-sm space-y-3">
+            <h2 class="font-display font-bold text-lg">Payout schedule</h2>
+            <p class="text-sm text-[#555]">Next expected settlement: <strong x-text="summary.next_settlement_at ? new Date(summary.next_settlement_at).toLocaleDateString() : '—'"></strong>. Latest settled payout: <strong x-text="summary.latest_payout ? formatCurrency(summary.latest_payout.amount) + ' · ' + summary.latest_payout.reference : 'No payout yet'"></strong></p>
+            <div class="flex gap-2 border-b pb-2"><button @click="activeTab='history'" class="text-xs font-bold">Payout history</button><button @click="activeTab='details'" class="text-xs font-bold">Payout details</button></div>
+            <div x-show="activeTab==='details'" class="space-y-2"><select x-model="payoutForm.payout_method" class="rounded-xl border p-2 text-sm"><option value="bank_transfer">Bank transfer</option><option value="mobile_wallet">Mobile wallet</option><option value="cash">Cash</option></select><input x-model="payoutForm.payout_details" type="text" autocomplete="off" placeholder="Account or wallet details" class="block w-full rounded-xl border p-2 text-sm"><button @click="savePayoutDetails()" class="rounded-xl bg-[#171717] px-4 py-2 text-xs font-bold text-white">Save payout details</button></div>
+            <div x-show="activeTab==='history'" class="space-y-2"><template x-for="item in payoutHistory" :key="item.id"><div class="flex flex-wrap justify-between gap-2 border rounded-xl p-3 text-xs"><span x-text="`${item.period_start ? new Date(item.period_start).toLocaleDateString() : '—'} – ${item.period_end ? new Date(item.period_end).toLocaleDateString() : '—'} · ${item.reference}`"></span><strong x-text="`${formatCurrency(item.amount)} · ${item.status} · ${item.processed_at ? new Date(item.processed_at).toLocaleDateString() : '—'}`"></strong><a x-show="item.receipt_available" :href="`/delivery/payout-history/${item.id}/receipt`" class="underline">View receipt</a></div></template><p x-show="payoutHistory.length===0" class="text-xs text-[#777]">No payout batches yet.</p></div>
         </section>
 
         {{-- Rider Payout Formula & Active Service Zones --}}
@@ -160,6 +159,7 @@
                     <thead>
                         <tr class="border-b border-[#ECE8DE] text-[10px] font-extrabold uppercase tracking-wider text-[#777777]">
                             <th class="py-3 pr-4">Order</th>
+                            <th class="py-3 pr-4">Date</th>
                             <th class="py-3 pr-4">Pickup Branch</th>
                             <th class="py-3 pr-4">Distance</th>
                             <th class="py-3 pr-4">Earning</th>
@@ -171,6 +171,7 @@
                         <template x-for="trip in completedDeliveries" :key="trip.id">
                             <tr class="hover:bg-[#FFFDF8]">
                                 <td class="py-3.5 pr-4 font-bold text-[#171717]" x-text="trip.order?.order_number || ('Delivery #' + trip.id)"></td>
+                                <td class="py-3.5 pr-4 text-[#555555]" x-text="trip.updated_at ? new Date(trip.updated_at).toLocaleDateString() : '—'"></td>
                                 <td class="py-3.5 pr-4 text-[#555555]" x-text="trip.order?.branch?.name || '—'"></td>
                                 <td class="py-3.5 pr-4 text-[#555555]">
                                     <span x-text="trip.distance_km !== null && trip.distance_km !== undefined ? Number(trip.distance_km).toFixed(2) + ' km' : '—'"></span>
@@ -198,6 +199,9 @@
                 error: '',
                 summary: {},
                 completedDeliveries: [],
+                activeTab: 'history',
+                payoutHistory: [],
+                payoutForm: { payout_method: 'bank_transfer', payout_details: '' },
                 serviceZones: [],
                 compensation: null,
                 toast: { show: false, type: 'success', message: '' },
@@ -212,14 +216,18 @@
                     this.zonesLoading = true;
                     this.error = '';
                     try {
-                        const [earningsRes, deliveriesRes, zonesRes] = await Promise.all([
+                        const [earningsRes, deliveriesRes, zonesRes, historyRes, detailsRes] = await Promise.all([
                             window.axios.get(@js(route('delivery.earnings')), { headers }),
                             window.axios.get(@js(route('delivery.deliveries.index')), { headers }),
                             window.axios.get(@js(route('delivery.service-zones.index')), { headers }).catch(() => null),
+                            window.axios.get(@js(route('delivery.payout-history.index')), { headers }).catch(() => null),
+                            window.axios.get(@js(route('delivery.payout-details.show')), { headers }).catch(() => null),
                         ]);
                         this.summary = earningsRes.data?.data || {};
                         const all = Array.isArray(deliveriesRes.data?.data) ? deliveriesRes.data.data : [];
                         this.completedDeliveries = all.filter((d) => d.status === 'delivered');
+                        this.payoutHistory = historyRes?.data?.data?.data || [];
+                        if (detailsRes?.data?.data) this.payoutForm = { ...this.payoutForm, ...detailsRes.data.data, payout_details: detailsRes.data.data.payout_details || '' };
                         if (zonesRes?.data?.data) {
                             this.serviceZones = zonesRes.data.data.zones || [];
                             this.compensation = zonesRes.data.data.compensation || null;
@@ -231,6 +239,11 @@
                         this.loading = false;
                         this.zonesLoading = false;
                     }
+                },
+
+                async savePayoutDetails() {
+                    try { await window.axios.put(@js(route('delivery.payout-details.update')), this.payoutForm, { headers }); this.notify('Payout details saved.', 'success'); }
+                    catch (err) { this.notify(err?.response?.data?.message || 'Unable to save payout details.', 'error'); }
                 },
 
                 formatCurrency(amount) {

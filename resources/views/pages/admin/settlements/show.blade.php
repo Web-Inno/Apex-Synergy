@@ -7,6 +7,7 @@
         x-data="adminSettlementShow(@js([
             'endpoint' => route('admin.settlements.show', ['settlement' => $settlementId]),
             'processUrl' => route('admin.settlements.process', ['settlement' => $settlementId]),
+            'receiptUrl' => route('admin.settlements.receipt', ['settlement' => $settlementId]),
         ]))"
         class="space-y-6"
     >
@@ -36,11 +37,14 @@
             </div>
 
             @if ($canManage)
+                <template x-if="settlement?.settlement_type === 'biker_payout' && settlement?.status === 'pending'"><div class="pt-3"><label class="block text-xs font-bold text-[#555] mb-1">Payment receipt (PDF or image, required)</label><input x-ref="receipt" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" class="text-xs" /></div></template>
                 <div x-show="settlement?.status === 'pending'" class="flex gap-2 pt-2">
                     <button type="button" @click="process('processed')" :disabled="busyKey !== null" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">Mark Processed</button>
                     <button type="button" @click="process('cancelled')" :disabled="busyKey !== null" class="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50">Cancel Settlement</button>
                 </div>
             @endif
+            <div x-show="settlement?.period_start" class="text-xs text-[#555]">Period: <span x-text="settlement?.period_start"></span> — <span x-text="settlement?.period_end"></span></div>
+            <span x-show="settlement?.receipt_path" x-cloak class="text-xs text-emerald-700">Receipt attached: <span x-text="settlement?.receipt_original_name"></span></span>
         </div>
     </div>
 </x-admin-layout>
