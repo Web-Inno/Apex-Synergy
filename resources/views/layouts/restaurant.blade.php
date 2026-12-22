@@ -302,12 +302,14 @@
                         <a
                             href="{{ route('restaurant.payout-accounts.index') }}"
                             @click="sidebarOpen = false"
-                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ request()->routeIs('restaurant.payout-accounts.*') ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                            title="Payout Accounts"
+                            :class="sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''"
+                            class="group relative flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-sm font-bold transition-all {{ request()->routeIs('restaurant.payout-accounts.*') ? 'bg-[#FFD900] text-[#171717] shadow-[0_6px_18px_-4px_rgba(255,217,0,0.45)]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
                         >
-                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                            <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
                             </svg>
-                            <span>Payout Accounts</span>
+                            <span :class="sidebarCollapsed ? 'lg:hidden' : ''" class="truncate">Payout Accounts</span>
                         </a>
 
                         <a
