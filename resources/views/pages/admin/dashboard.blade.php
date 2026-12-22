@@ -39,41 +39,44 @@
         class="space-y-6"
     >
         {{-- Top Workspace Tab Switcher --}}
-        <nav aria-label="Admin Dashboard Sections" class="flex flex-wrap items-center gap-2 border-b border-[#ECE8DE] pb-3">
+        <nav aria-label="Admin Dashboard Sections" class="inline-flex flex-wrap items-center gap-2 rounded-[22px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-2 shadow-[0_4px_0_rgba(232,224,204,0.85),0_10px_20px_rgba(23,23,23,0.05)]">
             <button
                 type="button"
                 @click="selectTab('overview')"
-                :class="activeTab === 'overview' ? 'bg-[#FFD900] text-[#171717] shadow-xs' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'"
-                class="rounded-xl px-4 py-2 text-xs font-extrabold transition-colors"
+                :class="activeTab === 'overview' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'"
+                class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all"
             >
                 Overview
             </button>
             <button
                 type="button"
                 @click="selectTab('finance')"
-                :class="activeTab === 'finance' ? 'bg-[#FFD900] text-[#171717] shadow-xs' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'"
-                class="rounded-xl px-4 py-2 text-xs font-extrabold transition-colors"
+                :class="activeTab === 'finance' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'"
+                class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all"
             >
                 Finance &amp; Reconciliation
             </button>
             <button
                 type="button"
                 @click="selectTab('tax')"
-                :class="activeTab === 'tax' ? 'bg-[#FFD900] text-[#171717] shadow-xs' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'"
-                class="rounded-xl px-4 py-2 text-xs font-extrabold transition-colors"
+                :class="activeTab === 'tax' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'"
+                class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all"
             >
                 Tax Management
             </button>
         </nav>
 
     <div x-show="activeTab === 'overview'" x-data="adminDashboard(@js(['endpoint' => route('admin.dashboard')]))" class="space-y-8">
-        <section class="rounded-[28px] bg-[#171717] text-white p-6 sm:p-8 shadow-huhu-soft">
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <section class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+            <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
                 <div class="space-y-2">
-                    <span class="inline-flex items-center gap-2 rounded-full bg-[#FFD900] px-3.5 py-1 text-xs font-extrabold text-[#171717]">
+                    <span class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900]">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#FFD900] animate-pulse"></span>
                         Platform Administration
                     </span>
-                    <h1 class="font-display font-bold text-2xl sm:text-3xl text-white">
+                    <h1 class="font-display font-bold text-2xl sm:text-4xl text-white tracking-tight">
                         Welcome, {{ $user?->name ?? 'Admin' }}
                     </h1>
                     <p class="text-sm text-white/75 max-w-xl">
@@ -88,7 +91,7 @@
                     type="button"
                     @click="load()"
                     :disabled="loading"
-                    class="inline-flex items-center justify-center gap-2 self-start md:self-center rounded-2xl bg-[#FFD900] px-5 py-3 text-sm font-extrabold text-[#171717] hover:bg-[#FFC400] focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#171717] disabled:opacity-60 transition-colors"
+                    class="inline-flex items-center justify-center gap-2 self-start md:self-center rounded-2xl bg-gradient-to-b from-[#FFE347] to-[#FFD900] hover:from-[#FFE96B] hover:to-[#FFE033] px-5 py-3 text-sm font-extrabold text-[#171717] shadow-[0_4px_0_#C89F00] active:translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-[#171717] disabled:opacity-60 transition-all"
                 >
                     <span x-text="loading ? 'Refreshing…' : 'Refresh summary'"></span>
                 </button>
@@ -134,7 +137,7 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                     @if ($can('users.view'))
-                        <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
+                        <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                             <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Users</div>
                             <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="summary.users?.total ?? 0"></div>
                             <div class="mt-2 text-xs text-[#777777]">
@@ -146,7 +149,7 @@
                     @endif
 
                     @if ($can('restaurants.view'))
-                        <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
+                        <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                             <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Restaurants</div>
                             <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="summary.restaurants?.total ?? 0"></div>
                             <div class="mt-2 text-xs text-[#777777]">
@@ -158,7 +161,7 @@
                     @endif
 
                     @if ($can('branches.view'))
-                        <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
+                        <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                             <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Branches</div>
                             <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="summary.branches?.total ?? 0"></div>
                             <div class="mt-2 text-xs text-[#777777]">
@@ -170,7 +173,7 @@
                     @endif
 
                     @if ($can('delivery_partners.view'))
-                        <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
+                        <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                             <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Delivery partners</div>
                             <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="summary.delivery_partners?.total ?? 0"></div>
                             <div class="mt-2 text-xs text-[#777777]">
@@ -182,7 +185,7 @@
                     @endif
 
                     @if ($can('subscriptions.view'))
-                        <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
+                        <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                             <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Subscriptions</div>
                             <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="summary.subscriptions?.total ?? 0"></div>
                             <div class="mt-2 text-xs text-[#777777]">
@@ -194,7 +197,7 @@
                     @endif
 
                     @if ($can('orders.view'))
-                        <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
+                        <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                             <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Orders</div>
                             <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="summary.orders?.total ?? 0"></div>
                             <div class="mt-2 text-xs text-[#777777]">
@@ -206,7 +209,7 @@
                     @endif
 
                     @if ($can('menu.moderate'))
-                        <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
+                        <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                             <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Menu items</div>
                             <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="summary.menu_items?.total ?? 0"></div>
                             <div class="mt-2 text-xs text-[#777777]">
@@ -217,7 +220,7 @@
                     @endif
 
                     @if ($can('settlements.view'))
-                        <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
+                        <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                             <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Settlements</div>
                             <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="summary.settlements?.total ?? 0"></div>
                             <div class="mt-2 text-xs text-[#777777]">
@@ -229,7 +232,7 @@
                     @endif
 
                     @if ($can('service_zones.view'))
-                        <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
+                        <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                             <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Service zones</div>
                             <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="summary.service_zones?.total ?? 0"></div>
                             <div class="mt-2 text-xs text-[#777777]">
@@ -257,7 +260,7 @@
                         @foreach ($pendingQueues as $queue)
                             <a
                                 href="{{ $queue['url'] }}"
-                                class="group rounded-[24px] bg-white border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-2"
+                                class="group rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-2"
                             >
                                 <div class="font-display font-bold text-3xl text-[#171717]" x-text="{{ $queue['count'] }}"></div>
                                 <div class="mt-1 text-sm font-bold text-[#171717]">{{ $queue['label'] }}</div>
@@ -272,7 +275,7 @@
                 <h2 id="shortcuts-heading" class="font-display font-bold text-xl text-[#171717]">Management shortcuts</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     @if ($can('menu.moderate'))
-                        <a href="{{ route('admin.menu-items.index') }}" class="rounded-[24px] bg-white border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-2">
+                        <a href="{{ route('admin.menu-items.index') }}" class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900] p-5 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-0.5 transition-all focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-2">
                             <div class="font-display font-bold text-base text-[#171717]">Menu management &amp; moderation</div>
                             <p class="mt-1 text-xs text-[#777777]">Browse all restaurant menus and approve, reject, or suspend items.</p>
                         </a>

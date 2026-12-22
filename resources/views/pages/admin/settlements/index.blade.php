@@ -16,23 +16,30 @@
         ]))"
         class="space-y-6"
     >
-        <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-                <h2 class="font-display font-bold text-2xl text-[#171717]">Settlements</h2>
-                <p class="mt-1 text-sm text-[#777777]">Record and reconcile partner payout settlements.</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2 self-start">
-                <a
-                    href="{{ route('admin.settlements.export') }}"
-                    class="admin-btn border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                >
-                    Export Excel (.xlsx)
-                </a>
-                @if ($canManage)
-                    <button type="button" @click="openCreate()" class="admin-btn admin-btn-primary">
-                        + New Settlement
-                    </button>
-                @endif
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900] mb-2">
+                        Partner Payouts
+                    </div>
+                    <h2 class="font-display font-bold text-2xl sm:text-4xl text-white tracking-tight">Settlements</h2>
+                    <p class="mt-1.5 text-sm text-white/75">Record and reconcile partner payout settlements.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5 self-start sm:self-center rounded-2xl bg-white/5 border border-white/10 p-2 backdrop-blur-sm shrink-0">
+                    <a
+                        href="{{ route('admin.settlements.export') }}"
+                        class="admin-btn border border-emerald-400/40 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
+                    >
+                        Export Excel (.xlsx)
+                    </a>
+                    @if ($canManage)
+                        <button type="button" @click="openCreate()" class="admin-btn admin-btn-accent">
+                            + New Settlement
+                        </button>
+                    @endif
+                </div>
             </div>
         </header>
 

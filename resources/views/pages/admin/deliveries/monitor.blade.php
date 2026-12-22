@@ -9,23 +9,26 @@
         @pagehide.window="cleanup()"
         class="space-y-6"
     >
-        <section class="rounded-[28px] bg-[#171717] text-white p-6 sm:p-8 shadow-huhu-soft flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-                <span class="inline-flex items-center rounded-full bg-[#FFD900] px-3 py-0.5 text-xs font-extrabold text-[#171717]">
+        <section class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+            <div class="relative z-10">
+                <span class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900]">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#FFD900] animate-pulse"></span>
                     Live Dispatch Map
                 </span>
-                <h1 class="mt-2 font-display font-bold text-2xl sm:text-3xl">Active Delivery Monitoring</h1>
-                <p class="mt-1 text-xs sm:text-sm text-white/75">
+                <h1 class="mt-2.5 font-display font-bold text-2xl sm:text-4xl tracking-tight">Active Delivery Monitoring</h1>
+                <p class="mt-1.5 text-xs sm:text-sm text-white/75">
                     Real-time view of active deliveries, rider GPS freshness, and recorded breadcrumb routes.
                 </p>
             </div>
-            <div class="flex items-center gap-3">
-                <span class="text-xs text-white/70" x-show="lastRefreshedAt" x-cloak x-text="'Updated: ' + adminFormatDateTime(lastRefreshedAt)"></span>
+            <div class="relative z-10 flex items-center gap-3 rounded-2xl bg-white/5 border border-white/10 p-2.5 backdrop-blur-sm shrink-0">
+                <span class="text-xs text-white/75 pl-1" x-show="lastRefreshedAt" x-cloak x-text="'Updated: ' + adminFormatDateTime(lastRefreshedAt)"></span>
                 <button
                     type="button"
                     @click="loadDeliveries(true)"
                     :disabled="loading"
-                    class="rounded-2xl bg-[#FFD900] hover:bg-[#FFC400] px-4 py-2.5 text-xs font-extrabold text-[#171717] disabled:opacity-60"
+                    class="rounded-xl bg-gradient-to-b from-[#FFE347] to-[#FFD900] hover:from-[#FFE96B] hover:to-[#FFE033] px-4 py-2.5 text-xs font-extrabold text-[#171717] shadow-[0_3px_0_#C89F00] active:translate-y-0.5 transition-all disabled:opacity-60"
                 >
                     <span x-text="loading ? 'Refreshing...' : 'Refresh'"></span>
                 </button>
@@ -35,7 +38,7 @@
         <div x-show="error" x-cloak role="alert" class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800" x-text="error"></div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div class="lg:col-span-8 bg-white rounded-[26px] border border-[#ECE8DE] p-4 shadow-sm">
+            <div class="lg:col-span-8 bg-gradient-to-b from-white to-[#FFFDF8] rounded-[28px] border border-[#ECE8DE] p-4 shadow-[0_6px_0_rgba(232,224,204,0.85),0_14px_30px_rgba(23,23,23,0.06)]">
                 <div
                     x-ref="adminMap"
                     wire:ignore
@@ -44,7 +47,7 @@
                 ></div>
             </div>
 
-            <div class="lg:col-span-4 bg-white rounded-[26px] border border-[#ECE8DE] p-5 shadow-sm space-y-4">
+            <div class="lg:col-span-4 bg-gradient-to-b from-white to-[#FFFDF8] rounded-[28px] border border-[#ECE8DE] p-5 shadow-[0_6px_0_rgba(232,224,204,0.85),0_14px_30px_rgba(23,23,23,0.06)] space-y-4">
                 <div class="flex items-center justify-between">
                     <h2 class="font-display font-bold text-lg text-[#171717]">Active Deliveries</h2>
                     <span class="rounded-full bg-[#FFFBE6] border border-[#FFD900] px-2.5 py-0.5 text-xs font-bold text-[#171717]" x-text="deliveries.length"></span>
