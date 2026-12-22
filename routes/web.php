@@ -54,6 +54,11 @@ use App\Http\Controllers\Delivery\RiderPayoutController;
 use App\Http\Controllers\DeliveryLocationController;
 use App\Http\Controllers\EarningsController;
 use App\Http\Controllers\GeocodingController;
+use App\Http\Controllers\GrowthHub\AdminGrowthDisplayController;
+use App\Http\Controllers\GrowthHub\AdminProposalController;
+use App\Http\Controllers\GrowthHub\PublicProposalController;
+use App\Http\Controllers\GrowthHub\RestaurantProposalController;
+use App\Http\Controllers\MmpayCollectionController;
 use App\Http\Controllers\MmpayController;
 use App\Http\Controllers\NearbyBranchController;
 use App\Http\Controllers\NotificationController;
@@ -116,6 +121,16 @@ Route::get('/location/geocode/reverse', [GeocodingController::class, 'reverse'])
     ->middleware('throttle:30,1')
     ->name('location.geocode.reverse');
 Route::get('/offers', [PublicGrowthController::class, 'offers'])->name('offers.index');
+Route::get('/growth-proposals/submit', [PublicProposalController::class, 'create'])->name('growth-proposals.create');
+Route::post('/growth-proposals', [PublicProposalController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('growth-proposals.store');
+Route::get('/growth-proposals/track/{token}', [PublicProposalController::class, 'track'])
+    ->middleware('throttle:30,1')
+    ->name('growth-proposals.track');
+Route::post('/growth-proposals/track/{token}/revision', [PublicProposalController::class, 'submitRevision'])
+    ->middleware('throttle:10,1')
+    ->name('growth-proposals.track.revision');
 Route::get('/campaigns/{code}', [PublicGrowthController::class, 'campaignShow'])->name('campaigns.show');
 Route::post('/ads/{advertisement}/track', [AdvertisementTrackingController::class, 'track'])
     ->middleware('throttle:60,1')
@@ -184,6 +199,22 @@ Route::get('/terms-and-conditions', function (Request $request, PublicPageContro
 
     return $controller->terms($settingsService);
 })->name('terms');
+
+Route::get('/cookie-policy', function (Request $request, PublicPageController $controller, SiteSettingsService $settingsService) {
+    $data = $controller->policyData(
+        'cookie-policy',
+        'cookie-policy',
+        'Cookie Policy',
+        'Demo cookie policy placeholder. Replace with reviewed legal text before production launch.',
+        $settingsService
+    );
+
+    if ($request->expectsJson()) {
+        return response()->json($data);
+    }
+
+    return view('pages.public.cookie-policy', $data);
+})->name('cookie-policy');
 
 /*
 |--------------------------------------------------------------------------
@@ -263,6 +294,9 @@ Route::middleware(['auth', 'account.active', 'role:customer'])
             Route::post('/delivery-fee-preview', [OrderController::class, 'previewDeliveryFee'])
                 ->middleware('throttle:60,1')
                 ->name('delivery-fee-preview');
+            Route::post('/quote-preview', [OrderController::class, 'previewQuote'])
+                ->middleware('throttle:60,1')
+                ->name('quote-preview');
             Route::post('/voucher-preview', [OrderController::class, 'previewVoucher'])
                 ->middleware('throttle:30,1')
                 ->name('voucher-preview');
@@ -409,8 +443,16 @@ Route::middleware(['auth', 'account.active', 'role:restaurant'])
         Route::get('/subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
         Route::post('/subscriptions', [SubscriptionController::class, 'subscribe'])->name('subscriptions.store');
         Route::get('/subscription-invoices', [SubscriptionController::class, 'invoices'])->name('subscription-invoices.index');
+        Route::post('/subscription-invoices/{invoice}/mmqr', [MmpayCollectionController::class, 'initiateRestaurantSubscriptionInvoice'])
+            ->middleware('throttle:30,1')
+            ->name('subscription-invoices.mmqr');
 
         Route::get('/orders', [RestaurantOrderController::class, 'index'])->name('orders.index');
+        Route::get('/proposals', [RestaurantProposalController::class, 'index'])->name('proposals.index');
+        Route::post('/proposals', [RestaurantProposalController::class, 'store'])->name('proposals.store');
+        Route::get('/proposals/{proposal}', [RestaurantProposalController::class, 'show'])->name('proposals.show');
+        Route::post('/proposals/{proposal}/revision', [RestaurantProposalController::class, 'submitRevision'])->name('proposals.revision');
+        Route::get('/proposals/{proposal}/documents/{document}', [RestaurantProposalController::class, 'downloadDocument'])->name('proposals.documents.download');
         Route::patch('/orders/{order}/status', [RestaurantOrderController::class, 'updateStatus'])->name('orders.status');
 
         // Restaurant-funded vouchers (branded printable coupons)
@@ -515,6 +557,9 @@ Route::middleware(['auth', 'account.active', 'role:delivery_partner'])
         Route::get('/payout-history/{settlement}/receipt', [RiderPayoutController::class, 'receipt'])->name('payout-history.receipt');
         Route::get('/cod-remittances', [DeliveryCodRemittanceController::class, 'index'])->name('cod-remittances.index');
         Route::post('/cod-remittances/{remittance}/submit', [DeliveryCodRemittanceController::class, 'submit'])->name('cod-remittances.submit');
+        Route::post('/cod-remittances/{remittance}/mmqr', [MmpayCollectionController::class, 'initiateRiderCodRemittance'])
+            ->middleware('throttle:30,1')
+            ->name('cod-remittances.mmqr');
     });
 
 /*
@@ -578,6 +623,9 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::get('/orders', [AdminListController::class, 'orders'])
             ->middleware('permission:orders.view')
             ->name('orders.index');
+        Route::get('/orders/export', [AdminListController::class, 'exportOrders'])
+            ->middleware('permission:orders.view')
+            ->name('orders.export');
         Route::get('/orders/{order}', [AdminListController::class, 'showOrder'])
             ->whereNumber('order')
             ->middleware('permission:orders.view')
@@ -651,6 +699,9 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::get('/refunds', [RefundController::class, 'index'])
             ->middleware('permission:payments.view')
             ->name('refunds.index');
+        Route::get('/refunds/export', [RefundController::class, 'export'])
+            ->middleware('permission:payments.view')
+            ->name('refunds.export');
         Route::get('/refunds/{refund}/qr', [RefundController::class, 'destinationQr'])
             ->middleware('permission:payments.view')
             ->name('refunds.qr');
@@ -710,6 +761,9 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::get('/settlements', [SettlementController::class, 'index'])
             ->middleware('permission:settlements.view')
             ->name('settlements.index');
+        Route::get('/settlements/export', [SettlementController::class, 'export'])
+            ->middleware('permission:settlements.view')
+            ->name('settlements.export');
         Route::get('/settlements/recipients/search', [SettlementController::class, 'recipients'])
             ->middleware('permission:settlements.manage')
             ->name('settlements.recipients.search');
@@ -762,17 +816,29 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::get('/subscription-invoices', [AdminSubscriptionInvoiceController::class, 'index'])
             ->middleware('permission:payments.view')
             ->name('subscription-invoices.index');
+        Route::get('/subscription-invoices/export', [AdminSubscriptionInvoiceController::class, 'export'])
+            ->middleware('permission:payments.view')
+            ->name('subscription-invoices.export');
         Route::patch('/subscription-invoices/{invoice}/pay', [AdminSubscriptionInvoiceController::class, 'markPaid'])
             ->middleware('permission:payments.manage')
             ->name('subscription-invoices.pay');
+        Route::post('/mmpay/collections', [MmpayCollectionController::class, 'initiateAdminCollection'])
+            ->middleware('throttle:30,1')
+            ->name('mmpay.collections.initiate');
 
         // Financial reports, ledger & restaurant commission overrides
         Route::get('/finance/summary', [FinancialReportController::class, 'summary'])
             ->middleware('permission:reports.view')
             ->name('finance.summary');
+        Route::get('/finance/summary/export', [FinancialReportController::class, 'exportSummary'])
+            ->middleware('permission:reports.view')
+            ->name('finance.summary.export');
         Route::get('/finance/ledger', [FinancialReportController::class, 'ledger'])
             ->middleware('permission:reports.view')
             ->name('finance.ledger');
+        Route::get('/finance/ledger/export', [FinancialReportController::class, 'exportLedger'])
+            ->middleware('permission:reports.view')
+            ->name('finance.ledger.export');
         Route::get('/finance/reconciliation', [FinancialReportController::class, 'reconciliation'])
             ->middleware('permission:reports.view')
             ->name('finance.reconciliation');
@@ -790,6 +856,9 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::get('/tax/summary', [TaxManagementController::class, 'summary'])
             ->middleware('permission:reports.view')
             ->name('tax.summary');
+        Route::get('/tax/export', [TaxManagementController::class, 'export'])
+            ->middleware('permission:reports.view')
+            ->name('tax.export');
         Route::post('/tax/remittances', [TaxManagementController::class, 'remit'])
             ->middleware('permission:settlements.manage')
             ->name('tax.remittances.store');
@@ -848,6 +917,19 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
             Route::patch('/advertisements/{advertisement}/review', [AdvertisementAdminController::class, 'review'])
                 ->middleware('permission:advertisements.approve')
                 ->name('advertisements.review');
+
+            // Growth Hub Proposals & Public Displays (manual agreement workflow, no MMQR)
+            Route::get('/proposals', [AdminProposalController::class, 'index'])->name('proposals.index');
+            Route::get('/proposals/{proposal}', [AdminProposalController::class, 'show'])->name('proposals.show');
+            Route::patch('/proposals/{proposal}/review', [AdminProposalController::class, 'review'])->name('proposals.review');
+            Route::post('/proposals/{proposal}/confirm-agreement', [AdminProposalController::class, 'confirmAgreement'])->name('proposals.confirm-agreement');
+            Route::get('/proposals/{proposal}/documents/{document}', [AdminProposalController::class, 'downloadDocument'])->name('proposals.documents.download');
+            Route::post('/proposals/{proposal}/tracking-token', [AdminProposalController::class, 'reissueTrackingToken'])->name('proposals.tracking-token');
+
+            Route::get('/displays', [AdminGrowthDisplayController::class, 'index'])->name('displays.index');
+            Route::post('/displays', [AdminGrowthDisplayController::class, 'store'])->name('displays.store');
+            Route::patch('/displays/{display}', [AdminGrowthDisplayController::class, 'update'])->name('displays.update');
+            Route::patch('/displays/{display}/toggle', [AdminGrowthDisplayController::class, 'toggle'])->name('displays.toggle');
             Route::post('/advertisements/bulk', [BulkActionController::class, 'advertisements'])
                 ->middleware('permission:advertisements.view')
                 ->name('advertisements.bulk');
@@ -1008,6 +1090,12 @@ Route::middleware(['auth', 'account.active'])->group(function () {
 | 7. Authentication Routes
 |--------------------------------------------------------------------------
 */
+
+Route::middleware(['auth', 'account.active'])->group(function () {
+    Route::get('/mmpay/collections/{gatewayOrderId}/status', [MmpayCollectionController::class, 'status'])
+        ->middleware('throttle:60,1')
+        ->name('mmpay.collections.status');
+});
 
 Route::post('/api/mmpay/webhook', [MmpayController::class, 'webhook'])
     ->name('mmpay.webhook');

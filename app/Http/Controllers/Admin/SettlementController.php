@@ -9,6 +9,7 @@ use App\Models\PayoutAccount;
 use App\Models\RestaurantProfile;
 use App\Models\Settlement;
 use App\Services\AuditLogService;
+use App\Services\Export\ExcelExportService;
 use App\Services\Finance\FinancialLedgerService;
 use App\Services\Finance\SettlementGenerationService;
 use Carbon\CarbonImmutable;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SettlementController extends Controller
@@ -72,6 +74,68 @@ class SettlementController extends Controller
                 'last' => $paginator->url($paginator->lastPage()),
                 'prev' => $paginator->previousPageUrl(),
                 'next' => $paginator->nextPageUrl(),
+            ],
+        ]);
+    }
+
+    public function export(Request $request, ExcelExportService $excel): BinaryFileResponse
+    {
+        $filters = $request->validate([
+            'status' => ['nullable', 'string', Rule::in([Settlement::STATUS_PENDING, Settlement::STATUS_PROCESSED, Settlement::STATUS_CANCELLED])],
+            'settlement_type' => ['nullable', 'string', Rule::in($this->settlementTypes())],
+            'restaurant_profile_id' => ['nullable', 'integer', 'exists:restaurant_profiles,id'],
+            'delivery_partner_id' => ['nullable', 'integer', 'exists:delivery_partner_profiles,id'],
+        ]);
+
+        $rows = [];
+        Settlement::query()
+            ->with(['restaurantProfile:id,name', 'deliveryPartner.user:id,name', 'processor:id,name'])
+            ->when($filters['status'] ?? null, fn ($builder, string $status) => $builder->where('status', $status))
+            ->when($filters['settlement_type'] ?? null, fn ($builder, string $type) => $builder->where('settlement_type', $type))
+            ->when($filters['restaurant_profile_id'] ?? null, fn ($builder, int|string $id) => $builder->where('restaurant_profile_id', $id))
+            ->when($filters['delivery_partner_id'] ?? null, fn ($builder, int|string $id) => $builder->where('delivery_partner_id', $id))
+            ->latest('id')
+            ->limit(10000)
+            ->get()
+            ->each(function (Settlement $settlement) use (&$rows): void {
+                $recipient = $settlement->restaurantProfile?->name
+                    ?? $settlement->deliveryPartner?->user?->name
+                    ?? '—';
+
+                $rows[] = [
+                    $settlement->reference,
+                    ucfirst(str_replace('_', ' ', (string) $settlement->settlement_type)),
+                    $recipient,
+                    (float) ($settlement->gross_amount ?? $settlement->amount),
+                    (float) ($settlement->deductions_amount ?? 0),
+                    (float) ($settlement->net_payable ?? $settlement->amount),
+                    $settlement->currency ?: 'MMK',
+                    ucfirst((string) $settlement->status),
+                    $settlement->period_start?->format('Y-m-d'),
+                    $settlement->period_end?->format('Y-m-d'),
+                    $settlement->processor?->name,
+                    $settlement->processed_at?->format('Y-m-d H:i:s'),
+                ];
+            });
+
+        return $excel->download('settlements-'.now()->format('Y-m-d').'.xlsx', [
+            [
+                'name' => 'Settlements',
+                'headers' => [
+                    'Reference',
+                    'Settlement Type',
+                    'Recipient',
+                    'Gross Amount',
+                    'Deductions',
+                    'Net Payable',
+                    'Currency',
+                    'Status',
+                    'Period Start',
+                    'Period End',
+                    'Processed By',
+                    'Processed At',
+                ],
+                'rows' => $rows,
             ],
         ]);
     }
@@ -284,7 +348,7 @@ class SettlementController extends Controller
     {
         $validated = $request->validate([
             'status' => ['required', 'string', Rule::in([Settlement::STATUS_PROCESSED, Settlement::STATUS_CANCELLED])],
-            'receipt' => ['required_if:status,processed', 'nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240'],
+            'receipt' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240'],
             'financial_transaction_ids' => ['nullable', 'array'],
             'financial_transaction_ids.*' => ['integer', 'distinct', 'exists:financial_transactions,id'],
             'payout_account_id' => ['nullable', 'integer', 'exists:payout_accounts,id'],
@@ -402,8 +466,8 @@ class SettlementController extends Controller
                 'transfer_receipt_path' => $receiptPath ?? $locked->transfer_receipt_path,
                 'processed_by' => $request->user()->id,
                 'processed_at' => now(),
-                'receipt_path' => $receiptPath,
-                'receipt_original_name' => $request->file('receipt')?->getClientOriginalName(),
+                'receipt_path' => $receiptPath ?? $locked->receipt_path,
+                'receipt_original_name' => $uploadedReceipt?->getClientOriginalName() ?? $locked->receipt_original_name,
             ])->save();
 
             $this->recordSettlementPayoutLedger($locked, $request->user()->id);

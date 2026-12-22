@@ -83,7 +83,13 @@
         </div>
 
         <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-white/55">
-            <p>&copy; {{ date('Y') }} HuHu Food Delivery. All rights reserved.</p>
+            <div class="flex flex-wrap items-center gap-3">
+                <p>&copy; {{ date('Y') }} HuHu Food Delivery. All rights reserved.</p>
+                <a href="{{ route('cookie-policy') }}" class="hover:text-white underline underline-offset-2">Cookie Policy</a>
+                <button type="button" x-data @click="$store.cookieConsent.openSettings()" class="hover:text-white underline underline-offset-2 cursor-pointer">
+                    Cookie Settings
+                </button>
+            </div>
             <p class="flex items-center gap-1.5">
                 <span class="w-2 h-2 rounded-full bg-[#FFD900]"></span>
                 <span>Fast Delivery, Happy Moments!</span>

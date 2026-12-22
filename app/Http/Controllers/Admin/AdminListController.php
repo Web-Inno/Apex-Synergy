@@ -12,8 +12,10 @@ use App\Models\RestaurantProfile;
 use App\Models\RestaurantSubscription;
 use App\Models\SubscriptionInvoice;
 use App\Models\User;
+use App\Services\Export\ExcelExportService;
 use App\Services\RestaurantMarketplaceEligibilityService;
 use App\Services\Finance\SubscriptionBillingService;
+use App\Services\Subscription\SubscriptionBenefitService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +23,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminListController extends Controller
@@ -540,6 +543,8 @@ class AdminListController extends Controller
         }
 
         $billing = app(SubscriptionBillingService::class);
+        $benefits = app(SubscriptionBenefitService::class);
+        $maxRadiusKm = $benefits->getPlanMaximumDeliveryRadius($plan);
         $current = RestaurantSubscription::query()
             ->where('restaurant_profile_id', $subscription->restaurant_profile_id)
             ->whereKeyNot($subscription->id)
@@ -598,6 +603,7 @@ class AdminListController extends Controller
                 'is_active' => $plan->is_active,
                 'max_branches' => $plan->max_branches,
                 'max_menu_items' => $plan->max_menu_items,
+                'max_delivery_radius_km' => $maxRadiusKm,
             ] : null,
             'invoice' => $invoice ? [
                 'id' => $invoice->id,
@@ -963,7 +969,7 @@ class AdminListController extends Controller
                 'created_at',
                 'updated_at',
             ])
-            ->with('user:id,name,email,phone,status');
+            ->with('user:id,name,email,phone,status,avatar');
 
         if (! empty($filters['q'])) {
             $search = '%'.trim($filters['q']).'%';
@@ -983,7 +989,15 @@ class AdminListController extends Controller
             ->when($filters['verification_status'] ?? null, fn (Builder $builder, string $status) => $builder->where('verification_status', $status))
             ->when($filters['availability_status'] ?? null, fn (Builder $builder, string $status) => $builder->where('availability_status', $status));
 
-        return $this->respond($query->latest('id')->paginate($this->perPage($filters)));
+        $paginator = $query->latest('id')->paginate($this->perPage($filters));
+        $paginator->getCollection()->transform(function (DeliveryPartnerProfile $partner): array {
+            $data = $partner->toArray();
+            $data['avatar_url'] = $this->resolvePublicMediaUrl($partner->user?->avatar);
+
+            return $data;
+        });
+
+        return $this->respond($paginator);
     }
 
     public function subscriptions(Request $request): JsonResponse|View
@@ -1021,7 +1035,50 @@ class AdminListController extends Controller
             ->when($filters['restaurant_profile_id'] ?? null, fn (Builder $builder, int|string $id) => $builder->where('restaurant_profile_id', $id))
             ->when($filters['subscription_plan_id'] ?? null, fn (Builder $builder, int|string $id) => $builder->where('subscription_plan_id', $id));
 
-        return $this->respond($query->latest('id')->paginate($this->perPage($filters)));
+        $paginator = $query->latest('id')->paginate($this->perPage($filters));
+        $billing = app(SubscriptionBillingService::class);
+        $benefits = app(SubscriptionBenefitService::class);
+
+        $paginator->getCollection()->transform(function (RestaurantSubscription $subscription) use ($billing, $benefits): array {
+            $arr = $subscription->toArray();
+            $plan = $subscription->plan;
+            $planPrice = round((float) ($plan?->price ?? 0), 2);
+            $isComplimentary = (bool) $subscription->is_complimentary;
+            $invoicePaid = $subscription->invoice !== null && $subscription->invoice->status === SubscriptionInvoice::STATUS_PAID;
+            $requiresPayment = $planPrice > 0 && ! $isComplimentary;
+            $canActivate = ! $requiresPayment || $invoicePaid;
+
+            $current = RestaurantSubscription::query()
+                ->where('restaurant_profile_id', $subscription->restaurant_profile_id)
+                ->whereKeyNot($subscription->id)
+                ->where('status', 'active')
+                ->whereNotNull('starts_at')
+                ->where('starts_at', '<=', now())
+                ->where('ends_at', '>', now())
+                ->latest('ends_at')
+                ->first();
+            $projectedStart = $current?->ends_at ?? $billing->newActivationStart();
+            $projectedEnd = $plan ? $billing->endsAt($plan, $projectedStart) : null;
+
+            if (isset($arr['plan']) && is_array($arr['plan'])) {
+                $arr['plan']['max_delivery_radius_km'] = $benefits->getPlanMaximumDeliveryRadius($plan);
+            }
+
+            $arr['activation'] = [
+                'requires_payment' => $requiresPayment,
+                'invoice_paid' => $invoicePaid,
+                'can_activate' => $canActivate,
+                'effective_starts_at' => $projectedStart->toIso8601String(),
+                'effective_ends_at' => $projectedEnd?->toIso8601String(),
+                'schedule_message' => $current
+                    ? 'Stacked renewal: starts automatically when current coverage ends.'
+                    : 'Scheduled by server at 10:00 in the business timezone.',
+            ];
+
+            return $arr;
+        });
+
+        return $this->respond($paginator);
     }
 
     public function orders(Request $request): JsonResponse|View
@@ -1083,6 +1140,77 @@ class AdminListController extends Controller
             ->when($filters['date_to'] ?? null, fn (Builder $builder, string $date) => $builder->whereDate('created_at', '<=', $date));
 
         return $this->respond($query->latest('id')->paginate($this->perPage($filters)));
+    }
+
+    public function exportOrders(Request $request, ExcelExportService $excel): BinaryFileResponse
+    {
+        $filters = $request->validate([
+            'order_status' => ['nullable', 'string'],
+            'payment_status' => ['nullable', 'string'],
+            'payment_method' => ['nullable', 'string', 'max:30'],
+            'q' => ['nullable', 'string', 'max:100'],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+        ]);
+
+        $query = Order::query()
+            ->with([
+                'customer:id,name,phone',
+                'branch:id,restaurant_profile_id,name',
+                'branch.restaurantProfile:id,name',
+            ]);
+
+        $this->applySearch($query, $filters['q'] ?? null, ['order_number', 'recipient_name', 'recipient_phone']);
+
+        $query
+            ->when($filters['order_status'] ?? null, fn (Builder $builder, string $status) => $builder->where('order_status', $status))
+            ->when($filters['payment_status'] ?? null, fn (Builder $builder, string $status) => $builder->where('payment_status', $status))
+            ->when($filters['payment_method'] ?? null, fn (Builder $builder, string $method) => $builder->where('payment_method', $method))
+            ->when($filters['date_from'] ?? null, fn (Builder $builder, string $date) => $builder->whereDate('created_at', '>=', $date))
+            ->when($filters['date_to'] ?? null, fn (Builder $builder, string $date) => $builder->whereDate('created_at', '<=', $date));
+
+        $rows = [];
+        $query->latest('id')->limit(10000)->get()->each(function (Order $order) use (&$rows): void {
+            $rows[] = [
+                $order->order_number,
+                $order->customer?->name ?? $order->recipient_name,
+                $order->branch?->restaurantProfile?->name,
+                $order->branch?->name,
+                (float) $order->subtotal,
+                (float) $order->delivery_fee,
+                (float) $order->discount_amount,
+                (float) $order->tax_amount,
+                (float) $order->total_amount,
+                (float) $order->commission_amount,
+                $order->payment_method,
+                ucfirst((string) $order->payment_status),
+                ucfirst(str_replace('_', ' ', (string) $order->order_status)),
+                $order->placed_at?->format('Y-m-d H:i:s') ?? $order->created_at?->format('Y-m-d H:i:s'),
+            ];
+        });
+
+        return $excel->download('orders-'.now()->format('Y-m-d').'.xlsx', [
+            [
+                'name' => 'Orders',
+                'headers' => [
+                    'Order Number',
+                    'Customer',
+                    'Restaurant',
+                    'Branch',
+                    'Subtotal (MMK)',
+                    'Delivery Fee (MMK)',
+                    'Discount (MMK)',
+                    'Tax (MMK)',
+                    'Total (MMK)',
+                    'Commission (MMK)',
+                    'Payment Method',
+                    'Payment Status',
+                    'Order Status',
+                    'Placed At',
+                ],
+                'rows' => $rows,
+            ],
+        ]);
     }
 
     public function users(Request $request): JsonResponse|View

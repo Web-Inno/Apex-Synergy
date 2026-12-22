@@ -4,6 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <x-cookie-consent-meta />
 
         <title>{{ $title ?? 'HuHu — Fast Food Delivery' }}</title>
 
@@ -17,5 +18,6 @@
     </head>
     <body class="font-sans text-[#171717] bg-[#FFFDF8] antialiased overflow-x-hidden selection:bg-[#FFD900] selection:text-[#171717]">
         {{ $slot }}
+        <x-cookie-consent />
     </body>
 </html>

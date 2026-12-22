@@ -200,14 +200,6 @@ class SubscriptionBillingService
                 ]);
             }
 
-            // Payment verification is the only path that makes a paid term effective.
-            // Locking the restaurant in activateSubscription prevents two verified invoices
-            // from creating overlapping terms.
-            $subscription = RestaurantSubscription::query()->whereKey($locked->restaurant_subscription_id)->first();
-            if ($subscription !== null) {
-                $this->activateSubscription($subscription, null);
-            }
-
             return $locked->refresh();
         });
     }

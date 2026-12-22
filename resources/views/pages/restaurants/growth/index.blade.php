@@ -29,6 +29,7 @@
             <button type="button" @click="switchTab('collaborations')" :class="activeTab === 'collaborations' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Collaborations</button>
             <button type="button" @click="switchTab('sponsorships')" :class="activeTab === 'sponsorships' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Sponsorships</button>
             <button type="button" @click="switchTab('campaigns')" :class="activeTab === 'campaigns' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Campaign Invites</button>
+            <button type="button" @click="switchTab('proposals')" :class="activeTab === 'proposals' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Proposals</button>
         </nav>
 
         <div x-show="feedback" x-cloak class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800" x-text="feedback"></div>
@@ -431,5 +432,9 @@
                 </form>
             </div>
         </div>
+
+        <section x-show="activeTab === 'proposals'" x-cloak>
+            <x-restaurant-proposals-panel />
+        </section>
     </div>
 </x-restaurant-layout>

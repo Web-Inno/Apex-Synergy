@@ -11,6 +11,7 @@ use App\Models\SubscriptionInvoice;
 use App\Services\AuditLogService;
 use App\Services\Finance\SubscriptionBillingService;
 use App\Services\RestaurantMarketplaceEligibilityService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -115,18 +116,21 @@ class ApprovalController extends Controller
 
         $validated = $request->validate([
             'status' => ['required', 'string', Rule::in(['active', 'cancelled', 'expired', 'suspended'])],
-            'starts_at' => ['nullable', 'date_format:Y-m-d'],
-            // Terms are always computed server-side from the plan; accepting this would
-            // permit backdating and overlapping subscription periods.
+            'starts_at' => ['prohibited'],
             'ends_at' => ['prohibited'],
+            'payment_method' => ['prohibited'],
+            'payment_reference' => ['prohibited'],
             'is_complimentary' => ['sometimes', 'boolean'],
             'suspension_reason' => ['nullable', 'string', 'max:500'],
-            'payment_method' => ['nullable', 'string', 'max:30'],
-            'payment_reference' => ['nullable', 'string', 'max:150'],
             'activation_reason' => ['nullable', 'string', 'max:500'],
+        ], [
+            'starts_at.prohibited' => 'Activation start dates are calculated automatically by the server.',
+            'ends_at.prohibited' => 'Subscription end dates are calculated automatically by the server.',
+            'payment_method.prohibited' => 'Subscription payment method cannot be overridden manually; paid plans require verified MMQR payment.',
+            'payment_reference.prohibited' => 'Manual payment references are disabled; paid plans require verified MMQR payment.',
         ]);
 
-        $result = DB::transaction(function () use ($request, $subscription, $validated, $billing, $eligibility): array {
+        $result = DB::transaction(function () use ($request, $subscription, $validated, $billing): array {
             RestaurantProfile::query()
                 ->whereKey($subscription->restaurant_profile_id)
                 ->lockForUpdate()
@@ -138,65 +142,39 @@ class ApprovalController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $updates = ['status' => $validated['status']];
-            if (array_key_exists('is_complimentary', $validated)) {
-                $updates['is_complimentary'] = (bool) $validated['is_complimentary'];
-            }
-            if ($validated['status'] === 'suspended') {
-                $updates['suspension_reason'] = $validated['suspension_reason'] ?? 'Suspended by administrator.';
-            }
+            $old = $locked->only(['status', 'starts_at', 'ends_at', 'is_complimentary']);
 
             if ($validated['status'] === 'active') {
+                $isComplimentary = array_key_exists('is_complimentary', $validated)
+                    ? (bool) $validated['is_complimentary']
+                    : (bool) $locked->is_complimentary;
+
+                if ($isComplimentary !== (bool) $locked->is_complimentary) {
+                    $locked->forceFill(['is_complimentary' => $isComplimentary])->save();
+                }
+
                 $plan = $locked->plan;
-                $isComplimentary = (bool) ($updates['is_complimentary'] ?? $locked->is_complimentary);
                 $existingInvoice = $locked->invoice;
                 $alreadyPaid = $existingInvoice !== null && $existingInvoice->status === SubscriptionInvoice::STATUS_PAID;
 
-                if (! $isComplimentary && (float) ($plan?->price ?? 0) > 0 && ! $alreadyPaid && empty($validated['payment_reference'])) {
+                if (! $isComplimentary && (float) ($plan?->price ?? 0) > 0 && ! $alreadyPaid) {
                     return [
-                        'error' => 'Verified payment reference or a paid subscription invoice is required before activating a paid subscription.',
+                        'error' => 'A verified MMQR-paid subscription invoice is required before activating a paid subscription.',
                         'status' => 422,
                     ];
                 }
 
-                if ($billing->hasActiveOrScheduledLifetimeSubscription($locked->restaurant_profile_id, $locked->id)) {
-                    return [
-                        'error' => 'This restaurant already has an active lifetime subscription.',
-                        'status' => 422,
-                    ];
+                $locked = $billing->activateSubscription($locked);
+            } else {
+                $updates = ['status' => $validated['status']];
+                if (array_key_exists('is_complimentary', $validated)) {
+                    $updates['is_complimentary'] = (bool) $validated['is_complimentary'];
                 }
-
-                $explicitStartsAt = isset($validated['starts_at']) ? Carbon::parse($validated['starts_at']) : null;
-                $explicitEndsAt = isset($validated['ends_at']) ? Carbon::parse($validated['ends_at']) : null;
-
-                try {
-                    $window = $billing->resolveActivationWindow($locked, $explicitStartsAt, $explicitEndsAt);
-                } catch (\InvalidArgumentException $e) {
-                    return [
-                        'error' => $e->getMessage(),
-                        'status' => 422,
-                    ];
+                if ($validated['status'] === 'suspended') {
+                    $updates['suspension_reason'] = $validated['suspension_reason'] ?? 'Suspended by administrator.';
                 }
-
-                $updates['starts_at'] = $window['starts_at'];
-                $updates['ends_at'] = $window['ends_at'];
+                $locked->forceFill($updates)->save();
             }
-
-            $old = $locked->only(['status', 'starts_at', 'ends_at', 'is_complimentary']);
-
-            $locked->forceFill($updates)->save();
-
-            if ($validated['status'] === 'active' && ! ($updates['is_complimentary'] ?? $locked->is_complimentary)) {
-                $invoice = $billing->createInvoiceForSubscription($locked, $validated['payment_method'] ?? null);
-                $billing->markInvoicePaid(
-                    $invoice,
-                    $request->user()->id,
-                    $validated['payment_method'] ?? null,
-                    $validated['payment_reference'] ?? null
-                );
-            }
-
-            $eligibility->invalidateCache($locked->restaurant_profile_id);
 
             $this->audit->record(
                 $request,
@@ -206,8 +184,6 @@ class ApprovalController extends Controller
                 $old,
                 [
                     ...$locked->only(['status', 'starts_at', 'ends_at', 'is_complimentary']),
-                    'payment_method' => $validated['payment_method'] ?? null,
-                    'payment_reference' => $validated['payment_reference'] ?? null,
                     'activation_reason' => $validated['activation_reason'] ?? null,
                 ]
             );

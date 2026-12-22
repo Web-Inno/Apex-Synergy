@@ -13,7 +13,8 @@
                     <p class="mt-1 text-sm text-white/70 max-w-2xl">
                         Verified totals from your completed deliveries, distance payouts, and Cash on Delivery collections.
                     </p>
-                </div>
+                    <x-mmpay-collection-modal />
+    </div>
 
                 <button
                     type="button"
@@ -26,7 +27,8 @@
                     </svg>
                     <span x-text="loading ? 'Refreshing...' : 'Refresh Summary'"></span>
                 </button>
-            </div>
+                <x-mmpay-collection-modal />
+    </div>
         </section>
 
         <div x-show="error" x-cloak role="alert" class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-xs sm:text-sm font-bold text-[#D9382F]" x-text="error"></div>
@@ -41,10 +43,12 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
                         </svg>
                     </span>
-                </div>
+                    <x-mmpay-collection-modal />
+    </div>
                 <div class="mt-3 font-display font-bold text-3xl text-[#171717]" x-text="loading ? '—' : formatCurrency(summary.total_earnings)"></div>
                 <p class="mt-1 text-xs text-[#777777]">Earnings from completed deliveries</p>
-            </div>
+                <x-mmpay-collection-modal />
+    </div>
 
             <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
                 <div class="flex items-center justify-between gap-2">
@@ -54,10 +58,12 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                         </svg>
                     </span>
-                </div>
+                    <x-mmpay-collection-modal />
+    </div>
                 <div class="mt-3 font-display font-bold text-3xl text-[#171717]" x-text="loading ? '—' : formatCurrency(summary.week_earnings)"></div>
                 <p class="mt-1 text-xs text-[#777777]">Asia/Yangon Monday to Sunday</p>
-            </div>
+                <x-mmpay-collection-modal />
+    </div>
 
             <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
                 <div class="flex items-center justify-between gap-2">
@@ -67,10 +73,12 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
                         </svg>
                     </span>
-                </div>
+                    <x-mmpay-collection-modal />
+    </div>
                 <div class="mt-3 font-display font-bold text-3xl text-[#171717]" x-text="loading ? '—' : formatCurrency(summary.unsettled_balance)"></div>
                 <p class="mt-1 text-xs text-[#777777]">Awaiting weekly payout batch</p>
-            </div>
+                <x-mmpay-collection-modal />
+    </div>
 
             <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
                 <div class="flex items-center justify-between gap-2">
@@ -80,16 +88,19 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
                         </svg>
                     </span>
-                </div>
+                    <x-mmpay-collection-modal />
+    </div>
                 <div class="mt-3 font-display font-bold text-3xl text-[#171717]" x-text="loading ? '—' : formatCurrency(summary.cash_collected)"></div>
                 <p class="mt-1 text-xs text-[#777777]">Collected cash is separate from earnings</p>
-            </div>
+                <x-mmpay-collection-modal />
+    </div>
 
             <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
                 <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#777777]">Latest Settled Payout</span>
                 <div class="mt-3 font-display font-bold text-2xl text-[#171717]" x-text="loading ? '—' : (summary.latest_payout ? formatCurrency(summary.latest_payout.amount) : 'None yet')"></div>
                 <p class="mt-1 truncate text-xs text-[#777777]" x-text="summary.latest_payout?.reference || 'No payout processed' "></p>
-            </div>
+                <x-mmpay-collection-modal />
+    </div>
         </section>
 
         <section class="rounded-[26px] bg-white border border-[#ECE8DE] p-5 shadow-sm space-y-3">
@@ -106,15 +117,18 @@
                 <div>
                     <h2 class="font-display font-bold text-lg text-[#171717]">Payout Formula &amp; Active Service Zones</h2>
                     <p class="text-xs text-[#777777]">How your rider earnings are calculated and the active delivery fee zones across the platform.</p>
-                </div>
+                    <x-mmpay-collection-modal />
+    </div>
                 <span x-show="compensation" x-cloak class="rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-1 text-xs font-extrabold text-[#171717]" x-text="`Base ${formatCurrency(compensation?.base_earning)} + ${formatCurrency(compensation?.per_km_rate)}/km (Min ${formatCurrency(compensation?.minimum_payout)})`"></span>
-            </div>
+                <x-mmpay-collection-modal />
+    </div>
 
             <div x-show="zonesLoading" class="h-20 rounded-2xl bg-[#FFFDF8] animate-pulse"></div>
 
             <div x-show="!zonesLoading && serviceZones.length === 0" x-cloak class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 text-xs text-[#777777]">
                 No active service zones are configured yet. Standard distance fallback pricing applies.
-            </div>
+                <x-mmpay-collection-modal />
+    </div>
 
             <div x-show="!zonesLoading && serviceZones.length > 0" x-cloak class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <template x-for="zone in serviceZones" :key="zone.id">
@@ -122,18 +136,23 @@
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-bold text-sm text-[#171717]" x-text="zone.name"></span>
                             <span class="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700" x-text="'Base ' + formatCurrency(zone.base_delivery_fee)"></span>
-                        </div>
+                            <x-mmpay-collection-modal />
+    </div>
                         <div x-show="zone.fee_rules && zone.fee_rules.length > 0" class="space-y-1 pt-1 border-t border-[#ECE8DE]">
                             <template x-for="rule in (zone.fee_rules || [])" :key="rule.id">
                                 <div class="flex items-center justify-between text-[#555555]">
                                     <span x-text="`${rule.minimum_distance_km} – ${rule.maximum_distance_km ?? '∞'} km`"></span>
                                     <span class="font-bold text-[#171717]" x-text="formatCurrency(rule.fee)"></span>
-                                </div>
+                                    <x-mmpay-collection-modal />
+    </div>
                             </template>
-                        </div>
-                    </div>
+                            <x-mmpay-collection-modal />
+    </div>
+                        <x-mmpay-collection-modal />
+    </div>
                 </template>
-            </div>
+                <x-mmpay-collection-modal />
+    </div>
         </section>
 
         {{-- Completed Trips Breakdown (derived strictly from GET /delivery/deliveries) --}}
@@ -142,17 +161,20 @@
                 <div>
                     <h2 class="font-display font-bold text-lg text-[#171717]">Completed Trip Breakdown</h2>
                     <p class="text-xs text-[#777777]">Per-trip earnings, distance, and COD recorded on your delivered assignments.</p>
-                </div>
+                    <x-mmpay-collection-modal />
+    </div>
                 <a href="{{ route('delivery.deliveries.index') }}" class="rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] hover:border-[#171717] px-3.5 py-2 text-xs font-bold text-[#171717]">
                     View All Deliveries
                 </a>
-            </div>
+                <x-mmpay-collection-modal />
+    </div>
 
             <div x-show="loading" class="h-32 rounded-2xl bg-[#FFFDF8] animate-pulse"></div>
 
             <div x-show="!loading && completedDeliveries.length === 0" x-cloak class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-6 text-center text-xs text-[#777777]">
                 No completed deliveries recorded yet. Completed trip payouts will appear here automatically.
-            </div>
+                <x-mmpay-collection-modal />
+    </div>
 
             <div x-show="!loading && completedDeliveries.length > 0" x-cloak class="overflow-x-auto">
                 <table class="min-w-full text-left text-xs">
@@ -186,6 +208,46 @@
                         </template>
                     </tbody>
                 </table>
+                <x-mmpay-collection-modal />
+    </div>
+        </section>
+
+        {{-- COD Cash Remittances --}}
+        <section class="rounded-[26px] bg-white border border-[#ECE8DE] p-5 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="font-display font-bold text-lg text-[#171717]">COD Cash Remittances</h2>
+                    <p class="text-xs text-[#777777]">
+                        Outstanding COD cash owed to platform:
+                        <strong class="text-[#171717]" x-text="formatCurrency(codSummary.outstanding_amount || 0)"></strong>
+                    </p>
+                </div>
+            </div>
+
+            <div x-show="codRemittances.length === 0" class="text-xs text-[#777777]">No COD remittances recorded yet.</div>
+
+            <div x-show="codRemittances.length > 0" class="space-y-2">
+                <template x-for="rem in codRemittances" :key="rem.id">
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ECE8DE] bg-[#FFFDF8] p-3.5 text-xs">
+                        <div>
+                            <div class="font-bold text-[#171717]" x-text="(rem.order?.order_number || ('Remittance #' + rem.id)) + ' · ' + formatCurrency(rem.amount_collected)"></div>
+                            <div class="text-[#777777]" x-text="'Status: ' + String(rem.status || '').toUpperCase() + (rem.remittance_reference ? ' · Ref: ' + rem.remittance_reference : '')"></div>
+                        </div>
+                        <button
+                            type="button"
+                            x-show="rem.status === 'pending' && Number(rem.amount_collected - rem.amount_remitted) >= 1000"
+                            @click="$store.mmpayCollection.open({
+                                title: 'Remit COD via MMQR',
+                                subtitle: rem.order?.order_number || ('Remittance #' + rem.id),
+                                initiateUrl: `/delivery/cod-remittances/${rem.id}/mmqr`,
+                                onPaid: () => load(true),
+                            })"
+                            class="rounded-xl bg-[#DE3163] hover:bg-[#c22553] px-3.5 py-2 text-xs font-bold text-white"
+                        >
+                            Pay with MMQR
+                        </button>
+                    </div>
+                </template>
             </div>
         </section>
 
@@ -195,6 +257,7 @@
             :payout-accounts-url="route('delivery.payout-accounts.index')"
             :is-biker="true"
         />
+        <x-mmpay-collection-modal />
     </div>
 
     <script>
@@ -208,6 +271,8 @@
                 completedDeliveries: [],
                 activeTab: 'history',
                 payoutHistory: [],
+                codRemittances: [],
+                codSummary: {},
                 payoutForm: { payout_method: 'bank_transfer', payout_details: '' },
                 serviceZones: [],
                 compensation: null,
@@ -223,17 +288,20 @@
                     this.zonesLoading = true;
                     this.error = '';
                     try {
-                        const [earningsRes, deliveriesRes, zonesRes, historyRes, detailsRes] = await Promise.all([
+                        const [earningsRes, deliveriesRes, zonesRes, historyRes, detailsRes, codRes] = await Promise.all([
                             window.axios.get(@js(route('delivery.earnings')), { headers }),
                             window.axios.get(@js(route('delivery.deliveries.index')), { headers }),
                             window.axios.get(@js(route('delivery.service-zones.index')), { headers }).catch(() => null),
                             window.axios.get(@js(route('delivery.payout-history.index')), { headers }).catch(() => null),
                             window.axios.get(@js(route('delivery.payout-details.show')), { headers }).catch(() => null),
+                            window.axios.get(@js(route('delivery.cod-remittances.index')), { headers }).catch(() => null),
                         ]);
                         this.summary = earningsRes.data?.data || {};
                         const all = Array.isArray(deliveriesRes.data?.data) ? deliveriesRes.data.data : [];
                         this.completedDeliveries = all.filter((d) => d.status === 'delivered');
                         this.payoutHistory = historyRes?.data?.data?.data || [];
+                        this.codRemittances = codRes?.data?.data || [];
+                        this.codSummary = codRes?.data?.summary || {};
                         if (detailsRes?.data?.data) this.payoutForm = { ...this.payoutForm, ...detailsRes.data.data, payout_details: detailsRes.data.data.payout_details || '' };
                         if (zonesRes?.data?.data) {
                             this.serviceZones = zonesRes.data.data.zones || [];

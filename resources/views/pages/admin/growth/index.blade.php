@@ -159,35 +159,38 @@
                 {{-- Sub-tab: Ads List --}}
                 @if ($can['manageAds'])
                     <div x-show="adSubTab === 'ads'" class="space-y-4">
-                        <div class="rounded-2xl bg-white border border-[#ECE8DE] p-4 flex flex-wrap items-end gap-3">
-                            <div>
-                                <label class="block text-[11px] font-bold uppercase text-[#777777] mb-1">Approval Status</label>
-                                <select x-model="adsFilters.approval_status" @change="loadAds(1)" class="rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-1.5 text-xs">
-                                    <option value="">All</option>
-                                    <option value="pending">Pending</option>
-                                    <option value="approved">Approved</option>
-                                    <option value="revision_requested">Revision Requested</option>
-                                    <option value="rejected">Rejected</option>
-                                </select>
+                        <div class="rounded-2xl bg-white border border-[#ECE8DE] p-4 flex flex-wrap items-end justify-between gap-3">
+                            <div class="flex flex-wrap items-end gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-bold uppercase text-[#777777] mb-1">Approval Status</label>
+                                    <select x-model="adsFilters.approval_status" @change="loadAds(1)" class="rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-1.5 text-xs">
+                                        <option value="">All</option>
+                                        <option value="pending">Pending</option>
+                                        <option value="approved">Approved</option>
+                                        <option value="revision_requested">Revision Requested</option>
+                                        <option value="rejected">Rejected</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold uppercase text-[#777777] mb-1">Publication Status</label>
+                                    <select x-model="adsFilters.publication_status" @change="loadAds(1)" class="rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-1.5 text-xs">
+                                        <option value="">All</option>
+                                        <option value="draft">Draft</option>
+                                        <option value="scheduled">Scheduled</option>
+                                        <option value="active">Active</option>
+                                        <option value="paused">Paused</option>
+                                        <option value="expired">Expired</option>
+                                        <option value="cancelled">Cancelled</option>
+                                    </select>
+                                </div>
                             </div>
-                            <div>
-                                <label class="block text-[11px] font-bold uppercase text-[#777777] mb-1">Publication Status</label>
-                                <select x-model="adsFilters.publication_status" @change="loadAds(1)" class="rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-1.5 text-xs">
-                                    <option value="">All</option>
-                                    <option value="draft">Draft</option>
-                                    <option value="scheduled">Scheduled</option>
-                                    <option value="active">Active</option>
-                                    <option value="paused">Paused</option>
-                                    <option value="expired">Expired</option>
-                                    <option value="cancelled">Cancelled</option>
-                                </select>
-                            </div>
+                            <x-admin.view-toggle model="adsViewMode" setter="setAdsViewMode" />
                         </div>
 
                         <div class="rounded-[24px] bg-white border border-[#ECE8DE] shadow-sm overflow-hidden">
                             <div x-show="loadingAds" class="p-6 text-center text-xs text-[#777777]">Loading advertisements…</div>
                             <div x-show="!loadingAds && ads.length === 0" class="p-6 text-center text-xs text-[#777777]">No advertisements found.</div>
-                            <div x-show="!loadingAds && ads.length > 0" class="overflow-x-auto">
+                            <div x-show="!loadingAds && ads.length > 0 && adsViewMode === 'table'" class="overflow-x-auto">
                                 <table class="min-w-full divide-y divide-[#ECE8DE] text-xs">
                                     <thead class="bg-[#FFFDF8] text-left uppercase text-[#777777]">
                                         <tr>
@@ -228,6 +231,36 @@
                                     </tbody>
                                 </table>
                             </div>
+                        </div>
+
+                        <div x-show="!loadingAds && ads.length > 0 && adsViewMode === 'grid'" x-cloak class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                            <template x-for="ad in ads" :key="'grid-ad-' + ad.id">
+                                <article class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm flex flex-col justify-between gap-4">
+                                    <div class="space-y-3">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <h3 class="font-bold text-sm text-[#171717] truncate" x-text="ad.title || ad.name"></h3>
+                                                <div class="text-xs text-[#777777] truncate" x-text="(ad.restaurant_profile?.name || label(ad.advertiser_type)) + ' • ' + label(ad.ad_type)"></div>
+                                            </div>
+                                            <span class="font-mono text-xs font-bold text-[#171717] shrink-0" x-text="formatMoney(ad.price_snapshot)"></span>
+                                        </div>
+                                        <div class="rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] p-3 text-xs space-y-1.5">
+                                            <div class="text-[#555555]" x-text="`Package: ${ad.package?.name || 'Custom'} • Placement: ${ad.placement?.name || '—'}`"></div>
+                                            <div class="flex flex-wrap gap-1.5">
+                                                <span class="inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold" :class="statusClass(ad.approval_status)" x-text="label(ad.approval_status)"></span>
+                                                <span class="inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold" :class="statusClass(ad.publication_status)" x-text="label(ad.publication_status)"></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-wrap gap-1.5 pt-2 border-t border-[#ECE8DE]">
+                                        <button type="button" @click="triggerReview('ad', ad, 'approve')" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white">Approve</button>
+                                        <button type="button" @click="triggerReview('ad', ad, 'revision')" class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">Revision</button>
+                                        <button type="button" @click="triggerReview('ad', ad, 'pause')" class="rounded-lg border border-[#DCD6C8] bg-white px-2.5 py-1 text-[11px] font-bold text-[#171717]">Pause</button>
+                                        <button type="button" @click="triggerReview('ad', ad, 'reject')" class="rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white">Reject</button>
+                                        <button type="button" @click="triggerReview('ad', ad, 'cancel')" class="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700">Cancel</button>
+                                    </div>
+                                </article>
+                            </template>
                         </div>
                     </div>
 
@@ -449,16 +482,18 @@
                         <button type="button" @click="sponsorSubTab = 'invoices'" :class="sponsorSubTab === 'invoices' ? 'bg-[#171717] text-[#FFD900]' : 'bg-white border border-[#DCD6C8] text-[#171717]'" class="rounded-xl px-3.5 py-2 text-xs font-bold">Sponsorship Invoices (<span x-text="sponsorshipInvoicesMeta.total"></span>)</button>
                         <button type="button" @click="sponsorSubTab = 'packages'" :class="sponsorSubTab === 'packages' ? 'bg-[#171717] text-[#FFD900]' : 'bg-white border border-[#DCD6C8] text-[#171717]'" class="rounded-xl px-3.5 py-2 text-xs font-bold">Packages (<span x-text="sponsorshipPackages.length"></span>)</button>
                     </div>
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <x-admin.view-toggle x-show="sponsorSubTab === 'sponsorships'" model="sponsorshipsViewMode" setter="setSponsorshipsViewMode" />
                         <button type="button" x-show="sponsorSubTab === 'sponsorships'" @click="openCreateSponsorModal()" class="rounded-xl bg-[#171717] px-4 py-2 text-xs font-bold text-[#FFD900]">+ Create Sponsorship</button>
                         <button type="button" x-show="sponsorSubTab === 'packages'" @click="openSponsorPackageModal()" class="rounded-xl bg-[#171717] px-4 py-2 text-xs font-bold text-[#FFD900]">+ Create Package</button>
                     </div>
                 </div>
 
-                <div x-show="sponsorSubTab === 'sponsorships'" class="rounded-[24px] bg-white border border-[#ECE8DE] shadow-sm overflow-hidden">
-                    <div x-show="loadingSponsorships" class="p-6 text-center text-xs text-[#777777]">Loading sponsorships…</div>
-                    <div x-show="!loadingSponsorships && sponsorships.length === 0" class="p-6 text-center text-xs text-[#777777]">No sponsorships found.</div>
-                    <div x-show="!loadingSponsorships && sponsorships.length > 0" class="overflow-x-auto">
+                <div x-show="sponsorSubTab === 'sponsorships'" class="space-y-4">
+                    <div class="rounded-[24px] bg-white border border-[#ECE8DE] shadow-sm overflow-hidden">
+                        <div x-show="loadingSponsorships" class="p-6 text-center text-xs text-[#777777]">Loading sponsorships…</div>
+                        <div x-show="!loadingSponsorships && sponsorships.length === 0" class="p-6 text-center text-xs text-[#777777]">No sponsorships found.</div>
+                        <div x-show="!loadingSponsorships && sponsorships.length > 0 && sponsorshipsViewMode === 'table'" class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-[#ECE8DE] text-xs">
                             <thead class="bg-[#FFFDF8] text-left uppercase text-[#777777]">
                                 <tr>
@@ -491,6 +526,33 @@
                                 </template>
                             </tbody>
                         </table>
+                    </div>
+                </div>
+
+                    <div x-show="!loadingSponsorships && sponsorships.length > 0 && sponsorshipsViewMode === 'grid'" x-cloak class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                        <template x-for="sp in sponsorships" :key="'grid-sp-' + sp.id">
+                            <article class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm flex flex-col justify-between gap-4">
+                                <div class="space-y-3">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <h3 class="font-bold text-sm text-[#171717] truncate" x-text="sp.title"></h3>
+                                            <div class="text-xs text-[#777777] truncate" x-text="(sp.reference || `#${sp.id}`) + ' • ' + label(sp.funding_purpose || sp.sponsorship_type)"></div>
+                                        </div>
+                                        <span class="rounded-full border px-2 py-0.5 text-[11px] font-bold shrink-0" :class="statusClass(sp.status)" x-text="label(sp.status)"></span>
+                                    </div>
+                                    <div class="rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] p-3 text-xs space-y-1">
+                                        <div class="text-[#555555]" x-text="'Sponsor: ' + (sp.business_partner?.name || sp.restaurant_profile?.name || label(sp.sponsor_type))"></div>
+                                        <div class="font-mono font-bold text-[#171717]" x-text="'Contribution: ' + formatMoney(sp.agreed_contribution)"></div>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5 pt-2 border-t border-[#ECE8DE]">
+                                    <button type="button" @click="triggerReview('sponsorship', sp, 'approve')" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white">Approve</button>
+                                    <button type="button" @click="triggerReview('sponsorship', sp, 'suspend')" class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">Suspend</button>
+                                    <button type="button" @click="triggerReview('sponsorship', sp, 'reject')" class="rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white">Reject</button>
+                                    <button type="button" @click="triggerReview('sponsorship', sp, 'cancel')" class="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700">Cancel</button>
+                                </div>
+                            </article>
+                        </template>
                     </div>
                 </div>
 

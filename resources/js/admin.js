@@ -453,9 +453,28 @@ export function adminBulkMixin(config = {}) {
 export function adminCollection(config = {}) {
     const initialFilters = { ...(config.filters || {}) };
     const initialPerPage = Number(config.perPage || DEFAULT_PER_PAGE);
+    const viewStorageKey = `huhu_admin_view_${config.viewKey || config.actionLabel || config.endpoint || 'list'}`;
+    let initialView = 'table';
+    try {
+        if (window.localStorage?.getItem(viewStorageKey) === 'grid') {
+            initialView = 'grid';
+        }
+    } catch {
+        initialView = 'table';
+    }
 
     return {
         endpoint: config.endpoint,
+        viewMode: initialView,
+
+        setViewMode(mode) {
+            this.viewMode = mode === 'grid' ? 'grid' : 'table';
+            try {
+                window.localStorage?.setItem(viewStorageKey, this.viewMode);
+            } catch {
+                // Ignore storage errors.
+            }
+        },
         items: [],
         meta: {
             current_page: 1,
@@ -1081,10 +1100,6 @@ export function adminSubscriptionShow(config = {}) {
         actionErrors: {},
         activateForm: {
             is_complimentary: false,
-            payment_method: 'bank_transfer',
-            payment_reference: '',
-            starts_at: '',
-            ends_at: '',
             activation_reason: '',
         },
         payForm: {
@@ -1135,10 +1150,9 @@ export function adminSubscriptionShow(config = {}) {
             const form = this.activateForm;
             const requiresPayment = Boolean(this.subscription.activation?.requires_payment);
             const invoicePaid = Boolean(this.subscription.activation?.invoice_paid);
-            const reference = String(form.payment_reference || '').trim();
 
             if (!form.is_complimentary && requiresPayment && !invoicePaid) {
-                this.reportLocalError('Verify the subscription invoice first. A payment reference alone cannot activate a paid plan.');
+                this.reportLocalError('This subscription invoice must be paid via MMQR before activation.');
                 return;
             }
 
@@ -1146,7 +1160,7 @@ export function adminSubscriptionShow(config = {}) {
             const confirmed = await (window.adminConfirm
                 ? window.adminConfirm({
                     title: `Activate subscription for ${name}`,
-                    message: 'Activate this subscription now? Access and billing state will update immediately.',
+                    message: 'Activate this subscription now? Effective dates are calculated by the server.',
                     confirmLabel: 'Activate subscription',
                 })
                 : Promise.resolve(window.confirm('Activate this subscription now?')));
@@ -1156,11 +1170,8 @@ export function adminSubscriptionShow(config = {}) {
             const payload = {
                 status: 'active',
                 is_complimentary: Boolean(form.is_complimentary),
-                payment_method: form.payment_method || null,
-                payment_reference: reference || null,
                 activation_reason: String(form.activation_reason || '').trim() || null,
             };
-            if (form.starts_at) payload.starts_at = form.starts_at;
 
             await this.submitStatus(payload, `${name} subscription activated.`);
         },
@@ -1342,10 +1353,6 @@ export function adminSubscriptions(config = {}) {
         activatingItem: null,
         activateForm: {
             is_complimentary: false,
-            payment_method: 'bank_transfer',
-            payment_reference: '',
-            starts_at: '',
-            ends_at: '',
             activation_reason: '',
         },
 
@@ -1458,11 +1465,7 @@ export function adminSubscriptions(config = {}) {
             const isFree = Number(item.plan?.price || 0) <= 0;
             this.activateForm = {
                 is_complimentary: Boolean(item.is_complimentary) || isFree,
-                payment_method: item.invoice?.payment_method || 'bank_transfer',
-                payment_reference: item.invoice?.payment_reference || '',
-                starts_at: '',
-                ends_at: '',
-                activation_reason: alreadyPaid ? 'Invoice already paid' : '',
+                activation_reason: alreadyPaid ? 'Invoice paid via MMQR' : '',
             };
             this.activateModalOpen = true;
         },
@@ -1485,7 +1488,7 @@ export function adminSubscriptions(config = {}) {
                 !alreadyPaid
             ) {
                 this.reportLocalError(
-                    'Verify the invoice before activation. A payment reference alone does not verify payment.'
+                    'This subscription invoice must be paid via MMQR before activation.'
                 );
                 return;
             }
@@ -1494,11 +1497,6 @@ export function adminSubscriptions(config = {}) {
                 status: 'active',
                 is_complimentary: Boolean(form.is_complimentary),
             };
-            if (form.payment_method) payload.payment_method = form.payment_method;
-            if (String(form.payment_reference || '').trim() !== '') {
-                payload.payment_reference = String(form.payment_reference).trim();
-            }
-            if (form.starts_at) payload.starts_at = form.starts_at;
             if (String(form.activation_reason || '').trim() !== '') {
                 payload.activation_reason = String(form.activation_reason).trim();
             }

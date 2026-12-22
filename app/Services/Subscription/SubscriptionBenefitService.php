@@ -5,6 +5,7 @@ namespace App\Services\Subscription;
 use App\Models\RestaurantProfile;
 use App\Models\RestaurantServiceArea;
 use App\Models\RestaurantSubscription;
+use App\Models\SubscriptionPlan;
 use App\Models\SubscriptionPlanFeature;
 
 class SubscriptionBenefitService
@@ -79,6 +80,31 @@ class SubscriptionBenefitService
         return is_numeric($val) ? $val + 0 : $default;
     }
 
+    public function getPlanMaximumDeliveryRadius(?SubscriptionPlan $plan): float
+    {
+        if ($plan === null) {
+            return (float) config('location.free_tier_radius_km', 3.0);
+        }
+
+        $planFeature = SubscriptionPlanFeature::query()
+            ->where('subscription_plan_id', $plan->id)
+            ->whereHas('feature', fn ($q) => $q->where('code', 'delivery_radius_km'))
+            ->with('feature')
+            ->first();
+
+        if ($planFeature !== null && is_numeric($planFeature->value)) {
+            return max(0.5, (float) $planFeature->value);
+        }
+
+        return max(0.5, (float) match ($plan->slug) {
+            'free', 'basic', 'starter' => 3.0,
+            'standard', 'growth' => 5.0,
+            'premium', 'pro' => 8.0,
+            'enterprise' => 15.0,
+            default => 5.0,
+        });
+    }
+
     public function getMaximumDeliveryRadius(RestaurantProfile $restaurant): float
     {
         $subscription = $this->activeSubscription($restaurant);
@@ -86,7 +112,7 @@ class SubscriptionBenefitService
             return (float) config('location.free_tier_radius_km', 3.0);
         }
 
-        return max(0.5, (float) $this->getFeatureLimit($restaurant, 'delivery_radius_km', 5.0));
+        return $this->getPlanMaximumDeliveryRadius($subscription->plan);
     }
 
     public function getRankingBoost(RestaurantProfile $restaurant): float

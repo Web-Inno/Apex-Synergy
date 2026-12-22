@@ -126,6 +126,141 @@ class OrderController extends Controller
         }
     }
 
+    public function previewQuote(
+        Request $request,
+        CartPricingService $pricing,
+        DeliveryPricingService $deliveryPricing,
+        VoucherCheckoutService $voucherCheckout,
+        CheckoutCalculationService $checkoutCalculation
+    ): JsonResponse {
+        $validated = $request->validate([
+            'customer_address_id' => ['nullable', 'integer', 'exists:customer_addresses,id'],
+            'restaurant_branch_id' => ['nullable', 'integer', 'exists:restaurant_branches,id'],
+            'delivery_latitude' => ['nullable', 'required_with:delivery_longitude', 'numeric', 'between:-90,90'],
+            'delivery_longitude' => ['nullable', 'required_with:delivery_latitude', 'numeric', 'between:-180,180'],
+            'payment_method' => ['nullable', 'string', Rule::in(['cash_on_delivery', 'mmqr', 'kbzpay', 'wavepay', 'ayapay', 'bank_transfer'])],
+            'voucher_code' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $cart = Cart::query()
+            ->where('user_id', $request->user()->id)
+            ->with([
+                'branch.restaurantProfile',
+                'items.menuItem',
+                'items.variant',
+            ])
+            ->latest('id')
+            ->first();
+
+        if (! $cart || $cart->items->isEmpty() || ! $cart->branch) {
+            return response()->json([
+                'data' => [
+                    'deliverable' => false,
+                    'reason' => 'No active items in cart.',
+                    'subtotal' => 0.0,
+                    'delivery_fee' => null,
+                    'service_fee' => 0.0,
+                    'discount_amount' => 0.0,
+                    'tax_amount' => 0.0,
+                    'exclusive_tax_amount' => 0.0,
+                    'tax_details' => [],
+                    'total_amount' => 0.0,
+                    'distance_km' => null,
+                    'service_zone_id' => null,
+                    'service_zone_name' => null,
+                    'voucher_code' => null,
+                    'voucher_error' => null,
+                ],
+            ]);
+        }
+
+        $branch = $cart->branch;
+        $formatted = $pricing->formatCart($cart);
+        $subtotal = (float) $formatted['summary']['subtotal'];
+
+        $lat = isset($validated['delivery_latitude']) ? (float) $validated['delivery_latitude'] : null;
+        $lng = isset($validated['delivery_longitude']) ? (float) $validated['delivery_longitude'] : null;
+
+        if (! empty($validated['customer_address_id'])) {
+            $address = CustomerAddress::query()
+                ->where('user_id', $request->user()->id)
+                ->findOrFail($validated['customer_address_id']);
+            $lat = $address->latitude !== null ? (float) $address->latitude : null;
+            $lng = $address->longitude !== null ? (float) $address->longitude : null;
+        }
+
+        try {
+            $quote = $deliveryPricing->calculateCustomerDeliveryFee($branch, $lat, $lng);
+            $deliveryFee = (float) $quote['fee'];
+            $deliverable = true;
+            $reason = null;
+            $distanceKm = $quote['distance_km'];
+            $serviceZoneId = $quote['service_zone_id'];
+            $serviceZoneName = $quote['service_zone_name'];
+        } catch (InvalidArgumentException $e) {
+            $deliveryFee = 0.0;
+            $deliverable = false;
+            $reason = $e->getMessage();
+            $distanceKm = null;
+            $serviceZoneId = null;
+            $serviceZoneName = null;
+        }
+
+        $voucherCalc = null;
+        $voucherError = null;
+        $voucherCode = trim((string) ($validated['voucher_code'] ?? ''));
+
+        if ($voucherCode !== '') {
+            try {
+                $voucherCalc = $voucherCheckout->validateAndCalculate(
+                    $voucherCode,
+                    $request->user(),
+                    $branch,
+                    $subtotal,
+                    $deliveryFee,
+                    $validated['payment_method'] ?? null
+                );
+            } catch (InvalidArgumentException $e) {
+                $voucherError = $e->getMessage();
+            }
+        }
+
+        $restaurantFundedFood = $voucherCalc !== null
+            ? min($voucherCalc['food_discount_amount'], $voucherCalc['restaurant_funded_amount'])
+            : 0.0;
+
+        $checkoutCalc = $checkoutCalculation->calculate(
+            $branch->restaurantProfile,
+            $subtotal,
+            $deliveryFee,
+            (float) ($voucherCalc['food_discount_amount'] ?? 0.0),
+            (float) ($voucherCalc['delivery_discount_amount'] ?? 0.0),
+            (float) $restaurantFundedFood,
+            (float) ($voucherCalc['commission_base_subtotal'] ?? $subtotal)
+        );
+
+        return response()->json([
+            'data' => [
+                'deliverable' => $deliverable,
+                'reason' => $reason,
+                'distance_km' => $distanceKm,
+                'service_zone_id' => $serviceZoneId,
+                'service_zone_name' => $serviceZoneName,
+                'has_coordinates' => $lat !== null && $lng !== null,
+                'subtotal' => $checkoutCalc['subtotal'],
+                'delivery_fee' => $deliverable ? $checkoutCalc['delivery_fee'] : null,
+                'service_fee' => $checkoutCalc['service_fee'],
+                'discount_amount' => $checkoutCalc['discount_amount'],
+                'tax_amount' => $checkoutCalc['tax_amount'],
+                'exclusive_tax_amount' => $checkoutCalc['exclusive_tax_amount'],
+                'tax_details' => $checkoutCalc['tax_details'],
+                'total_amount' => $deliverable ? $checkoutCalc['total_amount'] : null,
+                'voucher_code' => $voucherCalc !== null ? $voucherCalc['voucher']->code : null,
+                'voucher_error' => $voucherError,
+            ],
+        ]);
+    }
+
     public function previewVoucher(
         Request $request,
         VoucherCheckoutService $voucherCheckout
@@ -135,7 +270,7 @@ class OrderController extends Controller
             'restaurant_branch_id' => ['required', 'integer', 'exists:restaurant_branches,id'],
             'subtotal' => ['required', 'numeric', 'min:0'],
             'delivery_fee' => ['nullable', 'numeric', 'min:0'],
-            'payment_method' => ['nullable', 'string', Rule::in(['cash_on_delivery', 'kbzpay', 'wavepay', 'ayapay', 'bank_transfer'])],
+            'payment_method' => ['nullable', 'string', Rule::in(['cash_on_delivery', 'mmqr', 'kbzpay', 'wavepay', 'ayapay', 'bank_transfer'])],
         ]);
 
         $branch = RestaurantBranch::query()
@@ -212,6 +347,7 @@ class OrderController extends Controller
             'payment_receipt' => ['required_unless:payment_method,cash_on_delivery,mmqr', 'prohibited_if:payment_method,cash_on_delivery,mmqr', 'nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
             'voucher_code' => ['nullable', 'string', 'max:50'],
             'customer_note' => ['nullable', 'string', 'max:500'],
+            'expected_total_amount' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         $user = $request->user();
@@ -389,6 +525,34 @@ class OrderController extends Controller
             $commissionAmount = $checkoutCalc['commission_amount'];
             $totalAmount = $checkoutCalc['total_amount'];
 
+            if (array_key_exists('expected_total_amount', $validated) && $validated['expected_total_amount'] !== null) {
+                $expectedTotal = round((float) $validated['expected_total_amount'], 2);
+                if (abs((float) $totalAmount - $expectedTotal) > 0.01) {
+                    return [
+                        'error' => 'Your order total has been updated based on the latest fees, discounts, or taxes. Please review the updated summary before placing your order.',
+                        'status' => 409,
+                        'extra' => [
+                            'total_changed' => true,
+                            'quote' => [
+                                'deliverable' => true,
+                                'distance_km' => $pricingResult['distance_km'],
+                                'service_zone_id' => $pricingResult['service_zone_id'],
+                                'service_zone_name' => $pricingResult['service_zone_name'],
+                                'subtotal' => $checkoutCalc['subtotal'],
+                                'delivery_fee' => $checkoutCalc['delivery_fee'],
+                                'service_fee' => $checkoutCalc['service_fee'],
+                                'discount_amount' => $checkoutCalc['discount_amount'],
+                                'tax_amount' => $checkoutCalc['tax_amount'],
+                                'exclusive_tax_amount' => $checkoutCalc['exclusive_tax_amount'],
+                                'tax_details' => $checkoutCalc['tax_details'],
+                                'total_amount' => $checkoutCalc['total_amount'],
+                                'voucher_code' => $voucherCalc !== null ? $voucherCalc['voucher']->code : null,
+                            ],
+                        ],
+                    ];
+                }
+            }
+
             $orderNumber = 'ORD-'.now()->format('Ymd').'-'.Str::upper(Str::random(6));
 
             $order = Order::create([
@@ -502,7 +666,7 @@ class OrderController extends Controller
             $cart->items()->delete();
             $cart->delete();
 
-            return ['order' => $order->load(['items', 'statusHistories', 'payments'])];
+            return ['order' => $order->load(['items', 'statusHistories', 'payments', 'taxDetails'])];
         });
 
         if (isset($result['error'])) {

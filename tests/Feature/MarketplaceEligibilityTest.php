@@ -163,6 +163,8 @@ it('enforces marketplace visibility, checkout, and direct URL protection across 
         ->postJson(route('orders.store'), [
             'customer_address_id' => $ctx['address']->id,
             'payment_method' => 'kbzpay',
+            'payment_transaction_id' => 'TXN-ELIG-001',
+            'payment_receipt' => \Illuminate\Http\UploadedFile::fake()->image('receipt.png'),
         ])
         ->assertStatus(422)
         ->assertJsonPath('message', 'This restaurant is currently unavailable. Please choose another restaurant.');
@@ -182,6 +184,8 @@ it('enforces marketplace visibility, checkout, and direct URL protection across 
         ->postJson(route('orders.store'), [
             'customer_address_id' => $ctx['address']->id,
             'payment_method' => 'kbzpay',
+            'payment_transaction_id' => 'TXN-ELIG-001',
+            'payment_receipt' => \Illuminate\Http\UploadedFile::fake()->image('receipt.png'),
         ])
         ->assertCreated();
 
@@ -205,6 +209,8 @@ it('enforces marketplace visibility, checkout, and direct URL protection across 
         ->postJson(route('orders.store'), [
             'customer_address_id' => $farAddress->id,
             'payment_method' => 'kbzpay',
+            'payment_transaction_id' => 'TXN-ELIG-001',
+            'payment_receipt' => \Illuminate\Http\UploadedFile::fake()->image('receipt.png'),
         ])
         ->assertStatus(422);
 
@@ -281,6 +287,8 @@ it('handles expiry scheduler, deduplicated notifications, promotional pausing, r
         ->patchJson(route('admin.subscriptions.status', $newSubId), [
             'status' => 'active',
             'payment_method' => 'kbzpay',
+            'payment_transaction_id' => 'TXN-ELIG-001',
+            'payment_receipt' => \Illuminate\Http\UploadedFile::fake()->image('receipt.png'),
             'payment_reference' => 'KBZ-REN-001',
         ])
         ->assertOk();

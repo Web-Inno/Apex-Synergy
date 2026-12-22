@@ -217,6 +217,8 @@ it('applies campaign shared-funded voucher at checkout, reserves budget, and set
         ->postJson(route('orders.store'), [
             'customer_address_id' => $address->id,
             'payment_method' => 'kbzpay',
+            'payment_transaction_id' => 'TXN-CAMP-001',
+            'payment_receipt' => \Illuminate\Http\UploadedFile::fake()->image('receipt.png'),
             'voucher_code' => 'thg4000',
         ]);
 

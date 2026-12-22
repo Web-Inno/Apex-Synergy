@@ -4,6 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <x-cookie-consent-meta />
 
         <title>{{ $title ?? 'HuHu Rider — Delivery Partner Hub' }}</title>
 
@@ -277,6 +278,7 @@
                     </div>
 
                     <div class="flex items-center gap-2 shrink-0">
+                        <x-order-sound-toggle />
                         @if ($verificationStatus)
                             <div class="hidden sm:inline-flex">
                                 <x-delivery-status-badge :status="$verificationStatus" />
@@ -297,6 +299,13 @@
                 <main class="flex-1 p-4 sm:p-6 lg:p-8 pb-28 md:pb-8 max-w-7xl w-full mx-auto">
                     {{ $slot }}
                 </main>
+                <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-24 md:pb-6 pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#777777]">
+                    <span>&copy; {{ date('Y') }} HuHu Rider</span>
+                    <div class="flex items-center gap-3">
+                        <a href="{{ route('cookie-policy') }}" class="hover:text-[#171717] underline underline-offset-2">Cookie Policy</a>
+                        <button type="button" x-data @click="$store.cookieConsent.openSettings()" class="hover:text-[#171717] underline underline-offset-2 cursor-pointer">Cookie Settings</button>
+                    </div>
+                </footer>
             </div>
 
             {{-- Mobile Rider Bottom Navigation Bar --}}
@@ -369,5 +378,13 @@
                 aria-hidden="true"
             ></div>
         @endif
+
+        <div
+            x-data
+            x-init="window.huhuOrderAlerts?.initRider({ partnerProfileId: @js($partnerProfile?->id) })"
+            class="hidden"
+            aria-hidden="true"
+        ></div>
+        <x-cookie-consent />
     </body>
 </html>

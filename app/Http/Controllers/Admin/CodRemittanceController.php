@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\CodRemittance;
+use App\Models\MmpayCollectionAttempt;
 use App\Services\AuditLogService;
 use App\Services\Finance\PaymentLedgerService;
 use Illuminate\Http\JsonResponse;
@@ -47,6 +48,12 @@ class CodRemittanceController extends Controller
         $validated = $request->validate([
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
+
+        if (MmpayCollectionAttempt::hasActivePendingFor(MmpayCollectionAttempt::TYPE_COD_REMITTANCE, $remittance->id)) {
+            return response()->json([
+                'message' => 'An active MMQR remittance attempt is pending for this record. Wait for it to complete or expire before verifying manually.',
+            ], 422);
+        }
 
         $oldValues = [
             'status' => $remittance->status,

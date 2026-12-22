@@ -18,7 +18,15 @@
                 <h2 class="font-display font-bold text-2xl text-[#171717]">Refunds</h2>
                 <p class="mt-1 text-sm text-[#777777]">Review and process customer payment refund requests.</p>
             </div>
-            <span class="text-xs font-semibold text-[#777777]">Total: <span x-text="meta.total ?? 0"></span></span>
+            <div class="flex flex-wrap items-center gap-3">
+                <a
+                    :href="'{{ route('admin.refunds.export') }}' + (filters?.status ? ('?status=' + encodeURIComponent(filters.status)) : '')"
+                    class="admin-btn admin-btn-sm border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                >
+                    Export Excel (.xlsx)
+                </a>
+                <span class="text-xs font-semibold text-[#777777]">Total: <span x-text="meta.total ?? 0"></span></span>
+            </div>
         </header>
 
         <section class="admin-filter-panel" aria-label="Refund filters">

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\TaxRule;
 use App\Models\TaxRuleScope;
 use App\Services\AuditLogService;
+use App\Services\Export\ExcelExportService;
 use App\Services\Finance\FinancialReconciliationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class TaxManagementController extends Controller
 {
@@ -144,5 +146,44 @@ class TaxManagementController extends Controller
         $this->audit->record($request, 'tax_remittance.created', 'tax_remittances', $remittance, null, $remittance->only(['id', 'reference', 'total_amount', 'jurisdiction']));
 
         return response()->json(['data' => $remittance], 201);
+    }
+
+    public function export(FinancialReconciliationService $reconciliation, ExcelExportService $excel): BinaryFileResponse
+    {
+        $summary = $reconciliation->taxSummary();
+        $ruleRows = [];
+        TaxRule::query()->with('scopes')->orderBy('priority')->orderBy('id')->get()->each(function (TaxRule $rule) use (&$ruleRows): void {
+            $ruleRows[] = [
+                $rule->code,
+                $rule->name,
+                ucfirst(str_replace('_', ' ', (string) $rule->tax_type)),
+                (float) $rule->rate_percent,
+                $rule->is_inclusive ? 'Inclusive' : 'Exclusive',
+                ucfirst((string) $rule->collection_responsibility),
+                $rule->jurisdiction,
+                $rule->is_active ? 'Active' : 'Inactive',
+                $rule->starts_at?->format('Y-m-d'),
+                $rule->ends_at?->format('Y-m-d'),
+            ];
+        });
+
+        $summaryRows = [
+            ['Total Tax Collected', (float) ($summary['total_collected'] ?? 0)],
+            ['Total Tax Remitted', (float) ($summary['total_remitted'] ?? 0)],
+            ['Pending Tax Liability', (float) ($summary['pending_liability'] ?? 0)],
+        ];
+
+        return $excel->download('tax-report-'.now()->format('Y-m-d').'.xlsx', [
+            [
+                'name' => 'Tax Summary',
+                'headers' => ['Metric', 'Amount (MMK)'],
+                'rows' => $summaryRows,
+            ],
+            [
+                'name' => 'Tax Rules',
+                'headers' => ['Code', 'Name', 'Tax Type', 'Rate (%)', 'Mode', 'Responsibility', 'Jurisdiction', 'Status', 'Starts At', 'Ends At'],
+                'rows' => $ruleRows,
+            ],
+        ]);
     }
 }

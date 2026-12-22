@@ -34,12 +34,13 @@
                 </div>
                 <p class="mt-1 text-sm text-[#777777]">Search, filter, and review restaurant partner profiles in real time. Restaurant details are read-only and cannot be edited here.</p>
             </div>
-            <div class="flex items-center gap-3 text-xs font-semibold text-[#777777]">
+            <div class="flex flex-wrap items-center gap-3 text-xs font-semibold text-[#777777]">
                 <span x-show="searching && loaded" x-cloak class="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBE6] border border-[#FFD900] px-2.5 py-1 text-[#171717] font-bold">
                     <span class="h-2 w-2 rounded-full bg-[#171717] animate-pulse"></span>
                     Updating…
                 </span>
                 <span>Showing <span class="font-bold text-[#171717]" x-text="meta.total ?? 0"></span> matching</span>
+                <x-admin.view-toggle />
             </div>
         </header>
 
@@ -192,7 +193,7 @@
 
         {{-- Results Table --}}
         <div
-            x-show="loaded && items.length > 0"
+            x-show="loaded && items.length > 0 && viewMode === 'table'"
             x-cloak
             :class="searching ? 'opacity-65' : 'opacity-100'"
             class="admin-table-card transition-opacity duration-150"
@@ -309,6 +310,49 @@
                     </tbody>
                 </table>
             </div>
+        </div>
+
+        {{-- Results Grid --}}
+        <div
+            x-show="loaded && items.length > 0 && viewMode === 'grid'"
+            x-cloak
+            :class="searching ? 'opacity-65' : 'opacity-100'"
+            class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 transition-opacity duration-150"
+        >
+            <template x-for="item in items" :key="'grid-' + item.id">
+                <article class="admin-card p-5 flex flex-col justify-between gap-4">
+                    <div class="space-y-3">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex items-start gap-3 min-w-0">
+                                @if ($canApprove)
+                                    <input type="checkbox" :checked="isSelected(item.id)" @change="toggleRow(item.id, item)" :aria-label="'Select ' + (item.name || 'restaurant')" class="mt-1 rounded border-[#DCD6C8] text-[#171717] focus:ring-[#FFD900]" />
+                                @endif
+                                <div class="h-12 w-12 shrink-0 rounded-2xl border border-[#ECE8DE] bg-[#FFFBE6] overflow-hidden flex items-center justify-center">
+                                    <img x-show="item.logo_url" :src="item.logo_url" :alt="item.name || 'Restaurant logo'" class="h-full w-full object-cover" />
+                                    <span x-show="!item.logo_url" class="text-xs font-extrabold text-[#171717]" x-text="initials(item.name)"></span>
+                                </div>
+                                <div class="min-w-0">
+                                    <h3 class="font-bold text-sm text-[#171717] truncate" x-text="item.name || '—'"></h3>
+                                    <div class="text-xs text-[#777777] truncate" x-text="item.user?.name ? ('Owner: ' + item.user.name) : 'No owner'"></div>
+                                </div>
+                            </div>
+                            <span class="admin-badge shrink-0" :class="adminStatusClass(item.approval_status)" x-text="adminLabel(item.approval_status)"></span>
+                        </div>
+                        <div class="rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] p-3 text-xs space-y-1">
+                            <div class="text-[#171717] font-medium truncate" x-text="item.email || item.user?.email || 'No email'"></div>
+                            <div class="text-[#777777]" x-text="item.phone || item.user?.phone || 'No phone'"></div>
+                            <div class="text-[#777777]" x-text="`Commission: ${item.commission_rate ?? 0}% • Branches: ${item.branches_count ?? 0}`"></div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-[#ECE8DE]">
+                        <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary">View</a>
+                        <button type="button" @click="openReview(item)" class="admin-btn admin-btn-sm admin-btn-accent">Review</button>
+                        @if ($canApprove)
+                            <x-admin.approval-actions status-field="approval_status" />
+                        @endif
+                    </div>
+                </article>
+            </template>
         </div>
 
         <x-admin.pagination label="restaurants" />

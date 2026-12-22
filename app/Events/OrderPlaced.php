@@ -27,6 +27,7 @@ class OrderPlaced implements ShouldBroadcast, ShouldDispatchAfterCommit
         return [
             new PrivateChannel("restaurants.{$this->restaurantProfileId}"),
             new PrivateChannel("orders.{$this->order->id}"),
+            new PrivateChannel('dispatch.admin'),
         ];
     }
 

@@ -127,15 +127,21 @@ function createPendingOrderForCancelTest(array $ctx, string $paymentMethod = 'ca
         ])
         ->assertCreated();
 
+    $orderPayload = [
+        'recipient_name' => 'Cancel Tester',
+        'recipient_phone' => '09111222333',
+        'delivery_address' => 'Yangon Test St',
+        'delivery_latitude' => 16.8100000,
+        'delivery_longitude' => 96.1500000,
+        'payment_method' => $paymentMethod,
+    ];
+    if (! in_array($paymentMethod, ['cash_on_delivery', 'mmqr'], true)) {
+        $orderPayload['payment_transaction_id'] = 'TXN-CANCEL-001';
+        $orderPayload['payment_receipt'] = \Illuminate\Http\UploadedFile::fake()->image('receipt.png');
+    }
+
     $orderId = test()->actingAs($ctx['customer'])
-        ->postJson(route('orders.store'), [
-            'recipient_name' => 'Cancel Tester',
-            'recipient_phone' => '09111222333',
-            'delivery_address' => 'Yangon Test St',
-            'delivery_latitude' => 16.8100000,
-            'delivery_longitude' => 96.1500000,
-            'payment_method' => $paymentMethod,
-        ])
+        ->postJson(route('orders.store'), $orderPayload)
         ->assertCreated()
         ->json('data.id');
 
@@ -180,6 +186,7 @@ test('customer cancellation of a pending order with an assigned rider cancels de
     $payment = Payment::where('order_id', $order->id)->firstOrFail();
     $payment->forceFill(['status' => 'paid', 'paid_at' => now()])->save();
     $order->forceFill(['payment_status' => 'paid'])->save();
+    app(\App\Services\DeliveryDispatchService::class)->dispatchNextForOrder($order->refresh());
 
     $offer = DeliveryRequest::where('order_id', $order->id)->firstOrFail();
     $deliveryId = $this->actingAs($ctx['riderUser'])

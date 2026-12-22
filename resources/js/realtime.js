@@ -115,53 +115,106 @@ export function subscribeOrder(orderId, handlers = {}, options = {}) {
     };
 }
 
-export function subscribeRestaurant(restaurantProfileId, handlers = {}) {
-    if (!window.Echo) {
+const channelRefs = new Map();
+
+function subscribePrivateChannel(channelName, eventMap) {
+    if (!window.Echo || !channelName) {
         return () => {};
     }
 
-    const channelName = `restaurants.${restaurantProfileId}`;
-    const channel = window.Echo.private(channelName);
+    let entry = channelRefs.get(channelName);
+    if (!entry) {
+        entry = {
+            channel: window.Echo.private(channelName),
+            count: 0,
+        };
+        channelRefs.set(channelName, entry);
+    }
 
-    bindListeners(channel, {
+    entry.count += 1;
+    const boundHandlers = [];
+
+    Object.entries(eventMap).forEach(([eventName, handler]) => {
+        if (typeof handler === 'function') {
+            const wrapped = (payload) => handler(payload);
+            entry.channel.listen(eventName, wrapped);
+            boundHandlers.push([eventName, wrapped]);
+        }
+    });
+
+    let active = true;
+    return () => {
+        if (!active) return;
+        active = false;
+
+        boundHandlers.forEach(([eventName, wrapped]) => {
+            if (typeof entry.channel.stopListening === 'function') {
+                entry.channel.stopListening(eventName, wrapped);
+            }
+        });
+
+        entry.count = Math.max(0, entry.count - 1);
+        if (entry.count === 0) {
+            channelRefs.delete(channelName);
+            window.Echo?.leave(channelName);
+        }
+    };
+}
+
+export function subscribeRestaurant(restaurantProfileId, handlers = {}) {
+    return subscribePrivateChannel(`restaurants.${restaurantProfileId}`, {
         '.order.placed': handlers.onOrderPlaced,
         '.order.status.updated': handlers.onOrderStatusUpdated,
         '.delivery.partner.assigned': handlers.onDeliveryPartnerAssigned,
     });
-
-    return () => window.Echo?.leave(channelName);
 }
 
 export function subscribeDeliveryPartner(deliveryPartnerProfileId, handlers = {}) {
-    if (!window.Echo) {
-        return () => {};
-    }
-
-    const channelName = `delivery-partners.${deliveryPartnerProfileId}`;
-    const channel = window.Echo.private(channelName);
-
-    bindListeners(channel, {
+    return subscribePrivateChannel(`delivery-partners.${deliveryPartnerProfileId}`, {
         '.delivery.offer.created': handlers.onDeliveryOfferCreated,
         '.delivery.offer.updated': handlers.onDeliveryOfferUpdated,
         '.delivery.partner.assigned': handlers.onDeliveryPartnerAssigned,
     });
-
-    return () => window.Echo?.leave(channelName);
 }
 
 export function subscribeDispatchAdmin(handlers = {}) {
-    if (!window.Echo) {
+    return subscribePrivateChannel('dispatch.admin', {
+        '.order.placed': handlers.onOrderPlaced,
+        '.delivery.offer.updated': handlers.onDeliveryOfferUpdated,
+    });
+}
+
+export function onConnectionChange(onConnected, onDisconnected) {
+    const connection = window.Echo?.connector?.pusher?.connection;
+    if (!connection || typeof connection.bind !== 'function') {
+        if (typeof onDisconnected === 'function') onDisconnected();
         return () => {};
     }
 
-    const channelName = 'dispatch.admin';
-    const channel = window.Echo.private(channelName);
+    const handleConnected = () => {
+        if (typeof onConnected === 'function') onConnected();
+    };
+    const handleDisconnected = () => {
+        if (typeof onDisconnected === 'function') onDisconnected();
+    };
 
-    bindListeners(channel, {
-        '.delivery.offer.updated': handlers.onDeliveryOfferUpdated,
-    });
+    connection.bind('connected', handleConnected);
+    connection.bind('unavailable', handleDisconnected);
+    connection.bind('disconnected', handleDisconnected);
+    connection.bind('failed', handleDisconnected);
 
-    return () => window.Echo?.leave(channelName);
+    if (connection.state === 'connected') {
+        handleConnected();
+    } else {
+        handleDisconnected();
+    }
+
+    return () => {
+        connection.unbind('connected', handleConnected);
+        connection.unbind('unavailable', handleDisconnected);
+        connection.unbind('disconnected', handleDisconnected);
+        connection.unbind('failed', handleDisconnected);
+    };
 }
 
 export const apexRealtime = {
@@ -169,5 +222,6 @@ export const apexRealtime = {
     subscribeRestaurant,
     subscribeDeliveryPartner,
     subscribeDispatchAdmin,
+    onConnectionChange,
     createPoller,
 };

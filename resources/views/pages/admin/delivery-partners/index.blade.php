@@ -30,12 +30,13 @@
                 <h2 class="font-display font-bold text-2xl text-[#171717]">Delivery Partners</h2>
                 <p class="mt-1 text-sm text-[#777777]">Review rider verification, NRC documents, vehicle details, and availability.</p>
             </div>
-            <div class="flex items-center gap-2 text-xs font-semibold text-[#777777]">
+            <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#777777]">
                 <span x-show="loading && loaded" x-cloak class="inline-flex items-center gap-1.5 rounded-full border border-[#FFD900] bg-[#FFFBE6] px-2.5 py-1 font-bold text-[#171717]">
                     <span class="h-2 w-2 animate-pulse rounded-full bg-[#171717]"></span>
                     Updating…
                 </span>
                 <span>Total: <span class="font-bold text-[#171717]" x-text="meta.total ?? 0"></span></span>
+                <x-admin.view-toggle />
             </div>
         </header>
 
@@ -121,7 +122,7 @@
             </button>
         </div>
 
-        <div x-show="loaded && items.length > 0" x-cloak class="admin-table-card">
+        <div x-show="loaded && items.length > 0 && viewMode === 'table'" x-cloak class="admin-table-card">
             <div class="overflow-x-auto">
                 <table class="admin-table">
                     <caption class="sr-only">Delivery partners and verification status</caption>
@@ -148,9 +149,17 @@
                                     </td>
                                 @endif
                                 <td>
-                                    <div class="font-bold text-[#171717]" x-text="item.user?.name || '—'"></div>
-                                    <div class="mt-0.5 text-xs text-[#777777]" x-text="item.user?.email || 'No email'"></div>
-                                    <div class="mt-0.5 text-xs text-[#777777]" x-text="item.user?.phone || 'No phone'"></div>
+                                    <div class="flex items-center gap-3">
+                                        <div class="h-9 w-9 shrink-0 rounded-xl border border-[#ECE8DE] bg-[#FFFBE6] overflow-hidden flex items-center justify-center">
+                                            <img x-show="item.avatar_url" :src="item.avatar_url" :alt="item.user?.name || 'Rider profile'" class="h-full w-full object-cover" />
+                                            <span x-show="!item.avatar_url" class="text-[11px] font-extrabold text-[#171717]" x-text="(item.user?.name || 'RD').slice(0, 2).toUpperCase()"></span>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <div class="font-bold text-[#171717]" x-text="item.user?.name || '—'"></div>
+                                            <div class="mt-0.5 text-xs text-[#777777]" x-text="item.user?.email || 'No email'"></div>
+                                            <div class="mt-0.5 text-xs text-[#777777]" x-text="item.user?.phone || 'No phone'"></div>
+                                        </div>
+                                    </div>
                                 </td>
                                 <td>
                                     <div class="text-xs font-semibold capitalize text-[#171717]" x-text="item.vehicle_type || '—'"></div>
@@ -175,6 +184,45 @@
                     </tbody>
                 </table>
             </div>
+        </div>
+
+        <div x-show="loaded && items.length > 0 && viewMode === 'grid'" x-cloak class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <template x-for="item in items" :key="'grid-' + item.id">
+                <article class="admin-card p-5 flex flex-col justify-between gap-4">
+                    <div class="space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-start gap-3 min-w-0">
+                                @if ($canVerify)
+                                    <input type="checkbox" :checked="isSelected(item.id)" @change="toggleRow(item.id, item)" :aria-label="'Select ' + (item.user?.name || 'rider')" class="mt-1 rounded border-[#DCD6C8] text-[#171717] focus:ring-[#FFD900]" />
+                                @endif
+                                <div class="h-11 w-11 shrink-0 rounded-2xl border border-[#ECE8DE] bg-[#FFFBE6] overflow-hidden flex items-center justify-center">
+                                    <img x-show="item.avatar_url" :src="item.avatar_url" :alt="item.user?.name || 'Rider profile'" class="h-full w-full object-cover" />
+                                    <span x-show="!item.avatar_url" class="text-xs font-extrabold text-[#171717]" x-text="(item.user?.name || 'RD').slice(0, 2).toUpperCase()"></span>
+                                </div>
+                                <div class="min-w-0">
+                                    <h3 class="font-bold text-sm text-[#171717] truncate" x-text="item.user?.name || '—'"></h3>
+                                    <div class="text-xs text-[#777777] capitalize" x-text="item.vehicle_type || 'No vehicle'"></div>
+                                </div>
+                            </div>
+                            <div class="flex flex-col items-end gap-1 shrink-0">
+                                <span class="admin-badge" :class="adminStatusClass(item.verification_status)" x-text="adminLabel(item.verification_status)"></span>
+                                <span class="admin-badge" :class="adminStatusClass(item.availability_status || 'offline')" x-text="adminLabel(item.availability_status || 'offline')"></span>
+                            </div>
+                        </div>
+                        <div class="rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] p-3 text-xs space-y-1">
+                            <div class="text-[#171717] font-medium truncate" x-text="item.user?.email || 'No email'"></div>
+                            <div class="text-[#777777]" x-text="item.user?.phone || 'No phone'"></div>
+                            <div class="font-mono text-[11px] text-[#777777]" x-text="item.vehicle_number ? ('Plate: ' + item.vehicle_number) : 'No plate number'"></div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-[#ECE8DE]">
+                        <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary">View</a>
+                        @if ($canVerify)
+                            <x-admin.approval-actions status-field="verification_status" />
+                        @endif
+                    </div>
+                </article>
+            </template>
         </div>
 
         <x-admin.pagination label="delivery partners" />

@@ -385,12 +385,15 @@ test('Test E: restaurant rejection cancels assigned delivery, blocks progression
 
     [, $order] = placeCustomerOrder($ctx['customer'], $ctx['branch'], $ctx['item'], [
         'payment_method' => 'kbzpay',
+        'payment_transaction_id' => 'TXN-DISPATCH-001',
+        'payment_receipt' => \Illuminate\Http\UploadedFile::fake()->image('receipt.png'),
     ]);
 
     // Simulate paid digital payment before restaurant rejects
     $payment = Payment::where('order_id', $order->id)->firstOrFail();
     $payment->forceFill(['status' => 'paid', 'paid_at' => now()])->save();
     $order->forceFill(['payment_status' => 'paid'])->save();
+    app(\App\Services\DeliveryDispatchService::class)->dispatchNextForOrder($order->refresh());
 
     $offer = DeliveryRequest::where('order_id', $order->id)->firstOrFail();
     $deliveryId = $this->actingAs($riderUser)

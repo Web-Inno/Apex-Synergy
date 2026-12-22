@@ -44,7 +44,7 @@ test('new activations enforce today only and schedule 10am without trusting end 
     ])->assertStatus(422)->assertJsonValidationErrors('ends_at');
 
     $this->actingAs($this->admin)->patchJson(route('admin.subscriptions.status', $sub), [
-        'status' => 'active', 'starts_at' => '2026-01-31',
+        'status' => 'active',
     ])->assertOk();
 
     expect($sub->refresh()->starts_at->format('Y-m-d H:i:s'))->toBe('2026-01-31 10:00:00')
@@ -53,7 +53,7 @@ test('new activations enforce today only and schedule 10am without trusting end 
     Carbon::setTestNow(Carbon::parse('2026-03-01 10:00:01', 'UTC'));
     $next = lifecycleSubscription($this->restaurant, $this->monthly, true);
     $this->actingAs($this->admin)->patchJson(route('admin.subscriptions.status', $next), [
-        'status' => 'active', 'starts_at' => '2026-03-01',
+        'status' => 'active',
     ])->assertOk();
     expect($next->refresh()->starts_at->format('Y-m-d H:i:s'))->toBe('2026-03-02 10:00:00');
 });
@@ -77,7 +77,26 @@ test('payment verification queues one same-plan renewal at the existing exclusiv
 
     $this->actingAs($this->admin)->patchJson(route('admin.subscription-invoices.pay', $invoice), [
         'payment_method' => 'manual', 'payment_reference' => 'RENEW-001',
-    ])->assertOk();
+    ])->assertStatus(422);
+
+    $attempt = \App\Models\MmpayCollectionAttempt::create([
+        'payable_type' => \App\Models\MmpayCollectionAttempt::TYPE_SUBSCRIPTION_INVOICE,
+        'payable_id' => $invoice->id,
+        'gateway_order_id' => 'COL-SUB-LIFECYCLE-1',
+        'amount_mmk' => (int) $invoice->amount,
+        'currency' => 'MMK',
+        'status' => \App\Models\MmpayCollectionAttempt::STATUS_PENDING,
+        'initiated_by' => $this->owner->id,
+        'provider_status' => 'PENDING',
+        'expires_at' => now()->addMinutes(15),
+    ]);
+    app(\App\Services\MmpayCollectionService::class)->handleGatewayOutcome($attempt->gateway_order_id, 'SUCCESS', [
+        'orderId' => $attempt->gateway_order_id,
+        'amount' => (int) $invoice->amount,
+        'currency' => 'MMK',
+        'status' => 'SUCCESS',
+        'vendorQrRefId' => 'RENEW-MMQR-001',
+    ]);
 
     expect($renewal->refresh()->status)->toBe('active')
         ->and($renewal->starts_at->format('Y-m-d H:i:s'))->toBe('2026-04-30 10:00:00')

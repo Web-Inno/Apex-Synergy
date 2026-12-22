@@ -289,6 +289,18 @@
                     <span class="text-[#777777]">Delivery Fee</span>
                     <span class="font-bold" x-text="formatMoney(placedOrder?.delivery_fee)"></span>
                 </div>
+                <div x-show="Number(placedOrder?.service_fee || 0) > 0" x-cloak class="flex justify-between">
+                    <span class="text-[#777777]">Service Fee</span>
+                    <span class="font-bold" x-text="formatMoney(placedOrder?.service_fee)"></span>
+                </div>
+                <div x-show="Number(placedOrder?.discount_amount || 0) > 0" x-cloak class="flex justify-between text-emerald-700">
+                    <span>Discount</span>
+                    <span class="font-bold" x-text="'-' + formatMoney(placedOrder?.discount_amount)"></span>
+                </div>
+                <div x-show="Number(placedOrder?.tax_amount || 0) > 0" x-cloak class="flex justify-between">
+                    <span class="text-[#777777]">Tax</span>
+                    <span class="font-bold" x-text="formatMoney(placedOrder?.tax_amount)"></span>
+                </div>
                 <div class="flex justify-between pt-2 border-t border-[#ECE8DE] text-base">
                     <span class="font-bold text-[#171717]">Total Amount</span>
                     <span class="font-display font-bold text-[#171717]" x-text="formatMoney(placedOrder?.total_amount)"></span>
@@ -312,20 +324,28 @@
                     Complete your instant MMQR payment in <strong>MMK</strong>. Your order payment status updates automatically once confirmed.
                 </p>
 
+                <div x-show="mmpay.qrDataUrl" x-cloak class="rounded-2xl bg-white border border-[#DE3163]/20 p-4 flex flex-col items-center gap-2 text-center">
+                    <img :src="mmpay.qrDataUrl" alt="MMQR Payment QR Code" class="w-52 h-52 rounded-xl border border-[#ECE8DE]" />
+                    <div class="text-[11px] font-mono text-[#555555]" x-text="mmpay.gatewayOrderId ? 'Order Ref: ' + mmpay.gatewayOrderId : ''"></div>
+                    <div x-show="mmpay.vendorQrRefId" class="text-[11px] font-mono text-[#777777]" x-text="'QR Ref: ' + mmpay.vendorQrRefId"></div>
+                    <p class="text-xs font-semibold text-[#171717]">Scan this MMQR with KBZPay, WavePay, AYA Pay, or any MMQR-enabled app.</p>
+                </div>
+
                 <div x-show="mmpay.verifying" x-cloak class="rounded-xl bg-[#FFFBE6] border border-[#FFD900] px-3.5 py-2.5 text-xs font-bold text-[#171717] flex items-center gap-2">
                     <span class="w-2 h-2 rounded-full bg-[#DE3163] animate-pulse"></span>
-                    <span>Verifying payment...</span>
+                    <span>Waiting for MMQR payment confirmation...</span>
                 </div>
 
                 <div x-show="mmpay.error" x-cloak role="alert" class="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2 text-xs font-bold text-red-700" x-text="mmpay.error"></div>
 
                 <button
                     type="button"
+                    x-show="!mmpay.qrDataUrl"
                     @click="payWithMmqr()"
                     :disabled="mmpay.loading || mmpay.verifying"
                     class="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#DE3163] hover:bg-[#c22553] text-white font-bold text-sm px-5 py-3.5 shadow-sm transition-colors disabled:opacity-60"
                 >
-                    <span x-text="mmpay.loading ? 'Opening MMQR...' : (mmpay.verifying ? 'Verifying payment...' : 'Pay with MMQR')"></span>
+                    <span x-text="mmpay.loading ? 'Generating MMQR...' : 'Generate MMQR Code'"></span>
                 </button>
 
                 <p class="text-center text-[11px] font-semibold text-[#777777]">
@@ -498,7 +518,7 @@
                                 :class="form.payment_method === method.value ? 'border-[#171717] bg-[#FFFBE6]/95 shadow-sm' : 'border-[#ECE8DE] bg-white/85 hover:border-[#FFD900]'"
                                 class="huhu-3d-tile flex items-start gap-3 rounded-2xl border p-3.5 cursor-pointer"
                             >
-                                <input type="radio" name="payment_method" :value="method.value" x-model="form.payment_method" class="mt-0.5 text-[#171717] focus:ring-[#FFD900]" />
+                                <input type="radio" name="payment_method" :value="method.value" x-model="form.payment_method" @change="refreshDeliveryQuote()" class="mt-0.5 text-[#171717] focus:ring-[#FFD900]" />
                                 <div>
                                     <div class="text-sm font-bold text-[#171717]" x-text="method.label"></div>
                                     <div class="text-[11px] text-[#777777]" x-text="method.desc"></div>
@@ -594,7 +614,7 @@
                 <div class="pt-3 border-t border-[#ECE8DE] space-y-2 text-sm">
                     <div class="flex justify-between text-[#777777]">
                         <span>Subtotal</span>
-                        <span class="font-bold text-[#171717]" x-text="formatMoney(summary.subtotal)"></span>
+                        <span class="font-bold text-[#171717]" x-text="formatMoney(quote.subtotal ?? summary.subtotal)"></span>
                     </div>
                     <div class="flex justify-between items-start text-[#777777]">
                         <div>
@@ -610,13 +630,26 @@
                         <span x-show="!quoteLoading && quote.deliverable === false" x-cloak class="text-xs font-bold text-[#D9382F]">Unavailable</span>
                         <span x-show="!quoteLoading && quote.deliverable === null" class="text-xs font-semibold">Select address</span>
                     </div>
-                    <div x-show="appliedVoucher" x-cloak class="flex justify-between text-emerald-700 font-semibold">
-                        <span>Voucher (<span class="font-mono" x-text="appliedVoucher?.voucher_code"></span>)</span>
-                        <span x-text="'-' + formatMoney(appliedVoucher?.discount_amount)"></span>
+                    <div x-show="!quoteLoading && quote.deliverable && Number(quote.service_fee || 0) > 0" x-cloak class="flex justify-between text-[#777777]">
+                        <span>Service Fee</span>
+                        <span class="font-bold text-[#171717]" x-text="formatMoney(quote.service_fee)"></span>
                     </div>
+                    <div x-show="Number(quote.discount_amount || appliedVoucher?.discount_amount || 0) > 0" x-cloak class="flex justify-between text-emerald-700 font-semibold">
+                        <span>Voucher (<span class="font-mono" x-text="quote.voucher_code || appliedVoucher?.voucher_code"></span>)</span>
+                        <span x-text="'-' + formatMoney(quote.discount_amount ?? appliedVoucher?.discount_amount)"></span>
+                    </div>
+                    <template x-for="(taxRow, tIdx) in (quote.tax_details || [])" :key="tIdx">
+                        <div class="flex justify-between text-[#777777]">
+                            <span>
+                                <span x-text="taxRow.tax_name || 'Tax'"></span>
+                                <span class="text-[11px]" x-text="` (${Number(taxRow.rate_percent || 0).toFixed(2).replace(/\.00$/, '')}%${taxRow.is_inclusive ? ' incl.' : ''})`"></span>
+                            </span>
+                            <span class="font-bold text-[#171717]" x-text="taxRow.is_inclusive ? (formatMoney(taxRow.tax_amount) + ' (incl.)') : formatMoney(taxRow.tax_amount)"></span>
+                        </div>
+                    </template>
                     <div x-show="!quoteLoading && quote.deliverable" x-cloak class="pt-2 border-t border-[#ECE8DE] flex justify-between text-base font-extrabold text-[#171717]">
-                        <span>Estimated Total</span>
-                        <span x-text="formatMoney(Math.max(0, Number(summary.subtotal || 0) + Number(quote.delivery_fee || 0) - Number(appliedVoucher?.discount_amount || 0)))"></span>
+                        <span>Total Payable</span>
+                        <span x-text="formatMoney(quote.total_amount ?? Math.max(0, Number(summary.subtotal || 0) + Number(quote.delivery_fee || 0) + Number(quote.service_fee || 0) + Number(quote.exclusive_tax_amount || 0) - Number(quote.discount_amount || appliedVoucher?.discount_amount || 0)))"></span>
                     </div>
                 </div>
 
@@ -645,9 +678,9 @@
 
                 <button
                     type="submit"
-                    :disabled="submitting || quoteLoading || quote.deliverable === false"
+                    :disabled="submitting || quoteLoading || !quote.deliverable || quote.total_amount === null"
                     class="w-full rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] disabled:opacity-60 text-[#FFD900] font-bold text-sm py-4 px-6 shadow-huhu-btn transition-all"
-                    x-text="submitting ? 'Placing Order...' : (quote.deliverable === false ? 'Address Outside Coverage' : 'Place Order')"
+                    x-text="submitting ? 'Placing Order...' : (quoteLoading ? 'Updating Quote...' : (quote.deliverable === false ? 'Address Outside Coverage' : 'Place Order'))"
                 ></button>
             </aside>
         </form>
@@ -821,10 +854,19 @@
                 placedOrder: null,
                 quoteLoading: false,
                 quoteTimer: null,
+                quoteSeq: 0,
                 quote: {
                     deliverable: null,
                     reason: '',
+                    subtotal: null,
                     delivery_fee: null,
+                    service_fee: 0,
+                    discount_amount: 0,
+                    tax_amount: 0,
+                    exclusive_tax_amount: 0,
+                    tax_details: [],
+                    total_amount: null,
+                    voucher_code: null,
                     distance_km: null,
                     service_zone_name: null,
                 },
@@ -854,10 +896,6 @@
                 paymentMethods: [
                     { value: 'cash_on_delivery', label: 'Cash on Delivery', desc: 'Pay cash directly to the HuHu rider.' },
                     { value: 'mmqr', label: 'MMQR (MyanMyanPay)', desc: 'Instant MMQR payment in MMK powered by myanmyanpay.' },
-                    { value: 'kbzpay', label: 'KBZPay (Demo)', desc: 'Submit transaction ID and receipt for review.' },
-                    { value: 'wavepay', label: 'WavePay (Demo)', desc: 'Submit transaction ID and receipt for review.' },
-                    { value: 'ayapay', label: 'AYA Pay (Demo)', desc: 'Submit transaction ID and receipt for review.' },
-                    { value: 'bank_transfer', label: 'Bank Transfer (Demo)', desc: 'Submit transaction ID and receipt for review.' },
                 ],
 
                 mmpay: {
@@ -865,6 +903,8 @@
                     verifying: false,
                     error: '',
                     gatewayOrderId: null,
+                    vendorQrRefId: null,
+                    qrDataUrl: null,
                     poller: null,
                 },
 
@@ -991,10 +1031,13 @@
 
                 async refreshDeliveryQuote() {
                     if (!this.cart?.branch?.id) return;
+                    const reqId = ++this.quoteSeq;
                     this.quoteLoading = true;
                     try {
                         const payload = {
                             restaurant_branch_id: this.cart.branch.id,
+                            payment_method: this.form.payment_method,
+                            voucher_code: this.appliedVoucher?.voucher_code || (this.form.voucher_code.trim() || null),
                         };
                         if (this.addressMode === 'saved' && this.form.customer_address_id) {
                             payload.customer_address_id = this.form.customer_address_id;
@@ -1003,25 +1046,45 @@
                             payload.delivery_longitude = Number(this.form.delivery_longitude);
                         }
 
-                        const res = await window.axios.post(@js(route('orders.delivery-fee-preview')), payload, { headers });
+                        const res = await window.axios.post(@js(route('orders.quote-preview')), payload, { headers });
+                        if (reqId !== this.quoteSeq) return;
                         const data = res.data?.data || {};
                         this.quote = {
                             deliverable: data.deliverable ?? null,
                             reason: data.reason || '',
+                            subtotal: data.subtotal ?? this.summary.subtotal,
                             delivery_fee: data.delivery_fee ?? null,
+                            service_fee: data.service_fee ?? 0,
+                            discount_amount: data.discount_amount ?? 0,
+                            tax_amount: data.tax_amount ?? 0,
+                            exclusive_tax_amount: data.exclusive_tax_amount ?? 0,
+                            tax_details: Array.isArray(data.tax_details) ? data.tax_details : [],
+                            total_amount: data.total_amount ?? null,
+                            voucher_code: data.voucher_code || null,
                             distance_km: data.distance_km ?? null,
                             service_zone_name: data.service_zone_name || null,
                         };
                     } catch (err) {
+                        if (reqId !== this.quoteSeq) return;
                         this.quote = {
                             deliverable: null,
                             reason: '',
+                            subtotal: this.summary.subtotal,
                             delivery_fee: null,
+                            service_fee: 0,
+                            discount_amount: 0,
+                            tax_amount: 0,
+                            exclusive_tax_amount: 0,
+                            tax_details: [],
+                            total_amount: null,
+                            voucher_code: null,
                             distance_km: null,
                             service_zone_name: null,
                         };
                     } finally {
-                        this.quoteLoading = false;
+                        if (reqId === this.quoteSeq) {
+                            this.quoteLoading = false;
+                        }
                     }
                 },
 
@@ -1051,6 +1114,7 @@
                             { headers }
                         );
                         this.appliedVoucher = res.data?.data || null;
+                        await this.refreshDeliveryQuote();
                     } catch (err) {
                         this.appliedVoucher = null;
                         this.voucherError = err?.response?.data?.message || 'Voucher is not eligible.';
@@ -1059,10 +1123,11 @@
                     }
                 },
 
-                clearVoucher() {
+                async clearVoucher() {
                     this.form.voucher_code = '';
                     this.appliedVoucher = null;
                     this.voucherError = '';
+                    await this.refreshDeliveryQuote();
                 },
 
                 openPhoneOtpModal(phone, retryAfterVerify = false) {
@@ -1171,6 +1236,10 @@
                 },
 
                 async placeOrder() {
+                    if (this.quoteLoading || !this.quote.deliverable || this.quote.total_amount === null) {
+                        this.submitError = 'Please wait for your delivery, tax, and total quote to finish calculating.';
+                        return;
+                    }
                     this.submitting = true;
                     this.submitError = '';
                     this.needsPhoneOtp = false;
@@ -1180,6 +1249,9 @@
                             voucher_code: this.appliedVoucher?.voucher_code || (this.form.voucher_code.trim() || null),
                             customer_note: this.form.customer_note.trim() || null,
                         };
+                        if (this.quote.total_amount !== null && this.quote.total_amount !== undefined) {
+                            payload.expected_total_amount = Number(this.quote.total_amount);
+                        }
 
                         if (this.addressMode === 'saved' && this.form.customer_address_id) {
                             payload.customer_address_id = this.form.customer_address_id;
@@ -1214,7 +1286,13 @@
                             ? Object.values(errs).flat()[0]
                             : (data.message || 'Unable to place order. Please review your details.');
 
-                        if (err?.response?.status === 422 && data.requires_phone_verification) {
+                        if (err?.response?.status === 409 && data.total_changed && data.quote) {
+                            this.quote = {
+                                ...this.quote,
+                                ...data.quote,
+                            };
+                            this.showPopup('error', data.message || 'Order total updated. Please review before placing.');
+                        } else if (err?.response?.status === 422 && data.requires_phone_verification) {
                             this.needsPhoneOtp = true;
                             this.openPhoneOtpModal(data.verification_phone || this.activeRecipientPhone, true);
                         }
@@ -1229,51 +1307,43 @@
                     this.mmpay.error = '';
 
                     try {
-                        const cacheKey = `huhu_mmpay_order_${this.placedOrder.id}`;
-                        let gatewayOrderId = this.mmpay.gatewayOrderId || window.sessionStorage.getItem(cacheKey);
+                        const res = await window.axios.post(@js(route('mmpay.create')), {
+                            order_id: this.placedOrder.id,
+                        }, { headers });
 
-                        if (!gatewayOrderId) {
-                            const res = await window.axios.post(@js(route('mmpay.create')), {
-                                order_id: this.placedOrder.id,
-                            }, { headers });
-                            gatewayOrderId = res.data?.data?.order_id;
-                            if (gatewayOrderId) {
-                                window.sessionStorage.setItem(cacheKey, gatewayOrderId);
-                            }
-                        }
+                        const data = res.data?.data || {};
+                        const gatewayOrderId = data.order_id;
+                        const qrString = data.qr;
 
                         if (!gatewayOrderId) {
                             throw new Error('Unable to obtain MMQR order reference.');
                         }
-                        this.mmpay.gatewayOrderId = gatewayOrderId;
-
-                        if (typeof window.MMPaySDK !== 'function') {
-                            throw new Error('MyanMyanPay SDK failed to load. Please refresh and try again.');
+                        if (!qrString) {
+                            throw new Error('MMQR payment service did not return a QR code. Please try again.');
+                        }
+                        if (typeof window.huhuRenderQr !== 'function') {
+                            throw new Error('QR renderer is not available. Please refresh and try again.');
                         }
 
-                        const MMPayApp = new window.MMPaySDK(@js(config('services.mmpay.publishable_key')), {
-                            merchantName: 'Apex Synergy Hu Hu FOS',
-                            design: { mode: 'dark', color: '#DE3163' },
-                        });
-
+                        this.mmpay.gatewayOrderId = gatewayOrderId;
+                        this.mmpay.vendorQrRefId = data.vendor_qr_ref_id || null;
+                        this.mmpay.qrDataUrl = await window.huhuRenderQr(qrString);
                         this.mmpay.loading = false;
-                        MMPayApp.pay(gatewayOrderId, (result) => {
-                            if (result && result.success) {
-                                this.startMmpayVerificationPolling(gatewayOrderId);
-                            } else {
-                                this.mmpay.error = result?.message || 'MMQR payment was not completed.';
-                            }
-                        });
+
+                        this.startMmpayVerificationPolling(gatewayOrderId);
                     } catch (err) {
                         this.mmpay.loading = false;
-                        this.mmpay.error = err?.response?.data?.message || err?.message || 'Unable to start MMQR payment.';
+                        this.mmpay.error = err?.response?.data?.message || err?.message || 'MMQR payment service is temporarily unavailable.';
                     }
                 },
 
                 startMmpayVerificationPolling(gatewayOrderId) {
+                    if (this.mmpay.poller) {
+                        window.clearInterval(this.mmpay.poller);
+                    }
                     this.mmpay.verifying = true;
                     this.mmpay.error = '';
-                    const statusUrl = @js(route('mmpay.status', ['gatewayOrderId' => '__ID__'])).replace('__ID__', encodeURIComponent(gatewayOrderId));
+                    const statusUrl = @js(route('mmpay.status', ['gatewayOrderId' => '__ID__'])).replace('__ID__', encodeURIComponent(gatewayOrderId)) + '?sync=1';
                     let attempts = 0;
 
                     const checkStatus = async () => {
@@ -1283,30 +1353,28 @@
                             const st = res.data?.data?.status;
                             if (st === 'paid') {
                                 window.clearInterval(this.mmpay.poller);
-                                window.sessionStorage.removeItem(`huhu_mmpay_order_${this.placedOrder.id}`);
                                 window.location.href = this.orderShowUrl(this.placedOrder.id);
                                 return;
                             }
                             if (['failed', 'cancelled', 'expired'].includes(st)) {
                                 window.clearInterval(this.mmpay.poller);
                                 this.mmpay.verifying = false;
-                                this.mmpay.error = `Payment ${st}. Please try again.`;
+                                this.mmpay.qrDataUrl = null;
+                                this.mmpay.error = `Payment ${st}. Please generate a new MMQR code or choose another method.`;
                                 return;
                             }
                         } catch (e) {}
 
-                        if (attempts >= 24) {
+                        if (attempts >= 60) {
                             window.clearInterval(this.mmpay.poller);
                             this.mmpay.verifying = false;
-                            this.showPopup('Payment is still verifying. Check your order status page.', 'success');
+                            this.showPopup('success', 'Payment is still verifying. Check your order status page.');
                         }
                     };
 
-                    checkStatus();
-                    this.mmpay.poller = window.setInterval(checkStatus, 2500);
+                    this.mmpay.poller = window.setInterval(checkStatus, 3000);
                 },
             };
         };
     </script>
-    <script src="{{ config('services.mmpay.sdk_url') }}" defer></script>
 </x-customer-layout>

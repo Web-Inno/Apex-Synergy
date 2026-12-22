@@ -182,6 +182,8 @@ it('calculates exclusive and inclusive taxes accurately and preserves historical
         ->postJson(route('orders.store'), [
             'customer_address_id' => $address->id,
             'payment_method' => 'kbzpay',
+            'payment_transaction_id' => 'TXN-TAX-001',
+            'payment_receipt' => \Illuminate\Http\UploadedFile::fake()->image('receipt.png'),
             'voucher_code' => 'DISC2000',
         ])
         ->assertCreated();

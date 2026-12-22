@@ -96,7 +96,9 @@ function parseGeoJsonRing(geojson) {
 export function adminFinancePanel(config = {}) {
     return {
         summaryUrl: config.summaryUrl || '',
+        summaryExportUrl: config.summaryExportUrl || '',
         ledgerUrl: config.ledgerUrl || '',
+        ledgerExportUrl: config.ledgerExportUrl || '',
         reconciliationUrl: config.reconciliationUrl || '',
         restaurantsUrl: config.restaurantsUrl || '',
         commissionOverrideUrlTemplate: config.commissionOverrideUrlTemplate || '',
@@ -110,15 +112,19 @@ export function adminFinancePanel(config = {}) {
         },
         summary: null,
         trialBalance: null,
+        categories: {},
         loadingSummary: false,
         summaryError: '',
 
         ledgerItems: [],
         ledgerMeta: { current_page: 1, last_page: 1, total: 0, from: 0, to: 0 },
         ledgerFilters: {
+            category: '',
             transaction_type: '',
             restaurant_profile_id: '',
             rider_id: '',
+            from: '',
+            to: '',
         },
         expandedTxId: null,
         loadingLedger: false,
@@ -173,6 +179,9 @@ export function adminFinancePanel(config = {}) {
                 });
                 this.summary = res?.data || null;
                 this.trialBalance = res?.trial_balance || null;
+                if (res?.categories && typeof res.categories === 'object') {
+                    this.categories = res.categories;
+                }
             } catch (error) {
                 this.summaryError = error.message || 'Unable to load platform financial summary.';
             } finally {
@@ -200,8 +209,48 @@ export function adminFinancePanel(config = {}) {
         },
 
         resetLedgerFilters() {
-            this.ledgerFilters = { transaction_type: '', restaurant_profile_id: '', rider_id: '' };
+            this.ledgerFilters = {
+                category: '',
+                transaction_type: '',
+                restaurant_profile_id: '',
+                rider_id: '',
+                from: '',
+                to: '',
+            };
             this.loadLedger(1);
+        },
+
+        async openLedgerCategory(categoryKey) {
+            this.ledgerFilters.category = categoryKey || '';
+            this.ledgerFilters.from = this.filters.from || '';
+            this.ledgerFilters.to = this.filters.to || '';
+            this.section = 'ledger';
+            await this.loadLedger(1);
+        },
+
+        buildExportUrl(baseUrl, params = {}) {
+            if (!baseUrl) return '#';
+            const cleaned = cleanObject(params);
+            const qs = new URLSearchParams(cleaned).toString();
+            return qs ? `${baseUrl}?${qs}` : baseUrl;
+        },
+
+        natureBadgeClass(nature) {
+            if (nature === 'revenue') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+            if (nature === 'tax') return 'bg-amber-50 text-amber-800 border-amber-200';
+            if (nature === 'contra_revenue') return 'bg-red-50 text-red-700 border-red-200';
+            return 'bg-[#FFFDF8] text-[#555555] border-[#DCD6C8]';
+        },
+
+        natureLabel(nature) {
+            const map = {
+                revenue: 'Platform Revenue',
+                cashflow: 'Gross Cashflow',
+                tax: 'Tax Liability',
+                contra_revenue: 'Deduction',
+                payout: 'Payout',
+            };
+            return map[nature] || this.label(nature);
         },
 
         async loadReconciliation() {
@@ -1096,7 +1145,21 @@ export function adminGrowthHub(config = {}) {
         can: config.can || {},
         activeTab: 'overview', // overview | advertisements | partners | collaborations | sponsorships | campaigns
         adSubTab: 'ads', // ads | invoices | packages | placements
+        adsViewMode: (() => {
+            try {
+                return window.localStorage?.getItem('huhu_admin_growth_ads_view') === 'grid' ? 'grid' : 'table';
+            } catch {
+                return 'table';
+            }
+        })(),
         sponsorSubTab: 'sponsorships', // sponsorships | invoices | packages
+        sponsorshipsViewMode: (() => {
+            try {
+                return window.localStorage?.getItem('huhu_admin_growth_sponsors_view') === 'grid' ? 'grid' : 'table';
+            } catch {
+                return 'table';
+            }
+        })(),
 
         feedback: '',
         actionError: '',
@@ -1200,6 +1263,24 @@ export function adminGrowthHub(config = {}) {
         showReviewModal: false,
         reviewContext: null, // { entity: 'ad'|'sponsorship'|'campaign', record, action }
         reviewReason: '',
+
+        setAdsViewMode(mode) {
+            this.adsViewMode = mode === 'grid' ? 'grid' : 'table';
+            try {
+                window.localStorage?.setItem('huhu_admin_growth_ads_view', this.adsViewMode);
+            } catch {
+                // Ignore storage errors.
+            }
+        },
+
+        setSponsorshipsViewMode(mode) {
+            this.sponsorshipsViewMode = mode === 'grid' ? 'grid' : 'table';
+            try {
+                window.localStorage?.setItem('huhu_admin_growth_sponsors_view', this.sponsorshipsViewMode);
+            } catch {
+                // Ignore storage errors.
+            }
+        },
 
         async init() {
             const url = new URL(window.location.href);
