@@ -27,6 +27,9 @@ class DeliveryPartnerProfile extends Model
         'location_updated_at',
         'verified_by',
         'verified_at',
+        'payout_method',
+        'payout_details',
+        'payout_qr_path',
     ];
 
     protected function casts(): array
@@ -36,6 +39,7 @@ class DeliveryPartnerProfile extends Model
             'current_longitude' => 'decimal:7',
             'location_updated_at' => 'datetime',
             'verified_at' => 'datetime',
+            'payout_details' => 'encrypted',
         ];
     }
 

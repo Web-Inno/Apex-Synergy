@@ -90,6 +90,11 @@ class Order extends Model
         ];
     }
 
+    public function isPaymentClearedForDispatch(): bool
+    {
+        return $this->payment_method === 'cash_on_delivery' || $this->payment_status === 'paid';
+    }
+
     public function customer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'customer_id');

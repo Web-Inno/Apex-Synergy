@@ -37,6 +37,7 @@
             $isSupport = $activeNav === 'support' || request()->routeIs('rider.support.*');
 
             $partnerProfile = auth()->user()?->deliveryPartnerProfile;
+            $payoutIncomplete = $partnerProfile && (! $partnerProfile->payout_method || ! $partnerProfile->payout_details);
             $verificationStatus = $partnerProfile?->verification_status;
             $availabilityStatus = $partnerProfile?->availability_status;
         @endphp
@@ -186,12 +187,20 @@
                         <a
                             href="{{ $profileUrl }}"
                             @click="sidebarOpen = false"
-                            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isProfile ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
+                            class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors {{ $isProfile ? 'bg-[#FFD900] text-[#171717]' : 'text-white/80 hover:bg-white/10 hover:text-white' }}"
                         >
-                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-                            </svg>
-                            <span>Profile</span>
+                            <span class="inline-flex items-center gap-3">
+                                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                                </svg>
+                                <span>Profile</span>
+                            </span>
+                            @if ($payoutIncomplete)
+                                <span class="relative flex h-2.5 w-2.5" title="Payout information is incomplete" aria-label="Payout information is incomplete">
+                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF665F] opacity-75"></span>
+                                    <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#FF665F]"></span>
+                                </span>
+                            @endif
                         </a>
 
                         <a
@@ -350,5 +359,15 @@
                 </nav>
             </div>
         </div>
+
+        @if ($verificationStatus === 'approved' && ! $isTracking)
+            <div
+                x-data="huhuRiderTracker({ isApproved: true, initialAvailability: @js($availabilityStatus) })"
+                @beforeunload.window="cleanup()"
+                @pagehide.window="cleanup()"
+                class="hidden"
+                aria-hidden="true"
+            ></div>
+        @endif
     </body>
 </html>

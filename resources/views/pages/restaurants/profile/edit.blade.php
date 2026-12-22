@@ -16,7 +16,7 @@
         </div>
 
         <div class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900] p-4 text-xs sm:text-sm text-[#171717]">
-            <strong class="font-bold">Store Profile Limitation:</strong> Storefront fields for <strong>{{ $profile->name }}</strong> (business name, description, logo, cover image) cannot currently be modified via an API endpoint. Only your owner account settings below are editable.
+            <strong class="font-bold">Store Branding Note:</strong> To upload or change the Store Logo or Cover Banner for <strong>{{ $profile->name }}</strong>, visit the <a href="{{ $profileShowUrl }}" class="underline font-bold">Store Profile</a> page. Below you can update your personal owner login settings.
         </div>
 
         {{-- 1. Owner Account Information (PATCH /profile) --}}

@@ -279,6 +279,15 @@
                                 aria-label="Delivery tracking map"
                             ></div>
 
+                            <div x-show="tracking?.remaining_distance_km !== null && tracking?.remaining_distance_km !== undefined" class="text-xs text-[#666666]">
+                                Estimated to <strong class="capitalize text-[#171717]" x-text="tracking?.active_leg === 'to_dropoff' ? 'dropoff' : 'pickup'"></strong>:
+                                <strong class="text-[#171717]" x-text="Number(tracking.remaining_distance_km).toFixed(2) + ' km (straight line)' "></strong>
+                            </div>
+                            <div x-show="tracking?.estimated_arrival_minutes !== null && tracking?.estimated_arrival_minutes !== undefined || order?.estimated_delivery_minutes !== null && order?.estimated_delivery_minutes !== undefined" class="rounded-xl bg-[#FFFBE6] border border-[#FFD900] px-3.5 py-2.5 text-xs text-[#555555]">
+                                Estimated delivery time:
+                                <strong class="text-[#171717]" x-text="tracking?.estimated_arrival_minutes !== null && tracking?.estimated_arrival_minutes !== undefined ? ('About ' + tracking.estimated_arrival_minutes + ' min remaining') : ('About ' + order.estimated_delivery_minutes + ' min')"></strong>
+                            </div>
+
                             <div x-show="tracking?.is_live && tracking?.partner?.current_latitude !== null" class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-3.5 text-xs space-y-1">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="font-bold text-[#171717]">Rider Location</span>
@@ -323,7 +332,7 @@
         </div>
 
         {{-- Cancel Order Modal --}}
-        <div x-show="showCancelModal" x-cloak role="dialog" aria-modal="true" class="fixed inset-0 z-[1100] flex items-center justify-center bg-[#171717]/60 p-4">
+        <div x-show="showCancelModal" x-cloak role="dialog" aria-modal="true" class="!mt-0 fixed inset-0 z-[1100] flex items-center justify-center bg-[#171717]/60 backdrop-blur-sm p-4">
             <div @click.outside="showCancelModal = false" class="w-full max-w-md bg-white rounded-[28px] border border-[#ECE8DE] shadow-huhu-card p-6 space-y-4">
                 <h3 class="font-display font-bold text-2xl text-[#171717]">Cancel this order?</h3>
                 <p class="text-xs sm:text-sm text-[#777777]">Orders can only be cancelled before the restaurant accepts your order.</p>
@@ -467,7 +476,7 @@
                 },
 
                 syncMap() {
-                    if (!this.$refs.trackingMap || typeof window.createOrderTrackingMapController !== 'function') {
+                    if (!this.tracking || !this.$refs.trackingMap || typeof window.createOrderTrackingMapController !== 'function') {
                         return;
                     }
                     if (!this.mapController) {
@@ -521,7 +530,10 @@
                     this.unsubscribeFn = window.apexRealtime.subscribeOrder(
                         this.orderId,
                         {
-                            onOrderStatusUpdated: () => this.loadOrder(),
+                            onOrderStatusUpdated: () => {
+                                this.loadOrder();
+                                this.loadTracking().then(() => this.syncMap());
+                            },
                             onPaymentStatusUpdated: () => this.loadOrder(),
                             onDeliveryPartnerAssigned: () => this.refreshAll(),
                             onDeliveryLocationUpdated: (event) => {

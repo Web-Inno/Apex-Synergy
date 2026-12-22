@@ -18,6 +18,8 @@ class Payment extends Model
         'payment_method',
         'transaction_reference',
         'mmpay_transaction_ref',
+        'receipt_path',
+        'receipt_original_name',
         'amount',
         'amount_mmk',
         'status',

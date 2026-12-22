@@ -50,6 +50,7 @@ use App\Http\Controllers\Delivery\DeliveryAvailabilityController;
 use App\Http\Controllers\Delivery\DeliveryOrderController;
 use App\Http\Controllers\Delivery\DeliveryPageController;
 use App\Http\Controllers\Delivery\DeliveryRequestController;
+use App\Http\Controllers\Delivery\RiderPayoutController;
 use App\Http\Controllers\DeliveryLocationController;
 use App\Http\Controllers\EarningsController;
 use App\Http\Controllers\GeocodingController;
@@ -72,6 +73,7 @@ use App\Http\Controllers\Restaurant\MenuItemController;
 use App\Http\Controllers\Restaurant\RestaurantBranchController;
 use App\Http\Controllers\Restaurant\RestaurantOrderController;
 use App\Http\Controllers\Restaurant\RestaurantPageController;
+use App\Http\Controllers\Restaurant\RestaurantProfileMediaController;
 use App\Http\Controllers\Restaurant\RestaurantVoucherController;
 use App\Http\Controllers\Restaurant\SubscriptionController;
 use App\Http\Controllers\RestaurantController;
@@ -398,6 +400,10 @@ Route::middleware(['auth', 'account.active', 'role:restaurant'])
         Route::put('/branches/{branch}/menu-items/{menuItem}', [RestaurantBranchController::class, 'upsertMenuItemOverride'])
             ->name('branches.menu-items.override');
 
+        // Store profile media (logo & cover banner)
+        Route::post('/profile/media', [RestaurantProfileMediaController::class, 'update'])
+            ->name('profile.media.update');
+
         // Subscriptions, incoming orders, and earnings
         Route::get('/subscription-plans', [SubscriptionController::class, 'plans'])->name('subscription-plans.index');
         Route::get('/subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
@@ -502,6 +508,11 @@ Route::middleware(['auth', 'account.active', 'role:delivery_partner'])
         Route::patch('/payout-accounts/{payoutAccount}', [PayoutAccountController::class, 'update'])->name('payout-accounts.update');
         Route::patch('/payout-accounts/{payoutAccount}/default', [PayoutAccountController::class, 'setDefault'])->name('payout-accounts.default');
         Route::get('/payout-accounts/{payoutAccount}/qr', [PayoutAccountController::class, 'qrImage'])->name('payout-accounts.qr');
+        Route::get('/payout-details', [RiderPayoutController::class, 'details'])->name('payout-details.show');
+        Route::put('/payout-details', [RiderPayoutController::class, 'updateDetails'])->name('payout-details.update');
+        Route::get('/payout-details/qr', [RiderPayoutController::class, 'qr'])->name('payout-details.qr');
+        Route::get('/payout-history', [RiderPayoutController::class, 'history'])->name('payout-history.index');
+        Route::get('/payout-history/{settlement}/receipt', [RiderPayoutController::class, 'receipt'])->name('payout-history.receipt');
         Route::get('/cod-remittances', [DeliveryCodRemittanceController::class, 'index'])->name('cod-remittances.index');
         Route::post('/cod-remittances/{remittance}/submit', [DeliveryCodRemittanceController::class, 'submit'])->name('cod-remittances.submit');
     });
@@ -628,6 +639,9 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::patch('/payments/{payment}/status', [OrderDispatchController::class, 'updatePaymentStatus'])
             ->middleware('permission:payments.manage')
             ->name('payments.status');
+        Route::get('/payments/{payment}/receipt', [OrderDispatchController::class, 'paymentReceipt'])
+            ->middleware('permission:payments.view')
+            ->name('payments.receipt');
         Route::get('/cod-remittances', [AdminCodRemittanceController::class, 'index'])
             ->middleware('permission:payments.view')
             ->name('cod-remittances.index');
@@ -721,6 +735,7 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
             Route::post('/settlements/{settlement}/confirm-paid', [SettlementManagementController::class, 'confirmPaid'])->name('settlements.confirm-paid');
             Route::post('/settlements/{settlement}/mark-failed', [SettlementManagementController::class, 'markFailed'])->name('settlements.mark-failed');
             Route::get('/settlements-reconciliation', [SettlementManagementController::class, 'reconciliation'])->name('settlements.reconciliation');
+            Route::post('/settlements/{settlement}/receipt', [SettlementController::class, 'uploadReceipt'])->name('settlements.receipt');
         });
 
         // Payout account verification (admin)

@@ -324,8 +324,13 @@ export function createOrderTrackingMapController() {
     let branchMarker = null;
     let destMarker = null;
     let riderMarker = null;
-    let routeLine = null;
+    let activeLegOutline = null;
+    let activeLegLine = null;
+    let lastActiveLeg = null;
     let fittedOnce = false;
+    let activeLegRouteKey = null;
+    let activeLegRequestId = 0;
+    let activeLegRoute = [];
 
     const ensureMap = (containerEl) => {
         if (!containerEl) {
@@ -342,6 +347,72 @@ export function createOrderTrackingMapController() {
         return map;
     };
 
+    const refreshActiveLegRoute = async (instance, origin, target, activeLeg) => {
+        const color = activeLeg === 'to_dropoff' ? '#10B981' : '#FFD900';
+        const routeKey = [activeLeg, ...origin, ...target].map((value) => Number(value).toFixed(3)).join(',');
+        if (routeKey !== activeLegRouteKey) {
+            activeLegRouteKey = routeKey;
+            const requestId = ++activeLegRequestId;
+            activeLegRoute = [];
+            if (activeLegOutline) {
+                activeLegOutline.remove();
+                activeLegOutline = null;
+            }
+            if (activeLegLine) {
+                activeLegLine.remove();
+                activeLegLine = null;
+            }
+            const coordinates = `${origin[1]},${origin[0]};${target[1]},${target[0]}`;
+            try {
+                const response = await fetch(`https://router.project-osrm.org/route/v1/driving/${coordinates}?overview=full&geometries=geojson&steps=false`, {
+                    headers: { Accept: 'application/json' },
+                });
+                if (!response.ok) throw new Error('Road routing request failed.');
+                const payload = await response.json();
+                const geometry = payload?.code === 'Ok' ? payload.routes?.[0]?.geometry?.coordinates : null;
+                if (requestId === activeLegRequestId && Array.isArray(geometry) && geometry.length > 1) {
+                    activeLegRoute = geometry.map(([lng, lat]) => [Number(lat), Number(lng)])
+                        .filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng));
+                }
+            } catch {
+                // Keep the line hidden when routing is unavailable; a straight line is misleading.
+                if (requestId === activeLegRequestId) activeLegRoute = [];
+            }
+        }
+
+        if (activeLegRoute.length > 1) {
+            const points = [...activeLegRoute];
+            if (!activeLegOutline) {
+                activeLegOutline = L.polyline(points, {
+                    color: '#171717',
+                    weight: 8,
+                    opacity: 0.95,
+                    lineCap: 'round',
+                    lineJoin: 'round',
+                }).addTo(instance);
+            } else {
+                activeLegOutline.setLatLngs(points);
+            }
+            if (!activeLegLine) {
+                activeLegLine = L.polyline(points, {
+                    color,
+                    weight: 4,
+                    opacity: 0.95,
+                    lineCap: 'round',
+                    lineJoin: 'round',
+                }).addTo(instance);
+            } else {
+                activeLegLine.setLatLngs(points);
+                activeLegLine.setStyle({ color });
+            }
+        } else if (activeLegLine) {
+            activeLegLine.remove();
+            activeLegLine = null;
+            activeLegOutline?.remove();
+            activeLegOutline = null;
+        }
+    };
+
     const update = (containerEl, { branch, destination, tracking }) => {
         const instance = ensureMap(containerEl);
         if (!instance) {
@@ -349,23 +420,30 @@ export function createOrderTrackingMapController() {
         }
 
         const boundsPoints = [];
+        const activeLeg = tracking?.delivery_status
+            ? (['picked_up', 'on_the_way', 'delivered'].includes(tracking.delivery_status) ? 'to_dropoff' : 'to_pickup')
+            : (tracking?.active_leg || 'to_pickup');
+        if (lastActiveLeg !== null && lastActiveLeg !== activeLeg) fittedOnce = false;
+        lastActiveLeg = activeLeg;
 
         const bLat = parseCoord(branch?.latitude);
         const bLng = parseCoord(branch?.longitude);
-        if (bLat !== null && bLng !== null) {
+        if (activeLeg === 'to_pickup' && bLat !== null && bLng !== null) {
             if (!branchMarker) {
                 branchMarker = L.marker([bLat, bLng], {
-                    icon: createPinIcon('#171717', '#FFD900', 'Restaurant'),
+                    icon: createPinIcon('#FFD900', '#171717', 'Restaurant'),
                 }).addTo(instance);
             } else {
                 branchMarker.setLatLng([bLat, bLng]);
             }
-            boundsPoints.push([bLat, bLng]);
+        } else if (branchMarker) {
+            branchMarker.remove();
+            branchMarker = null;
         }
 
         const dLat = parseCoord(destination?.latitude);
         const dLng = parseCoord(destination?.longitude);
-        if (dLat !== null && dLng !== null) {
+        if (activeLeg === 'to_dropoff' && dLat !== null && dLng !== null) {
             if (!destMarker) {
                 destMarker = L.marker([dLat, dLng], {
                     icon: createPinIcon('#10B981', '#FFFFFF', 'Dropoff'),
@@ -373,29 +451,9 @@ export function createOrderTrackingMapController() {
             } else {
                 destMarker.setLatLng([dLat, dLng]);
             }
-            boundsPoints.push([dLat, dLng]);
-        }
-
-        const routePoints = Array.isArray(tracking?.route)
-            ? tracking.route
-                .map((p) => [parseCoord(p.latitude), parseCoord(p.longitude)])
-                .filter(([la, ln]) => la !== null && ln !== null)
-            : [];
-
-        if (routePoints.length >= 2) {
-            if (!routeLine) {
-                routeLine = L.polyline(routePoints, {
-                    color: '#FF665F',
-                    weight: 4,
-                    opacity: 0.85,
-                }).addTo(instance);
-            } else {
-                routeLine.setLatLngs(routePoints);
-            }
-            routePoints.forEach((pt) => boundsPoints.push(pt));
-        } else if (routeLine) {
-            routeLine.remove();
-            routeLine = null;
+        } else if (destMarker) {
+            destMarker.remove();
+            destMarker = null;
         }
 
         const rLat = tracking?.is_live ? parseCoord(tracking?.partner?.current_latitude) : null;
@@ -412,6 +470,22 @@ export function createOrderTrackingMapController() {
         } else if (riderMarker) {
             riderMarker.remove();
             riderMarker = null;
+        }
+
+        const target = activeLeg === 'to_dropoff'
+            ? (dLat !== null && dLng !== null ? [dLat, dLng] : null)
+            : (bLat !== null && bLng !== null ? [bLat, bLng] : null);
+        if (rLat !== null && rLng !== null && target) {
+            boundsPoints.push(target);
+            void refreshActiveLegRoute(instance, [rLat, rLng], target, activeLeg);
+        } else if (activeLegLine) {
+            activeLegLine.remove();
+            activeLegLine = null;
+            activeLegOutline?.remove();
+            activeLegOutline = null;
+            activeLegRouteKey = null;
+            activeLegRoute = [];
+            activeLegRequestId++;
         }
 
         if (!fittedOnce && boundsPoints.length > 0) {
@@ -431,8 +505,10 @@ export function createOrderTrackingMapController() {
             branchMarker = null;
             destMarker = null;
             riderMarker = null;
-            routeLine = null;
+            activeLegOutline = null;
+            activeLegLine = null;
             fittedOnce = false;
+            lastActiveLeg = null;
         }
     };
 
@@ -483,7 +559,8 @@ export function huhuRiderTracker(config = {}) {
         },
 
         get shouldTrack() {
-            return this.isApproved && (this.availability === 'available' || this.hasActiveDelivery);
+            const trackingEnabled = window.localStorage?.getItem('huhu-rider-gps-enabled') === '1';
+            return trackingEnabled && this.isApproved && (this.availability === 'available' || this.hasActiveDelivery);
         },
 
         get activeDeliveries() {
@@ -595,7 +672,11 @@ export function huhuRiderTracker(config = {}) {
         },
 
         async handlePosition(position) {
-            if (!this.shouldTrack || this.sendingLocation) {
+            if (!this.shouldTrack) {
+                this.stopWatching();
+                return;
+            }
+            if (this.sendingLocation) {
                 return;
             }
 

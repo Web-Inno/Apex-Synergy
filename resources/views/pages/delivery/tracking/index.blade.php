@@ -63,7 +63,7 @@
                             x-show="isWatching"
                             x-cloak
                             type="button"
-                            @click="stopTracking('GPS tracking stopped by rider.')"
+                            @click="stopTracking('GPS tracking stopped by rider.', true)"
                             class="inline-flex items-center gap-2 rounded-2xl bg-[#FF665F] hover:brightness-95 text-white font-extrabold text-sm px-5 py-3 transition-all"
                         >
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
@@ -125,9 +125,10 @@
 
                 <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-[#777777]">
                     <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#FF665F] border border-white shadow-xs" aria-hidden="true"></span> Rider (Live)</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#171717] border border-[#FFD900]" aria-hidden="true"></span> Pickup Branch</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#FFD900] border border-[#171717]" aria-hidden="true"></span> Pickup Branch</span>
                     <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 border border-white" aria-hidden="true"></span> Customer Dropoff</span>
-                    <span class="ml-auto text-[11px]" x-text="'Breadcrumbs: ' + routePoints.length"></span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-4 h-1 rounded bg-[#FFD900]" aria-hidden="true"></span> Rider to pickup</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-4 h-1 rounded bg-emerald-500" aria-hidden="true"></span> Rider to dropoff</span>
                 </div>
             </section>
 
@@ -262,6 +263,9 @@
                     }
                     await this.checkBrowserPermission();
                     await this.refreshActiveDeliveryAndMap();
+                    if (window.localStorage?.getItem('huhu-rider-gps-enabled') === '1' && this.canStartTracking) {
+                        this.requestStartTracking();
+                    }
 
                     this.staleTimer = window.setInterval(() => {
                         if (this.gpsState === 'tracking' && this.lastSentAtIso) {
@@ -412,6 +416,9 @@
                             availability_status: nextStatus,
                         }, { headers });
                         this.availability = res.data?.data?.availability_status || nextStatus;
+                        if (this.availability === 'offline' && this.activeDeliveries.length === 0) {
+                            window.localStorage?.removeItem('huhu-rider-gps-enabled');
+                        }
                         this.notify('success', `Availability set to ${this.availability}.`);
                         if (this.availability === 'offline' && this.activeDeliveries.length === 0 && this.isWatching) {
                             this.stopTracking('Tracking stopped because you switched offline with no active delivery.');
@@ -429,6 +436,7 @@
                         return;
                     }
                     if (this.watchId !== null) return;
+                    window.localStorage?.setItem('huhu-rider-gps-enabled', '1');
                     if (typeof navigator === 'undefined' || !navigator.geolocation) {
                         this.gpsState = 'unavailable';
                         this.statusMessage = 'Browser geolocation is not supported on this device.';
@@ -445,7 +453,10 @@
                     );
                 },
 
-                stopTracking(reason = 'GPS tracking paused.') {
+                stopTracking(reason = 'GPS tracking paused.', clearPreference = false) {
+                    if (clearPreference) {
+                        window.localStorage?.removeItem('huhu-rider-gps-enabled');
+                    }
                     if (this.watchId !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
                         navigator.geolocation.clearWatch(this.watchId);
                         this.watchId = null;
@@ -536,7 +547,7 @@
                 },
 
                 cleanup() {
-                    this.stopTracking('');
+                    this.stopTracking('', false);
                     if (this.staleTimer !== null) {
                         window.clearInterval(this.staleTimer);
                         this.staleTimer = null;

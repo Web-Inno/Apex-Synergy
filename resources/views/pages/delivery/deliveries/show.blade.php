@@ -192,6 +192,10 @@
                         <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#777777]">
                             <div class="flex flex-wrap items-center gap-3">
                                 <span x-show="tracking?.route?.length">Recorded breadcrumbs: <strong class="text-[#171717]" x-text="tracking.route.length"></strong></span>
+                                <span x-show="tracking?.remaining_distance_km !== null && tracking?.remaining_distance_km !== undefined">
+                                    Estimated to <strong class="text-[#171717]" x-text="tracking?.active_leg === 'to_dropoff' ? 'dropoff' : 'pickup'"></strong>:
+                                    <strong class="text-[#171717]" x-text="Number(tracking.remaining_distance_km).toFixed(2) + ' km (straight line)' "></strong>
+                                </span>
                                 <span x-show="tracking?.partner?.current_latitude">
                                     Last Rider GPS: <code class="font-mono text-[#171717]" x-text="formatCoords(tracking.partner.current_latitude, tracking.partner.current_longitude)"></code>
                                 </span>
@@ -388,6 +392,9 @@
                         this.error = err?.response?.data?.message || 'Unable to load delivery details.';
                     } finally {
                         this.loading = false;
+                        if (this.delivery) {
+                            this.$nextTick(() => this.renderMap());
+                        }
                     }
                 },
 

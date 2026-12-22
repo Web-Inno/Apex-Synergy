@@ -302,6 +302,9 @@
                             availability_status: nextStatus,
                         }, { headers });
                         this.availability = res.data?.data?.availability_status || nextStatus;
+                        if (this.availability === 'offline' && this.activeDeliveries.length === 0) {
+                            window.localStorage?.removeItem('huhu-rider-gps-enabled');
+                        }
                         this.notify('success', `Availability updated to ${this.availability}.`);
                     } catch (err) {
                         this.notify('error', err?.response?.data?.message || 'Could not update availability.');

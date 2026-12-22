@@ -1,6 +1,7 @@
 <x-delivery-layout title="Edit Account Settings — HuHu Rider" active-nav="profile">
     @php
         $user = auth()->user();
+        $partner = $user?->deliveryPartnerProfile;
     @endphp
 
     <div class="space-y-6">
@@ -40,6 +41,46 @@
         @endif
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {{-- Weekly rider payout destination --}}
+            <section id="payment-information" class="lg:col-span-2 rounded-[26px] bg-white border border-[#ECE8DE] p-6 shadow-sm space-y-4">
+                <div>
+                    <h2 class="font-display font-bold text-lg text-[#171717]">Weekly Salary Payment Information</h2>
+                    <p class="text-xs text-[#777777]">Add the account or wallet where your weekly rider payout should be sent. You can also upload your payment QR code.</p>
+                </div>
+                @if ($partner)
+                    <form method="POST" action="{{ route('delivery.payout-details.update') }}" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        @csrf
+                        @method('PUT')
+                        <div>
+                            <label for="rider-payout-method" class="block text-xs font-bold text-[#171717] mb-1.5">Payout Method</label>
+                            <select id="rider-payout-method" name="payout_method" required class="w-full rounded-2xl border border-[#ECE8DE] text-sm text-[#171717]">
+                                <option value="bank_transfer" @selected(old('payout_method', $partner->payout_method) === 'bank_transfer')>Bank transfer</option>
+                                <option value="mobile_wallet" @selected(old('payout_method', $partner->payout_method) === 'mobile_wallet')>Mobile wallet</option>
+                                <option value="cash" @selected(old('payout_method', $partner->payout_method) === 'cash')>Cash</option>
+                            </select>
+                            @error('payout_method')<p class="mt-1 text-xs font-bold text-[#D9382F]">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="rider-payout-details" class="block text-xs font-bold text-[#171717] mb-1.5">Account / Wallet Details</label>
+                            <textarea id="rider-payout-details" name="payout_details" rows="3" required maxlength="2000" placeholder="Account holder, bank or wallet name, and account number" class="w-full rounded-2xl border border-[#ECE8DE] text-sm text-[#171717]">{{ old('payout_details', $partner->payout_details) }}</textarea>
+                            @error('payout_details')<p class="mt-1 text-xs font-bold text-[#D9382F]">{{ $message }}</p>@enderror
+                        </div>
+                        <div class="md:col-span-2">
+                            <label for="rider-payout-qr" class="block text-xs font-bold text-[#171717] mb-1.5">Payment QR Image</label>
+                            <input id="rider-payout-qr" name="payout_qr" type="file" accept="image/png,image/jpeg,image/webp" class="block w-full text-sm text-[#555]" />
+                            <p class="mt-1 text-[11px] text-[#777777]">PNG, JPG, or WebP, up to 5 MB. Uploading a new image replaces your current QR.</p>
+                            @error('payout_qr')<p class="mt-1 text-xs font-bold text-[#D9382F]">{{ $message }}</p>@enderror
+                        </div>
+                        <div class="md:col-span-2 flex items-center gap-3">
+                            <button type="submit" class="rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] px-5 py-2.5 text-xs font-extrabold">Save Payment Information</button>
+                            @if ($partner->payout_qr_path)<a href="{{ route('delivery.payout-details.qr') }}" target="_blank" rel="noopener" class="text-xs font-bold text-[#171717] underline">View current QR</a>@endif
+                        </div>
+                    </form>
+                @else
+                    <p class="text-sm text-[#777777]">A rider profile is required to add payout information.</p>
+                @endif
+            </section>
+
             {{-- 1. Account Profile (PATCH /profile) --}}
             <section class="rounded-[26px] bg-white border border-[#ECE8DE] p-6 shadow-sm space-y-4">
                 <div>

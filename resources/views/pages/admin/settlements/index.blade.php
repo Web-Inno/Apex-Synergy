@@ -84,6 +84,7 @@
                             <th scope="col">Type</th>
                             <th scope="col">Recipient</th>
                             <th scope="col">Amount</th>
+                            <th scope="col">Period</th>
                             <th scope="col">Status</th>
                             <th scope="col" class="text-right">Actions</th>
                         </tr>
@@ -95,8 +96,12 @@
                                     <a :href="`/admin/settlements/${item.id}`" class="underline decoration-[#FFD900] decoration-2" x-text="item.reference || ('#' + item.id)"></a>
                                 </td>
                                 <td class="text-xs capitalize text-[#777777]" x-text="adminLabel(item.settlement_type)"></td>
-                                <td class="text-xs"><div class="font-semibold text-[#171717]" x-text="item.restaurant_profile?.name || item.delivery_partner?.user?.name || '—'"></div><div class="text-[#777777]" x-text="item.restaurant_profile ? 'Restaurant' : 'Delivery partner'"></div></td>
+                                <td class="text-xs">
+                                    <div class="font-semibold text-[#171717]" x-text="item.restaurant_profile?.name || item.delivery_partner?.user?.name || '—'"></div>
+                                    <div class="text-[#777777]" x-text="item.restaurant_profile ? 'Restaurant' : 'Delivery partner'"></div>
+                                </td>
                                 <td class="font-bold text-[#171717]" x-text="adminFormatMoney(item.amount)"></td>
+                                <td class="text-xs text-[#555555]" x-text="item.period_start ? `${new Date(item.period_start).toLocaleDateString()} – ${new Date(item.period_end).toLocaleDateString()}` : '—'"></td>
                                 <td>
                                     <span class="admin-badge capitalize" :class="adminStatusClass(item.status)" x-text="item.status"></span>
                                 </td>

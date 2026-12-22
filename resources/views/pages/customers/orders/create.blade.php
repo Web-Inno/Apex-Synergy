@@ -81,7 +81,178 @@
                 from { transform: scaleX(1); }
                 to { transform: scaleX(0); }
             }
+
+            @keyframes huhuGradientFlow {
+                0% { background-position: 0% 50%; }
+                50% { background-position: 100% 50%; }
+                100% { background-position: 0% 50%; }
+            }
+
+            .huhu-3d-stage {
+                perspective: 1400px;
+            }
+
+            .huhu-3d-card {
+                --rx: 0deg;
+                --ry: 0deg;
+                --mx: 50%;
+                --my: 50%;
+                position: relative;
+                overflow: hidden;
+                background-size: 260% 260%;
+                animation: huhuGradientFlow 9s ease-in-out infinite;
+                transform: perspective(1000px) translateY(0px) rotateX(0deg) rotateY(0deg);
+                transform-style: preserve-3d;
+                will-change: transform, box-shadow;
+                transition:
+                    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                    box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+                    border-color 0.28s ease;
+                box-shadow:
+                    0 6px 0 rgba(226, 215, 186, 0.95),
+                    0 16px 32px -14px rgba(23, 23, 23, 0.14),
+                    inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+            }
+
+            /* Cursor-tracking radial 3D spotlight */
+            .huhu-3d-card::before {
+                content: '';
+                position: absolute;
+                inset: 0;
+                pointer-events: none;
+                opacity: 0;
+                background: radial-gradient(
+                    380px circle at var(--mx) var(--my),
+                    rgba(255, 255, 255, 0.72),
+                    rgba(255, 217, 0, 0.16) 40%,
+                    transparent 70%
+                );
+                transition: opacity 0.25s ease;
+                z-index: 0;
+            }
+
+            /* Glossy diagonal light sweep on mouse over */
+            .huhu-3d-card::after {
+                content: '';
+                position: absolute;
+                inset: 0;
+                pointer-events: none;
+                background: linear-gradient(
+                    118deg,
+                    transparent 22%,
+                    rgba(255, 255, 255, 0.6) 46%,
+                    rgba(255, 217, 0, 0.2) 55%,
+                    transparent 76%
+                );
+                transform: translateX(-135%);
+                transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+                z-index: 0;
+            }
+
+            .huhu-3d-card > * {
+                position: relative;
+                z-index: 1;
+            }
+
+            .huhu-3d-card:hover {
+                animation-duration: 4.5s;
+                transform: perspective(1000px) translateY(-7px) rotateX(var(--rx)) rotateY(var(--ry));
+                border-color: #FFD900;
+                box-shadow:
+                    0 11px 0 rgba(255, 217, 0, 0.65),
+                    0 26px 48px -14px rgba(23, 23, 23, 0.2),
+                    inset 0 1.5px 0 rgba(255, 255, 255, 1);
+            }
+
+            .huhu-3d-card:hover::before {
+                opacity: 1;
+            }
+
+            .huhu-3d-card:hover::after {
+                transform: translateX(135%);
+            }
+
+            /* Unique animated gradient palettes per checkout card */
+            .huhu-3d-address {
+                background-image: linear-gradient(135deg, #FFFFFF 0%, #FFF9DC 32%, #FFEFA8 64%, #FFF5EE 100%);
+            }
+
+            .huhu-3d-payment {
+                background-image: linear-gradient(135deg, #FFFFFF 0%, #FFF7D6 35%, #FFE89E 68%, #FFFDF4 100%);
+                animation-delay: -2s;
+            }
+
+            .huhu-3d-voucher {
+                background-image: linear-gradient(135deg, #FFFDF5 0%, #FFF3B0 35%, #FFE47A 65%, #FFF0EB 100%);
+                animation-delay: -4s;
+            }
+
+            .huhu-3d-note {
+                background-image: linear-gradient(135deg, #FFFFFF 0%, #FFF5EC 35%, #FFE7DF 68%, #FFF8D6 100%);
+                animation-delay: -6s;
+            }
+
+            .huhu-3d-summary {
+                background-image: linear-gradient(145deg, #FFFFFF 0%, #FFF8D1 32%, #FFE87C 66%, #FFF4BE 100%);
+                animation-delay: -1.5s;
+                box-shadow:
+                    0 7px 0 rgba(255, 217, 0, 0.75),
+                    0 18px 36px -14px rgba(23, 23, 23, 0.16),
+                    inset 0 1.5px 0 rgba(255, 255, 255, 1);
+            }
+
+            .huhu-3d-summary:hover {
+                border-color: #171717;
+                box-shadow:
+                    0 12px 0 rgba(23, 23, 23, 0.9),
+                    0 28px 52px -14px rgba(23, 23, 23, 0.24),
+                    inset 0 1.5px 0 rgba(255, 255, 255, 1);
+            }
+
+            .huhu-3d-tile {
+                transition:
+                    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                    box-shadow 0.22s ease,
+                    border-color 0.2s ease,
+                    background-color 0.2s ease;
+            }
+
+            .huhu-3d-tile:hover {
+                transform: translateY(-2.5px);
+                box-shadow: 0 7px 16px -6px rgba(23, 23, 23, 0.16);
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                .huhu-3d-card,
+                .huhu-3d-card::before,
+                .huhu-3d-card::after,
+                .huhu-3d-summary,
+                .huhu-3d-tile {
+                    animation: none !important;
+                    transition: none !important;
+                    transform: none !important;
+                }
+            }
         </style>
+        <script>
+            window.huhu3dTilt = function (e) {
+                const el = e.currentTarget;
+                const rect = el.getBoundingClientRect();
+                const px = (e.clientX - rect.left) / rect.width;
+                const py = (e.clientY - rect.top) / rect.height;
+                const ry = ((px - 0.5) * 4.5).toFixed(2) + 'deg';
+                const rx = ((0.5 - py) * 4.5).toFixed(2) + 'deg';
+                el.style.setProperty('--rx', rx);
+                el.style.setProperty('--ry', ry);
+                el.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
+                el.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+            };
+            window.huhu3dReset = function (e) {
+                const el = e.currentTarget;
+                el.style.setProperty('--rx', '0deg');
+                el.style.setProperty('--ry', '0deg');
+            };
+        </script>
 
         <div class="flex items-center justify-between gap-4">
             <div>
@@ -183,21 +354,25 @@
         </section>
 
         {{-- Checkout Form + Summary --}}
-        <form x-show="!loading && !placedOrder && items.length > 0" x-cloak @submit.prevent="placeOrder()" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div class="lg:col-span-7 space-y-6">
+        <form x-show="!loading && !placedOrder && items.length > 0" x-cloak @submit.prevent="placeOrder()" class="huhu-3d-stage grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+            <div class="lg:col-span-7 space-y-7">
                 {{-- Step 1: Delivery Address --}}
-                <section class="bg-white rounded-[26px] border border-[#ECE8DE] p-6 shadow-sm space-y-4">
+                <section
+                    onmousemove="window.huhu3dTilt(event)"
+                    onmouseleave="window.huhu3dReset(event)"
+                    class="huhu-3d-card huhu-3d-address rounded-[28px] border border-[#EAE0C5] p-6 space-y-4"
+                >
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="font-display font-bold text-xl text-[#171717]">1. Delivery Address</h2>
                         <a href="{{ $addressesCreateUrl }}" class="text-xs font-bold text-[#FF665F] hover:underline">+ Add Saved Address</a>
                     </div>
 
-                    <div class="inline-flex rounded-full bg-[#FFFDF8] border border-[#ECE8DE] p-1">
+                    <div class="inline-flex rounded-full bg-white/85 backdrop-blur-xs border border-[#ECE8DE] p-1 shadow-xs">
                         <button
                             type="button"
                             @click="addressMode = 'saved'; refreshDeliveryQuote()"
                             :disabled="addresses.length === 0"
-                            :class="addressMode === 'saved' ? 'bg-[#171717] text-[#FFD900]' : 'text-[#171717] disabled:opacity-40'"
+                            :class="addressMode === 'saved' ? 'bg-[#171717] text-[#FFD900] shadow-xs' : 'text-[#171717] disabled:opacity-40'"
                             class="rounded-full px-4 py-1.5 text-xs font-bold transition-all"
                         >
                             Saved Address (<span x-text="addresses.length"></span>)
@@ -205,7 +380,7 @@
                         <button
                             type="button"
                             @click="addressMode = 'manual'; refreshDeliveryQuote()"
-                            :class="addressMode === 'manual' ? 'bg-[#171717] text-[#FFD900]' : 'text-[#171717]'"
+                            :class="addressMode === 'manual' ? 'bg-[#171717] text-[#FFD900] shadow-xs' : 'text-[#171717]'"
                             class="rounded-full px-4 py-1.5 text-xs font-bold transition-all"
                         >
                             Enter Manually
@@ -216,8 +391,8 @@
                     <div x-show="addressMode === 'saved'" class="space-y-2.5">
                         <template x-for="addr in addresses" :key="addr.id">
                             <label
-                                :class="form.customer_address_id === addr.id ? 'border-[#171717] bg-[#FFFBE6]' : 'border-[#ECE8DE] bg-[#FFFDF8] hover:border-[#FFD900]'"
-                                class="flex items-start gap-3 rounded-2xl border p-4 cursor-pointer transition-all"
+                                :class="form.customer_address_id === addr.id ? 'border-[#171717] bg-[#FFFBE6]/95 shadow-sm' : 'border-[#ECE8DE] bg-white/85 hover:border-[#FFD900]'"
+                                class="huhu-3d-tile flex items-start gap-3 rounded-2xl border p-4 cursor-pointer"
                             >
                                 <input type="radio" name="customer_address_id" :value="addr.id" x-model.number="form.customer_address_id" @change="refreshDeliveryQuote()" class="mt-1 text-[#171717] focus:ring-[#FFD900]" />
                                 <div class="min-w-0 flex-1 text-sm">
@@ -311,13 +486,17 @@
                 </section>
 
                 {{-- Step 2: Payment Method --}}
-                <section class="bg-white rounded-[26px] border border-[#ECE8DE] p-6 shadow-sm space-y-4">
+                <section
+                    onmousemove="window.huhu3dTilt(event)"
+                    onmouseleave="window.huhu3dReset(event)"
+                    class="huhu-3d-card huhu-3d-payment rounded-[28px] border border-[#EAE0C5] p-6 space-y-4"
+                >
                     <h2 class="font-display font-bold text-xl text-[#171717]">2. Payment Method</h2>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <template x-for="method in paymentMethods" :key="method.value">
                             <label
-                                :class="form.payment_method === method.value ? 'border-[#171717] bg-[#FFFBE6]' : 'border-[#ECE8DE] bg-[#FFFDF8] hover:border-[#FFD900]'"
-                                class="flex items-start gap-3 rounded-2xl border p-3.5 cursor-pointer transition-all"
+                                :class="form.payment_method === method.value ? 'border-[#171717] bg-[#FFFBE6]/95 shadow-sm' : 'border-[#ECE8DE] bg-white/85 hover:border-[#FFD900]'"
+                                class="huhu-3d-tile flex items-start gap-3 rounded-2xl border p-3.5 cursor-pointer"
                             >
                                 <input type="radio" name="payment_method" :value="method.value" x-model="form.payment_method" class="mt-0.5 text-[#171717] focus:ring-[#FFD900]" />
                                 <div>
@@ -327,22 +506,51 @@
                             </label>
                         </template>
                     </div>
+                    <div x-show="!['cash_on_delivery', 'mmqr'].includes(form.payment_method)" x-cloak class="rounded-2xl border border-[#FFD900] bg-[#FFFBE6] p-4 sm:p-5">
+                        <div class="flex flex-col sm:flex-row gap-4 sm:items-center">
+                            <div class="shrink-0 rounded-xl border border-[#171717] bg-white p-2 text-center">
+                                <svg aria-label="Demo payment QR code" role="img" viewBox="0 0 100 100" class="w-28 h-28">
+                                    <rect width="100" height="100" fill="white" />
+                                    <path fill="#171717" d="M4 4h30v30H4zm6 6v18h18V10zm3 3h12v12H13zM66 4h30v30H66zm6 6v18h18V10zm3 3h12v12H75zM4 66h30v30H4zm6 6v18h18V72zm3 3h12v12H13zM42 4h8v8h-8zm8 8h8v8h-8zm-8 8h8v8h-8zm8 8h8v8h-8zm-8 8h8v8h-8zm16 0h8v8h-8zm8 8h8v8h-8zm8-8h8v8h-8zm8 8h8v8h-8zm8-8h8v8h-8zM42 50h8v8h-8zm8 8h8v8h-8zm8-8h8v8h-8zm8 8h8v8h-8zm8 8h8v8h-8zm8-8h8v8h-8zM42 74h8v8h-8zm8 8h8v8h-8zm8-8h8v8h-8zm8 16h8v8h-8zm8-8h8v8h-8zm8 8h8v8h-8zm8-16h8v8h-8z" />
+                                </svg>
+                                <span class="block text-[9px] font-extrabold uppercase tracking-wider text-[#777]">Demo QR</span>
+                            </div>
+                            <div class="space-y-1 text-xs text-[#555]">
+                                <p class="font-extrabold text-[#171717]" x-text="'Simulated ' + (paymentMethods.find((method) => method.value === form.payment_method)?.label || 'QR') + ' payment'"></p>
+                                <p>This demo QR is illustrative only. No money is transferred or verified automatically.</p>
+                                <p>After your simulated transfer, enter its transaction ID and attach the payment receipt. The order stays pending until an admin reviews it.</p>
+                            </div>
+                        </div>
+                        <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label class="block text-xs font-bold text-[#171717]">Payment transaction ID
+                                <input type="text" x-model="form.payment_transaction_id" maxlength="150" autocomplete="off" placeholder="Enter transaction/reference ID" class="mt-1.5 w-full rounded-xl border border-[#D8D1BE] bg-white px-3 py-2.5 text-sm font-normal focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]" />
+                            </label>
+                            <label class="block text-xs font-bold text-[#171717]">Payment receipt
+                                <input x-ref="paymentReceipt" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" class="mt-1.5 block w-full rounded-xl border border-[#D8D1BE] bg-white px-3 py-2 text-xs font-normal file:mr-2 file:rounded-lg file:border-0 file:bg-[#171717] file:px-3 file:py-2 file:text-xs file:font-bold file:text-[#FFD900]" />
+                                <span class="mt-1 block text-[10px] font-normal text-[#777]">PNG, JPG, WebP, or PDF up to 5 MB</span>
+                            </label>
+                        </div>
+                    </div>
                 </section>
 
                 {{-- Step 3: Voucher & Order Note --}}
-                <section class="bg-white rounded-[26px] border border-[#ECE8DE] p-6 shadow-sm space-y-4">
+                <section
+                    onmousemove="window.huhu3dTilt(event)"
+                    onmouseleave="window.huhu3dReset(event)"
+                    class="huhu-3d-card huhu-3d-voucher rounded-[28px] border border-[#EAE0C5] p-6 space-y-4"
+                >
                     <div class="flex items-center justify-between gap-2">
                         <label for="co-voucher" class="block font-display font-bold text-lg text-[#171717]">3. Voucher Code (Optional)</label>
                         <a href="{{ route('customer.vouchers.index') }}" class="text-xs font-bold text-[#FF665F] hover:underline">My Wallet &rarr;</a>
                     </div>
                     <div class="flex gap-2">
-                        <input id="co-voucher" type="text" x-model="form.voucher_code" placeholder="Enter or pick a voucher code" class="flex-1 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-4 py-2.5 text-sm font-mono uppercase focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]" />
-                        <button type="button" @click="applyVoucher()" :disabled="voucherLoading || !form.voucher_code.trim()" class="rounded-2xl bg-[#171717] text-[#FFD900] px-4 py-2.5 text-xs font-bold disabled:opacity-50" x-text="voucherLoading ? 'Checking…' : 'Apply'"></button>
+                        <input id="co-voucher" type="text" x-model="form.voucher_code" placeholder="Enter or pick a voucher code" class="flex-1 rounded-2xl bg-white/90 border border-[#E6E2D8] px-4 py-2.5 text-sm font-mono uppercase focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]" />
+                        <button type="button" @click="applyVoucher()" :disabled="voucherLoading || !form.voucher_code.trim()" class="rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] px-5 py-2.5 text-xs font-extrabold shadow-xs transition-colors cursor-pointer disabled:cursor-not-allowed" x-text="voucherLoading ? 'Checking…' : 'Apply'"></button>
                         <button type="button" x-show="appliedVoucher" x-cloak @click="clearVoucher()" class="rounded-2xl border border-[#DCD6C8] bg-white px-3 py-2.5 text-xs font-bold text-[#171717]">Remove</button>
                     </div>
                     <div x-show="walletAvailable.length > 0" x-cloak class="flex flex-wrap gap-1.5">
                         <template x-for="w in walletAvailable" :key="w.claim_id">
-                            <button type="button" @click="form.voucher_code = w.voucher.code; applyVoucher()" class="rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-1 text-[11px] font-bold text-[#171717] hover:bg-[#FFD900]" x-text="w.voucher.code"></button>
+                            <button type="button" @click="form.voucher_code = w.voucher.code; applyVoucher()" class="rounded-full bg-white/90 border border-[#FFD900] px-3 py-1 text-[11px] font-bold text-[#171717] hover:bg-[#FFD900] transition-colors" x-text="w.voucher.code"></button>
                         </template>
                     </div>
                     <p x-show="voucherError" x-cloak class="text-xs font-bold text-[#D9382F]" x-text="voucherError"></p>
@@ -350,14 +558,22 @@
                 </section>
 
                 {{-- Step 4: Order Note --}}
-                <section class="bg-white rounded-[26px] border border-[#ECE8DE] p-6 shadow-sm space-y-3">
+                <section
+                    onmousemove="window.huhu3dTilt(event)"
+                    onmouseleave="window.huhu3dReset(event)"
+                    class="huhu-3d-card huhu-3d-note rounded-[28px] border border-[#EAE0C5] p-6 space-y-3"
+                >
                     <label for="co-note" class="block font-display font-bold text-lg text-[#171717]">4. Note for Kitchen / Rider (Optional)</label>
-                    <textarea id="co-note" rows="2" maxlength="500" x-model="form.customer_note" placeholder="Gate code, cutlery preference, call upon arrival..." class="w-full rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-4 py-3 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"></textarea>
+                    <textarea id="co-note" rows="2" maxlength="500" x-model="form.customer_note" placeholder="Gate code, cutlery preference, call upon arrival..." class="w-full rounded-2xl bg-white/90 border border-[#E6E2D8] px-4 py-3 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"></textarea>
                 </section>
             </div>
 
             {{-- Right Order Summary --}}
-            <aside class="lg:col-span-5 bg-white rounded-[26px] border border-[#ECE8DE] p-6 shadow-huhu-soft space-y-5 lg:sticky lg:top-24">
+            <aside
+                onmousemove="window.huhu3dTilt(event)"
+                onmouseleave="window.huhu3dReset(event)"
+                class="huhu-3d-card huhu-3d-summary lg:col-span-5 rounded-[28px] border border-[#FFD900]/85 p-6 space-y-5 lg:sticky lg:top-24"
+            >
                 <div>
                     <h2 class="font-display font-bold text-xl text-[#171717]">Order Summary</h2>
                     <p class="text-xs text-[#777777] mt-0.5" x-text="(cart?.restaurant?.name || '') + ' — ' + (cart?.branch?.name || '')"></p>
@@ -442,101 +658,146 @@
         <div
             x-show="otpModal.open"
             x-cloak
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
             role="dialog"
             aria-modal="true"
             aria-label="Verify Delivery Contact Phone"
             @keydown.escape.window="closePhoneOtpModal()"
-            class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#171717]/65 backdrop-blur-xs p-0 sm:p-4"
+            class="!mt-0 fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[#171717]/70 backdrop-blur-sm p-0 sm:p-4"
         >
-            <div @click.outside="closePhoneOtpModal()" class="w-full sm:max-w-md bg-white rounded-t-[28px] sm:rounded-[28px] border border-[#ECE8DE] shadow-huhu-card p-6 space-y-5">
-                <div class="flex items-start justify-between gap-3">
-                    <div class="flex items-start gap-3">
-                        <span class="w-10 h-10 rounded-2xl bg-[#FFD900] text-[#171717] inline-flex items-center justify-center shrink-0">
-                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>
-                            </svg>
-                        </span>
-                        <div>
-                            <h2 class="font-display font-bold text-xl text-[#171717]">Verify Delivery Phone</h2>
-                            <p class="mt-0.5 text-xs text-[#777777]">Confirm your delivery contact number via 6-digit SMS OTP.</p>
+            <div
+                x-show="otpModal.open"
+                x-transition:enter="transition ease-out duration-250"
+                x-transition:enter-start="opacity-0 translate-y-6 sm:translate-y-3 sm:scale-95"
+                x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+                x-transition:leave-end="opacity-0 translate-y-4 sm:scale-95"
+                @click.outside="closePhoneOtpModal()"
+                class="w-full sm:max-w-md overflow-hidden rounded-t-[32px] sm:rounded-[30px] border-2 border-[#FFD900]/80 bg-gradient-to-b from-white via-[#FFFDF7] to-[#FFF7D9] shadow-[0_8px_0_rgba(23,23,23,0.9),0_32px_64px_-16px_rgba(23,23,23,0.5)]"
+            >
+                {{-- Top Golden Gradient Header --}}
+                <div class="relative overflow-hidden bg-gradient-to-br from-[#FFE954] via-[#FFD900] to-[#FFC400] px-6 pt-6 pb-5 border-b border-[#171717]/10">
+                    <div class="pointer-events-none absolute -top-10 -right-10 w-32 h-32 rounded-full bg-white/30"></div>
+                    <div class="pointer-events-none absolute -bottom-12 left-8 w-28 h-28 rounded-full bg-[#FF665F]/15"></div>
+
+                    <div class="relative z-10 flex items-start justify-between gap-3">
+                        <div class="flex items-start gap-3.5">
+                            <span class="w-11 h-11 rounded-2xl bg-[#171717] text-[#FFD900] inline-flex items-center justify-center shrink-0 shadow-md">
+                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                                </svg>
+                            </span>
+                            <div>
+                                <span class="inline-flex items-center gap-1 rounded-full bg-[#171717]/10 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#171717]">
+                                    SMS Security Check
+                                </span>
+                                <h2 class="mt-1 font-display font-bold text-2xl text-[#171717] leading-tight">Verify Delivery Phone</h2>
+                                <p class="mt-0.5 text-xs font-medium text-[#171717]/75">Confirm your contact number with a 6-digit SMS OTP.</p>
+                            </div>
                         </div>
-                    </div>
 
-                    <button
-                        type="button"
-                        @click="closePhoneOtpModal()"
-                        aria-label="Close verification modal"
-                        class="w-8 h-8 rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] text-[#171717] inline-flex items-center justify-center shrink-0"
-                    >
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                        </svg>
-                    </button>
-                </div>
-
-                <div x-show="otpModal.notice" x-cloak role="status" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs font-bold text-emerald-800" x-text="otpModal.notice"></div>
-                <div x-show="otpModal.error" x-cloak role="alert" class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 px-3.5 py-2.5 text-xs font-bold text-[#D9382F]" x-text="otpModal.error"></div>
-
-                {{-- Step 1: Phone & Send OTP --}}
-                <div class="space-y-2">
-                    <label for="otp-phone-input" class="block text-xs font-bold uppercase tracking-wider text-[#777777]">Delivery Contact Phone</label>
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <input
-                            id="otp-phone-input"
-                            type="tel"
-                            x-model.trim="otpModal.phone"
-                            :readonly="addressMode === 'saved'"
-                            placeholder="09xxxxxxxxx"
-                            class="flex-1 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-4 py-2.5 text-sm font-semibold text-[#171717] focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900] read-only:bg-[#F5F3EE]"
-                        />
                         <button
                             type="button"
-                            @click="sendPhoneOtp()"
-                            :disabled="otpModal.sending || !otpModal.phone || otpModal.cooldown > 0"
-                            class="rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] disabled:opacity-50 text-[#FFD900] font-extrabold text-xs px-4 py-2.5 whitespace-nowrap transition-colors"
+                            @click="closePhoneOtpModal()"
+                            aria-label="Close verification modal"
+                            class="w-9 h-9 rounded-full bg-white/85 hover:bg-white border border-white text-[#171717] inline-flex items-center justify-center shrink-0 shadow-xs transition-all cursor-pointer"
                         >
-                            <span x-text="otpModal.sending ? 'Sending...' : (otpModal.cooldown > 0 ? ('Resend (' + otpModal.cooldown + 's)') : (otpModal.sent ? 'Resend Code' : 'Send OTP'))"></span>
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
                         </button>
                     </div>
                 </div>
 
-                {{-- Step 2: Enter 6-Digit SMS Code --}}
-                <div class="space-y-2 pt-2 border-t border-[#F2EFE7]">
-                    <label for="otp-code-input" class="block text-xs font-bold uppercase tracking-wider text-[#777777]">6-Digit Verification Code</label>
-                    <input
-                        id="otp-code-input"
-                        type="text"
-                        inputmode="numeric"
-                        autocomplete="one-time-code"
-                        maxlength="6"
-                        x-model="otpModal.code"
-                        @input="otpModal.code = otpModal.code.replace(/\D/g, '').slice(0, 6)"
-                        @keydown.enter.prevent="otpModal.code.length === 6 && verifyPhoneOtp()"
-                        placeholder="Enter 6-digit code"
-                        class="w-full rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-4 py-3 text-center font-mono font-bold text-lg tracking-[0.35em] text-[#171717] focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"
-                    />
-                    <p class="text-[11px] text-[#777777]">
-                        Verification remains valid for 30 minutes (and permanently verifies your selected saved address).
-                    </p>
-                </div>
+                {{-- Modal Body --}}
+                <div class="p-6 space-y-5">
+                    <div x-show="otpModal.notice" x-cloak role="status" class="flex items-start gap-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-bold text-emerald-800 shadow-xs">
+                        <svg class="w-4 h-4 shrink-0 text-emerald-600 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                        </svg>
+                        <span x-text="otpModal.notice"></span>
+                    </div>
 
-                <div class="flex flex-col-reverse sm:flex-row gap-2.5 pt-1">
-                    <button
-                        type="button"
-                        @click="closePhoneOtpModal()"
-                        :disabled="otpModal.verifying"
-                        class="flex-1 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] text-[#171717] font-bold text-sm py-3"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        type="button"
-                        @click="verifyPhoneOtp()"
-                        :disabled="otpModal.verifying || otpModal.code.length !== 6 || !otpModal.phone"
-                        class="flex-1 rounded-2xl bg-[#FFD900] hover:bg-[#FFC400] disabled:opacity-50 text-[#171717] font-extrabold text-sm py-3 shadow-huhu-btn transition-colors"
-                    >
-                        <span x-text="otpModal.verifying ? 'Verifying...' : (otpModal.retryOrderAfterVerify ? 'Verify & Place Order' : 'Verify Phone')"></span>
-                    </button>
+                    <div x-show="otpModal.error" x-cloak role="alert" class="flex items-start gap-2.5 rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/45 px-4 py-3 text-xs font-bold text-[#D9382F] shadow-xs">
+                        <svg class="w-4 h-4 shrink-0 text-[#FF665F] mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                        </svg>
+                        <span x-text="otpModal.error"></span>
+                    </div>
+
+                    {{-- Step 1: Phone & Send OTP --}}
+                    <div class="rounded-2xl bg-white/90 border border-[#ECE4CF] p-4 shadow-xs space-y-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-5 h-5 rounded-full bg-[#171717] text-[#FFD900] text-[10px] font-extrabold inline-flex items-center justify-center">1</span>
+                            <label for="otp-phone-input" class="block text-xs font-extrabold uppercase tracking-wider text-[#171717]">Delivery Contact Phone</label>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input
+                                id="otp-phone-input"
+                                type="tel"
+                                x-model.trim="otpModal.phone"
+                                :readonly="addressMode === 'saved'"
+                                placeholder="09xxxxxxxxx"
+                                class="flex-1 rounded-xl bg-[#FFFDF8] border border-[#E6E2D8] px-3.5 py-2.5 text-sm font-bold text-[#171717] focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900] read-only:bg-[#F5F2EA]"
+                            />
+                            <button
+                                type="button"
+                                @click="sendPhoneOtp()"
+                                :disabled="otpModal.sending || !otpModal.phone || otpModal.cooldown > 0"
+                                class="rounded-xl bg-[#171717] hover:bg-[#2a2a2a] disabled:opacity-50 text-[#FFD900] font-extrabold text-xs px-4 py-2.5 whitespace-nowrap shadow-xs transition-all cursor-pointer"
+                            >
+                                <span x-text="otpModal.sending ? 'Sending...' : (otpModal.cooldown > 0 ? ('Resend (' + otpModal.cooldown + 's)') : (otpModal.sent ? 'Resend Code' : 'Send OTP'))"></span>
+                            </button>
+                        </div>
+                    </div>
+
+                    {{-- Step 2: Enter 6-Digit SMS Code --}}
+                    <div class="rounded-2xl bg-white/90 border border-[#ECE4CF] p-4 shadow-xs space-y-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-5 h-5 rounded-full bg-[#FFD900] text-[#171717] text-[10px] font-extrabold inline-flex items-center justify-center">2</span>
+                            <label for="otp-code-input" class="block text-xs font-extrabold uppercase tracking-wider text-[#171717]">6-Digit Verification Code</label>
+                        </div>
+                        <input
+                            id="otp-code-input"
+                            type="text"
+                            inputmode="numeric"
+                            autocomplete="one-time-code"
+                            maxlength="6"
+                            x-model="otpModal.code"
+                            @input="otpModal.code = otpModal.code.replace(/\D/g, '').slice(0, 6)"
+                            @keydown.enter.prevent="otpModal.code.length === 6 && verifyPhoneOtp()"
+                            placeholder="• • • • • •"
+                            class="w-full rounded-xl bg-[#FFFBE6]/65 border-2 border-[#E6DFC8] px-4 py-3 text-center font-mono font-extrabold text-xl tracking-[0.45em] text-[#171717] placeholder-[#B8AE94] focus:border-[#171717] focus:bg-white focus:ring-2 focus:ring-[#FFD900] transition-all"
+                        />
+                        <p class="text-[11px] leading-relaxed text-[#777777]">
+                            Verification remains valid for 30 minutes (and permanently verifies your selected saved address).
+                        </p>
+                    </div>
+
+                    <div class="flex flex-col-reverse sm:flex-row gap-2.5 pt-1">
+                        <button
+                            type="button"
+                            @click="closePhoneOtpModal()"
+                            :disabled="otpModal.verifying"
+                            class="flex-1 rounded-2xl bg-white hover:bg-[#FFFDF8] border border-[#E6E2D8] hover:border-[#171717]/30 text-[#171717] font-bold text-sm py-3 transition-all cursor-pointer"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            @click="verifyPhoneOtp()"
+                            :disabled="otpModal.verifying || otpModal.code.length !== 6 || !otpModal.phone"
+                            class="flex-1 rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] disabled:opacity-45 text-[#FFD900] font-extrabold text-sm py-3 shadow-huhu-btn transition-all cursor-pointer"
+                        >
+                            <span x-text="otpModal.verifying ? 'Verifying...' : (otpModal.retryOrderAfterVerify ? 'Verify & Place Order' : 'Verify Phone')"></span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -593,10 +854,10 @@
                 paymentMethods: [
                     { value: 'cash_on_delivery', label: 'Cash on Delivery', desc: 'Pay cash directly to the HuHu rider.' },
                     { value: 'mmqr', label: 'MMQR (MyanMyanPay)', desc: 'Instant MMQR payment in MMK powered by myanmyanpay.' },
-                    { value: 'kbzpay', label: 'KBZPay', desc: 'Digital transfer verified by admin.' },
-                    { value: 'wavepay', label: 'WavePay', desc: 'Digital transfer verified by admin.' },
-                    { value: 'ayapay', label: 'AYA Pay', desc: 'Digital transfer verified by admin.' },
-                    { value: 'bank_transfer', label: 'Bank Transfer', desc: 'Direct bank transfer verified by admin.' },
+                    { value: 'kbzpay', label: 'KBZPay (Demo)', desc: 'Submit transaction ID and receipt for review.' },
+                    { value: 'wavepay', label: 'WavePay (Demo)', desc: 'Submit transaction ID and receipt for review.' },
+                    { value: 'ayapay', label: 'AYA Pay (Demo)', desc: 'Submit transaction ID and receipt for review.' },
+                    { value: 'bank_transfer', label: 'Bank Transfer (Demo)', desc: 'Submit transaction ID and receipt for review.' },
                 ],
 
                 mmpay: {
@@ -615,6 +876,7 @@
                     delivery_latitude: '',
                     delivery_longitude: '',
                     payment_method: 'cash_on_delivery',
+                    payment_transaction_id: '',
                     voucher_code: new URLSearchParams(window.location.search).get('voucher') || '',
                     customer_note: '',
                 },
@@ -930,8 +1192,20 @@
                                 payload.delivery_longitude = Number(this.form.delivery_longitude);
                             }
                         }
+                        let body = payload;
+                        if (!['cash_on_delivery', 'mmqr'].includes(this.form.payment_method)) {
+                            const receipt = this.$refs.paymentReceipt?.files?.[0];
+                            if (!this.form.payment_transaction_id.trim() || !receipt) {
+                                this.submitError = 'Enter the payment transaction ID and attach the receipt to continue.';
+                                return;
+                            }
+                            body = new FormData();
+                            Object.entries(payload).forEach(([key, value]) => body.append(key, value ?? ''));
+                            body.append('payment_transaction_id', this.form.payment_transaction_id.trim());
+                            body.append('payment_receipt', receipt);
+                        }
 
-                        const res = await window.axios.post(@js(route('orders.store')), payload, { headers });
+                        const res = await window.axios.post(@js(route('orders.store')), body, { headers });
                         this.placedOrder = res.data?.data || null;
                     } catch (err) {
                         const data = err?.response?.data || {};

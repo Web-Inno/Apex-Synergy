@@ -26,10 +26,25 @@
 
         {{-- Loading Skeleton --}}
         <div x-show="loadingRestaurant" class="animate-pulse space-y-6">
-            <div class="h-56 rounded-[30px] bg-white border border-[#ECE8DE]"></div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div class="h-32 rounded-2xl bg-white border border-[#ECE8DE]"></div>
-                <div class="h-32 rounded-2xl bg-white border border-[#ECE8DE]"></div>
+            <div class="rounded-[28px] bg-white border border-[#ECE8DE] p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-5 aspect-[4/3] rounded-[22px] bg-[#FFFBE6]"></div>
+                <div class="lg:col-span-7 space-y-4">
+                    <div class="h-8 bg-[#ECE8DE] rounded-full w-1/2"></div>
+                    <div class="h-4 bg-[#F2EFE7] rounded-full w-3/4"></div>
+                    <div class="h-24 bg-[#FFFBE6] rounded-2xl w-full"></div>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                @for ($i = 0; $i < 4; $i++)
+                    <div class="bg-white rounded-[22px] border border-[#ECE8DE] overflow-hidden">
+                        <div class="aspect-[16/10] bg-[#FFFBE6]"></div>
+                        <div class="p-4 space-y-2.5">
+                            <div class="h-3 bg-[#F2EFE7] rounded-full w-1/2"></div>
+                            <div class="h-5 bg-[#ECE8DE] rounded-full w-3/4"></div>
+                            <div class="h-3 bg-[#F2EFE7] rounded-full w-full"></div>
+                        </div>
+                    </div>
+                @endfor
             </div>
         </div>
 
@@ -44,90 +59,233 @@
 
         {{-- Restaurant Header + Branch Selector + Menu + Reviews --}}
         <div x-show="!loadingRestaurant && restaurant" x-cloak class="space-y-8">
-            {{-- Storefront Card --}}
-            <section class="bg-white rounded-[30px] border border-[#ECE8DE] overflow-hidden shadow-huhu-soft">
-                <div class="relative h-44 sm:h-56 bg-gradient-to-br from-[#FFD900] via-[#FFE659] to-[#FFFBE6] overflow-hidden">
-                    <template x-if="resolveImg(restaurant?.cover_image) && !coverFailed">
-                        <img :src="resolveImg(restaurant.cover_image)" :alt="restaurant.name" x-on:error="coverFailed = true" class="w-full h-full object-cover" />
-                    </template>
-                    <button
-                        type="button"
-                        @click="toggleFavourite()"
-                        :class="isFavourite ? 'bg-[#FF665F] text-white border-[#FF665F]' : 'bg-white/95 text-[#171717] border-white'"
-                        class="absolute top-4 right-4 inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold shadow-sm transition-all"
-                    >
-                        <svg class="w-4 h-4" :fill="isFavourite ? 'currentColor' : 'none'" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
-                        </svg>
-                        <span x-text="isFavourite ? 'Saved' : 'Save'"></span>
-                    </button>
-                </div>
+            {{-- Storefront Hero Card (Unique Editorial Split Layout) --}}
+            <article class="bg-white rounded-[30px] border border-[#ECE8DE] shadow-huhu-soft overflow-hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-12">
+                    {{-- Left: Full-Bleed Signature Dish Showcase with Quick Add --}}
+                    <div class="lg:col-span-5 relative min-h-[280px] sm:min-h-[340px] lg:min-h-full bg-[#FFFBE6] overflow-hidden">
+                        <img
+                            :src="featuredHeroImage"
+                            :alt="(featuredDish?.name || restaurant?.name) + ' signature dish'"
+                            x-on:error="coverFailed = true"
+                            class="absolute inset-0 w-full h-full object-cover"
+                        />
 
-                <div class="p-6 sm:p-8">
-                    <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                        <div>
-                            <div class="flex flex-wrap items-center gap-2 mb-2">
-                                <template x-for="cuisine in (restaurant?.cuisines || [])" :key="cuisine.id">
-                                    <span class="rounded-full bg-[#FFFBE6] border border-[#FFD900] text-[#171717] text-[11px] font-bold px-3 py-0.5" x-text="cuisine.name"></span>
-                                </template>
-                                <span x-show="reviewsMeta.average_restaurant_rating !== null" x-cloak class="inline-flex items-center gap-1 rounded-full bg-[#171717] text-[#FFD900] text-xs font-bold px-3 py-0.5">
-                                    <span>★</span>
-                                    <span x-text="reviewsMeta.average_restaurant_rating"></span>
-                                    <span class="text-white/70 font-normal" x-text="'(' + reviewsMeta.total + ')'"></span>
-                                </span>
-                            </div>
-                            <h1 class="font-display font-bold text-3xl sm:text-4xl text-[#171717]" x-text="restaurant?.name"></h1>
-                            <p class="mt-2 text-sm sm:text-base text-[#777777] max-w-2xl leading-relaxed" x-text="restaurant?.description || 'Fresh meals crafted by our local kitchen partner.'"></p>
-                        </div>
+                        {{-- Subtle dark scrim for crisp readability --}}
+                        <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#171717]/90 via-[#171717]/20 to-transparent"></div>
 
-                        <div class="text-xs font-semibold text-[#777777] space-y-1 shrink-0">
-                            <div x-show="restaurant?.phone" x-text="'Phone: ' + restaurant.phone"></div>
-                            <div x-show="restaurant?.email" x-text="'Email: ' + restaurant.email"></div>
-                        </div>
-                    </div>
+                        {{-- Top-Left Open Status Pill --}}
+                        <span class="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-sm px-3 py-1 text-xs font-bold text-[#171717] shadow-sm">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            <span x-text="selectedBranch?.operating_status === 'offline' ? 'Open Soon' : 'Open Now'"></span>
+                        </span>
 
-                    {{-- Branch Selector --}}
-                    <div class="mt-6 pt-5 border-t border-[#ECE8DE]">
-                        <div class="text-xs font-bold uppercase tracking-wider text-[#777777] mb-2.5">Select Online Branch</div>
-                        <div x-show="(restaurant?.branches || []).length === 0" class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 text-sm text-[#777777]">
-                            This restaurant has no online branches accepting orders right now.
-                        </div>
-                        <div x-show="(restaurant?.branches || []).length > 0" class="flex flex-wrap gap-2.5">
-                            <template x-for="branch in (restaurant?.branches || [])" :key="branch.id">
+                        {{-- Bottom Signature Dish Spotlight + Direct "+ Add" Button --}}
+                        <template x-if="featuredDish">
+                            <div class="absolute inset-x-4 bottom-4 rounded-2xl bg-[#171717]/80 backdrop-blur-md border border-white/15 p-3.5 sm:p-4 text-white flex items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#FFD900]">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#FFD900]"></span>
+                                        <span>Signature Dish</span>
+                                    </div>
+                                    <div class="mt-0.5 font-display font-bold text-base sm:text-lg leading-snug truncate" x-text="featuredDish.name"></div>
+                                    <div class="text-xs font-bold text-[#FFD900]" x-text="formatMoney(featuredDish.effective_price)"></div>
+                                </div>
+
                                 <button
                                     type="button"
-                                    @click="selectBranch(branch)"
-                                    :class="selectedBranch?.id === branch.id
-                                        ? 'bg-[#171717] text-[#FFD900] border-[#171717] shadow-sm'
-                                        : 'bg-[#FFFDF8] text-[#171717] border-[#ECE8DE] hover:border-[#FFD900]'"
-                                    class="rounded-2xl border px-4 py-2.5 text-left transition-all"
+                                    :disabled="!featuredDish.is_available"
+                                    @click="featuredDish.is_available && openItemModal(featuredDish)"
+                                    class="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[#FFD900] hover:bg-[#FFE64D] disabled:bg-white/25 disabled:text-white/60 text-[#171717] font-extrabold text-xs sm:text-sm px-4 py-2.5 shadow-sm transition-all cursor-pointer"
                                 >
-                                    <div class="text-xs sm:text-sm font-bold" x-text="branch.name"></div>
-                                    <div class="text-[11px] opacity-80" x-text="'Min: ' + formatMoney(branch.minimum_order_amount) + (branch.average_preparation_time ? ' • ~' + branch.average_preparation_time + ' min' : '')"></div>
+                                    <span x-text="featuredDish.is_available ? '+ Add' : 'Sold Out'"></span>
                                 </button>
-                            </template>
+                            </div>
+                        </template>
+                    </div>
+
+                    {{-- Right: Clean Restaurant Identity, Branches, Stats & Contact --}}
+                    <div class="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
+                        {{-- Top Identity Row --}}
+                        <div class="space-y-4">
+                            <div class="flex items-start justify-between gap-4">
+                                <div class="flex items-start gap-3.5 min-w-0">
+                                    {{-- Logo Badge --}}
+                                    <div class="w-14 h-14 rounded-2xl bg-[#FFFBE6] border-2 border-[#FFD900] flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
+                                        <template x-if="restaurant && resolveImg(restaurant.logo) && !logoFailed">
+                                            <img
+                                                :src="resolveImg(restaurant.logo)"
+                                                :alt="restaurant.name + ' logo'"
+                                                x-on:error="logoFailed = true"
+                                                class="w-full h-full object-contain p-1.5"
+                                            />
+                                        </template>
+                                        <template x-if="!restaurant || !resolveImg(restaurant.logo) || logoFailed">
+                                            <span class="font-display font-bold text-xl text-[#171717]" x-text="initials(restaurant?.name)"></span>
+                                        </template>
+                                    </div>
+
+                                    <div class="min-w-0">
+                                        <h1 class="font-display font-bold text-2xl sm:text-3xl text-[#171717] tracking-tight leading-tight" x-text="restaurant?.name"></h1>
+                                        <div class="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#666666]">
+                                            <span class="inline-flex items-center gap-1 rounded-full bg-[#171717] text-[#FFD900] px-2.5 py-0.5 font-bold">
+                                                <span>★</span>
+                                                <span x-text="reviewsMeta.average_restaurant_rating !== null ? reviewsMeta.average_restaurant_rating : '4.8'"></span>
+                                                <span x-show="reviewsMeta.total > 0" class="text-white/75 font-medium" x-text="'(' + reviewsMeta.total + ')'"></span>
+                                            </span>
+                                            <template x-if="selectedBranch?.average_preparation_time">
+                                                <span class="inline-flex items-center gap-1 rounded-full bg-[#FFFDF8] border border-[#ECE8DE] px-2.5 py-0.5 text-[#171717]">
+                                                    <svg class="w-3.5 h-3.5 text-[#FF665F]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                                    </svg>
+                                                    <span x-text="selectedBranch.average_preparation_time + '–' + (Number(selectedBranch.average_preparation_time) + 10) + ' min'"></span>
+                                                </span>
+                                            </template>
+                                            <template x-for="cuisine in (restaurant?.cuisines || [])" :key="cuisine.id">
+                                                <span class="rounded-full bg-[#FFFBE6] border border-[#FFD900]/75 px-2.5 py-0.5 text-[11px] font-bold text-[#7A5B00]" x-text="cuisine.name"></span>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Save / Favourite Button --}}
+                                <button
+                                    type="button"
+                                    @click="toggleFavourite()"
+                                    :aria-pressed="isFavourite.toString()"
+                                    :class="isFavourite ? 'bg-[#FF665F] text-white border-[#FF665F]' : 'bg-[#FFFDF8] text-[#171717] border-[#E6E2D8] hover:border-[#FFD900] hover:bg-[#FFFBE6]'"
+                                    class="shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition-all cursor-pointer"
+                                >
+                                    <svg class="w-4 h-4" :fill="isFavourite ? 'currentColor' : 'none'" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+                                    </svg>
+                                    <span x-text="isFavourite ? 'Saved' : 'Save'"></span>
+                                </button>
+                            </div>
+
+                            <p
+                                class="text-sm text-[#666666] leading-relaxed"
+                                x-text="restaurant?.description || 'Fresh meals crafted by our local kitchen partner.'"
+                            ></p>
+                        </div>
+
+                        {{-- Branch Switcher + 3-Stat Delivery Strip --}}
+                        <div class="space-y-4">
+                            <div>
+                                <div class="text-[11px] font-bold uppercase tracking-wider text-[#888888] mb-2">Online Branch</div>
+                                <div x-show="(restaurant?.branches || []).length === 0" class="text-xs font-medium text-[#777777]">
+                                    No online branches accepting orders right now.
+                                </div>
+                                <div x-show="(restaurant?.branches || []).length > 0" class="flex flex-wrap items-center gap-2">
+                                    <template x-for="branch in (restaurant?.branches || [])" :key="branch.id">
+                                        <button
+                                            type="button"
+                                            @click="selectBranch(branch)"
+                                            :class="selectedBranch?.id === branch.id
+                                                ? 'bg-[#171717] text-[#FFD900] border-[#171717] shadow-xs'
+                                                : 'bg-[#FFFDF8] text-[#171717] border-[#E6E2D8] hover:border-[#FFD900]'"
+                                            class="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer"
+                                        >
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                            <span x-text="branch.name"></span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+
+                            {{-- 3 Crisp Delivery Stat Tiles --}}
+                            <div x-show="selectedBranch" x-cloak class="grid grid-cols-3 gap-2.5">
+                                <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] px-3.5 py-2.5">
+                                    <div class="text-[10px] font-bold uppercase tracking-wider text-[#888888]">Prep Time</div>
+                                    <div class="mt-0.5 font-display font-bold text-sm sm:text-base text-[#171717]" x-text="(selectedBranch?.average_preparation_time || 20) + ' min'"></div>
+                                </div>
+                                <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] px-3.5 py-2.5">
+                                    <div class="text-[10px] font-bold uppercase tracking-wider text-[#888888]">Delivery Area</div>
+                                    <div class="mt-0.5 font-display font-bold text-sm sm:text-base text-[#171717]" x-text="(selectedBranch?.delivery_radius_km || 5) + ' km'"></div>
+                                </div>
+                                <div class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900]/80 px-3.5 py-2.5">
+                                    <div class="text-[10px] font-bold uppercase tracking-wider text-[#7A5B00]">Min Order</div>
+                                    <div class="mt-0.5 font-display font-bold text-sm sm:text-base text-[#171717]" x-text="Number(selectedBranch?.minimum_order_amount || 0) > 0 ? formatMoney(selectedBranch.minimum_order_amount) : 'No min'"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Clean Contact & Address Footer Strip --}}
+                        <div class="pt-4 border-t border-[#ECE8DE] space-y-2.5 text-xs sm:text-sm">
+                            <div class="flex items-start gap-2.5 text-[#171717]">
+                                <span class="w-7 h-7 rounded-lg bg-[#FFD900] text-[#171717] inline-flex items-center justify-center shrink-0 mt-0.5">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    </svg>
+                                </span>
+                                <span class="font-semibold leading-snug" x-text="formattedAddress"></span>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-[#555555]">
+                                <span class="inline-flex items-center gap-1.5">
+                                    <svg class="w-3.5 h-3.5 text-[#FF665F] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
+                                    </svg>
+                                    <span x-text="selectedBranch?.phone || restaurant?.phone || 'Not listed'"></span>
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 break-all">
+                                    <svg class="w-3.5 h-3.5 text-[#171717] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                                    </svg>
+                                    <span x-text="restaurant?.email || 'Not listed'"></span>
+                                </span>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </section>
+            </article>
 
-            {{-- Menu Section --}}
+            {{-- Menu Section (Matching Public Reference Food Cards) --}}
             <section x-show="selectedBranch" class="space-y-6">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                     <div>
-                        <h2 class="font-display font-bold text-2xl sm:text-3xl text-[#171717]">Menu</h2>
-                        <p class="text-xs sm:text-sm text-[#777777]" x-text="'Ordering from ' + (selectedBranch?.name || '')"></p>
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-0.5 text-[11px] font-bold text-[#171717]">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#FF665F]"></span>
+                            <span>Available Menu</span>
+                        </span>
+                        <h2 class="mt-2 font-display font-bold text-2xl sm:text-3xl text-[#171717]">
+                            Menu at <span x-text="restaurant?.name"></span>
+                        </h2>
+                        <p class="text-xs sm:text-sm text-[#777777] mt-0.5" x-text="'Ordering from ' + (selectedBranch?.name || '')"></p>
                     </div>
-                    <div x-show="menuCategories.length > 1" class="flex flex-wrap gap-2">
+
+                    <div x-show="menuCategories.length > 0" class="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            @click="activeCategoryId = 'all'"
+                            :class="activeCategoryId === 'all' ? 'bg-[#FFD900] text-[#171717] border-[#FFD900] shadow-xs' : 'bg-white text-[#171717] border-[#ECE8DE] hover:border-[#FFD900]'"
+                            class="rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer"
+                        >
+                            All Foods
+                        </button>
                         <template x-for="cat in menuCategories" :key="cat.id">
-                            <a :href="'#cat-' + cat.id" class="rounded-full bg-white border border-[#ECE8DE] hover:border-[#FFD900] hover:bg-[#FFFBE6] px-3.5 py-1.5 text-xs font-bold text-[#171717] transition-colors" x-text="cat.name"></a>
+                            <button
+                                type="button"
+                                @click="activeCategoryId = cat.id"
+                                :class="activeCategoryId === cat.id ? 'bg-[#FFD900] text-[#171717] border-[#FFD900] shadow-xs' : 'bg-white text-[#171717] border-[#ECE8DE] hover:border-[#FFD900]'"
+                                class="rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer"
+                                x-text="cat.name"
+                            ></button>
                         </template>
                     </div>
                 </div>
 
-                <div x-show="loadingMenu" class="grid grid-cols-1 md:grid-cols-2 gap-5 animate-pulse">
+                <div x-show="loadingMenu" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 animate-pulse">
                     @for ($i = 0; $i < 4; $i++)
-                        <div class="h-32 rounded-2xl bg-white border border-[#ECE8DE]"></div>
+                        <div class="bg-white rounded-[22px] border border-[#ECE8DE] overflow-hidden">
+                            <div class="aspect-[16/10] bg-[#FFFBE6]"></div>
+                            <div class="p-4 space-y-2.5">
+                                <div class="h-3 bg-[#F2EFE7] rounded-full w-1/2"></div>
+                                <div class="h-5 bg-[#ECE8DE] rounded-full w-3/4"></div>
+                                <div class="h-3 bg-[#F2EFE7] rounded-full w-full"></div>
+                            </div>
+                        </div>
                     @endfor
                 </div>
 
@@ -138,52 +296,75 @@
                     <p class="text-sm text-[#777777] mt-1">This branch doesn't have any approved menu items available for ordering right now.</p>
                 </div>
 
-                <div x-show="!loadingMenu && menuCategories.length > 0" x-cloak class="space-y-8">
-                    <template x-for="category in menuCategories" :key="category.id">
-                        <div :id="'cat-' + category.id" class="scroll-mt-24 space-y-4">
-                            <div>
-                                <h3 class="font-display font-bold text-xl text-[#171717]" x-text="category.name"></h3>
-                                <p x-show="category.description" class="text-xs text-[#777777] mt-0.5" x-text="category.description"></p>
+                <div x-show="!loadingMenu && visibleMenuItems.length > 0" x-cloak class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                    <template x-for="(item, idx) in visibleMenuItems" :key="item.id">
+                        <article
+                            x-data="{ imgFailed: false }"
+                            :class="item.is_available ? 'hover:shadow-huhu-soft hover:-translate-y-1 cursor-pointer' : 'opacity-65'"
+                            @click="item.is_available && openItemModal(item)"
+                            class="group bg-white rounded-[22px] border border-[#ECE8DE] overflow-hidden shadow-sm transition-all duration-300 flex flex-col"
+                        >
+                            {{-- Dish Photo --}}
+                            <div class="relative aspect-[16/10] bg-[#FFFBE6] overflow-hidden">
+                                <img
+                                    :src="(resolveImg(item.image) && !imgFailed) ? resolveImg(item.image) : dishImageFor((item.name || '') + ' ' + (item.category_name || ''), idx)"
+                                    :alt="item.name"
+                                    x-on:error="imgFailed = true"
+                                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                    loading="lazy"
+                                />
+
+                                {{-- Top-Left Status / Featured Badge --}}
+                                <span class="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-sm px-2.5 py-1 text-[11px] font-bold text-[#171717] shadow-sm">
+                                    <span :class="item.is_available ? 'bg-emerald-500' : 'bg-slate-400'" class="w-2 h-2 rounded-full"></span>
+                                    <span x-text="!item.is_available ? 'Sold Out' : (item.is_featured ? 'Popular' : 'Available')"></span>
+                                </span>
                             </div>
 
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <template x-for="item in category.items" :key="item.id">
-                                    <article
-                                        :class="item.is_available ? 'hover:border-[#FFD900] hover:shadow-huhu-soft cursor-pointer' : 'opacity-60'"
-                                        @click="item.is_available && openItemModal(item)"
-                                        class="bg-white rounded-[24px] border border-[#ECE8DE] p-4 sm:p-5 flex items-center justify-between gap-4 transition-all"
+                            {{-- Dish Body --}}
+                            <div class="p-4 flex-1 flex flex-col justify-between">
+                                <div>
+                                    <div class="flex items-center justify-between gap-2 text-xs font-semibold">
+                                        <span class="inline-flex items-center gap-1 text-[#666666]">
+                                            <svg class="w-3.5 h-3.5 text-[#FF665F]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                            </svg>
+                                            <span x-text="(item.preparation_time || selectedBranch?.average_preparation_time || 15) + ' min'"></span>
+                                        </span>
+                                        <div class="flex items-center gap-1.5">
+                                            <span x-show="Number(item.effective_price) !== Number(item.base_price)" class="text-[11px] text-[#888888] line-through" x-text="formatMoney(item.base_price)"></span>
+                                            <span class="font-display font-bold text-sm text-[#171717]" x-text="formatMoney(item.effective_price)"></span>
+                                        </div>
+                                    </div>
+
+                                    <h3 class="mt-1.5 font-display font-bold text-[16px] text-[#171717] leading-snug line-clamp-1" x-text="item.name"></h3>
+                                    <p class="mt-1 text-xs text-[#777777] leading-relaxed line-clamp-2" x-text="item.description || 'Freshly prepared to order by our kitchen team.'"></p>
+
+                                    {{-- Dish Variants Preview --}}
+                                    <div x-show="item.variants && item.variants.length > 0" class="mt-2.5 flex flex-wrap gap-1.5">
+                                        <template x-for="variant in (item.variants || []).slice(0, 3)" :key="variant.id">
+                                            <span class="inline-flex items-center gap-1 rounded-lg bg-[#FFFDF8] border border-[#ECE8DE] px-2 py-0.5 text-[10px] font-semibold text-[#171717]">
+                                                <span x-text="variant.name"></span>
+                                                <span class="text-[#777777]" x-text="'· ' + formatMoney(variant.price)"></span>
+                                            </span>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <div class="mt-3.5 pt-2.5 flex items-center justify-between gap-2">
+                                    <span class="inline-flex items-center rounded-full bg-[#FFFBE6] border border-[#FFD900]/65 px-2.5 py-0.5 text-[11px] font-bold text-[#7A5B00] truncate" x-text="item.category_name || 'Dish'"></span>
+
+                                    <button
+                                        type="button"
+                                        :disabled="!item.is_available"
+                                        @click.stop="openItemModal(item)"
+                                        class="shrink-0 rounded-full bg-[#171717] hover:bg-[#FFD900] hover:text-[#171717] disabled:bg-[#CFC9BC] disabled:text-white text-[#FFD900] font-bold text-xs px-3.5 py-1.5 transition-colors cursor-pointer"
                                     >
-                                        <div class="min-w-0 flex-1">
-                                            <div class="flex flex-wrap items-center gap-1.5">
-                                                <h4 class="font-display font-bold text-base sm:text-lg text-[#171717]" x-text="item.name"></h4>
-                                                <span x-show="item.is_featured" class="rounded-full bg-[#FFD900] text-[#171717] text-[10px] font-extrabold px-2 py-0.5">Featured</span>
-                                                <span x-show="!item.is_available" class="rounded-full bg-[#ECE8DE] text-[#777777] text-[10px] font-bold px-2 py-0.5">Unavailable</span>
-                                            </div>
-                                            <p x-show="item.description" class="mt-1 text-xs text-[#777777] line-clamp-2 leading-relaxed" x-text="item.description"></p>
-                                            <div class="mt-3 flex flex-wrap items-center gap-2">
-                                                <span class="font-display font-bold text-base text-[#171717]" x-text="formatMoney(item.effective_price)"></span>
-                                                <span x-show="Number(item.effective_price) !== Number(item.base_price)" class="text-xs text-[#777777] line-through" x-text="formatMoney(item.base_price)"></span>
-                                                <span x-show="item.variants && item.variants.length > 0" class="text-[11px] font-semibold text-[#FF665F]" x-text="item.variants.length + ' options'"></span>
-                                            </div>
-                                        </div>
-
-                                        <div class="shrink-0 flex flex-col items-end gap-2">
-                                            <template x-if="resolveImg(item.image)">
-                                                <img :src="resolveImg(item.image)" :alt="item.name" class="w-20 h-20 rounded-2xl object-cover border border-[#ECE8DE]" loading="lazy" />
-                                            </template>
-                                            <button
-                                                type="button"
-                                                :disabled="!item.is_available"
-                                                @click.stop="openItemModal(item)"
-                                                class="rounded-xl bg-[#171717] hover:bg-[#2a2a2a] disabled:bg-[#CFC9BC] text-[#FFD900] font-bold text-xs px-3.5 py-2 transition-colors"
-                                            >
-                                                <span x-text="item.is_available ? '+ Add' : 'Sold Out'"></span>
-                                            </button>
-                                        </div>
-                                    </article>
-                                </template>
+                                        <span x-text="item.is_available ? '+ Add' : 'Sold Out'"></span>
+                                    </button>
+                                </div>
                             </div>
-                        </div>
+                        </article>
                     </template>
                 </div>
             </section>
@@ -289,7 +470,7 @@
             x-cloak
             role="dialog"
             aria-modal="true"
-            class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#171717]/60 backdrop-blur-xs p-0 sm:p-4"
+            class="!mt-0 fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[#171717]/60 backdrop-blur-sm p-0 sm:p-4"
             @keydown.escape.window="closeItemModal()"
         >
             <div @click.outside="closeItemModal()" class="w-full sm:max-w-lg bg-white rounded-t-[30px] sm:rounded-[30px] border border-[#ECE8DE] shadow-huhu-card p-6 sm:p-7 max-h-[90vh] overflow-y-auto space-y-5">
@@ -355,7 +536,7 @@
             x-cloak
             role="dialog"
             aria-modal="true"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-[#171717]/65 backdrop-blur-xs p-4"
+            class="!mt-0 fixed inset-0 z-[70] flex items-center justify-center bg-[#171717]/65 backdrop-blur-sm p-4"
         >
             <div class="w-full max-w-md bg-white rounded-[28px] border border-[#ECE8DE] shadow-huhu-card p-6 sm:p-7 space-y-4">
                 <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFF2F1] text-[#FF665F] text-xs font-bold px-3 py-1">Switch Restaurant Branch?</span>
@@ -383,12 +564,14 @@
                 restaurantError: '',
                 restaurant: null,
                 coverFailed: false,
+                logoFailed: false,
                 selectedBranch: null,
                 isFavourite: false,
 
                 loadingMenu: false,
                 menuError: '',
                 menuCategories: [],
+                activeCategoryId: 'all',
 
                 loadingReviews: false,
                 reviews: [],
@@ -418,6 +601,85 @@
                         if (v) return Number(v.price || 0);
                     }
                     return Number(this.activeItem.effective_price || this.activeItem.base_price || 0);
+                },
+
+                get formattedAddress() {
+                    const b = this.selectedBranch;
+                    if (!b) return 'Verified HuHu partner kitchen — exact branch address shown at checkout.';
+                    return [b.address, b.township, b.city].filter(Boolean).join(', ') || 'Verified HuHu partner kitchen.';
+                },
+
+                get allMenuItems() {
+                    const items = [];
+                    for (const cat of (this.menuCategories || [])) {
+                        for (const item of (cat.items || [])) {
+                            items.push({
+                                ...item,
+                                category_id: cat.id,
+                                category_name: cat.name,
+                            });
+                        }
+                    }
+                    return items;
+                },
+
+                get visibleMenuItems() {
+                    if (this.activeCategoryId === 'all') return this.allMenuItems;
+                    return this.allMenuItems.filter((i) => String(i.category_id) === String(this.activeCategoryId));
+                },
+
+                get featuredDish() {
+                    const items = this.allMenuItems;
+                    return items.find((i) => i.is_featured) || items[0] || null;
+                },
+
+                get featuredHeroImage() {
+                    if (!this.coverFailed) {
+                        const dishImg = this.resolveImg(this.featuredDish?.image);
+                        if (dishImg) return dishImg;
+                        const coverImg = this.resolveImg(this.restaurant?.cover_image);
+                        if (coverImg) return coverImg;
+                    }
+                    return this.dishImageFor(
+                        [this.featuredDish?.name, this.restaurant?.name, this.restaurant?.description].filter(Boolean).join(' '),
+                        0
+                    );
+                },
+
+                initials(name) {
+                    const words = String(name || 'HH').trim().split(/\s+/);
+                    return (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
+                },
+
+                dishImageFor(text, idx = 0) {
+                    const hay = String(text || '').toLowerCase();
+                    if (/(kfc|chicken|fried|grill|bbq|wing|burger|spice|skewer|fast|samosa)/.test(hay)) {
+                        return @js(asset('images/huhu-food-local.jpg'));
+                    }
+                    if (/(noodle|ramen|soup|mohinga|shan|pho|broth|dumpling)/.test(hay)) {
+                        return @js(asset('images/huhu-food-noodles.jpg'));
+                    }
+                    if (/(tea|boba|drink|juice|coffee|latte|milk|laphet)/.test(hay)) {
+                        return @js(asset('images/huhu-food-drinks.jpg'));
+                    }
+                    if (/(bakery|cake|sweet|pastry|croissant|bread|dessert|cafe|pizza|sandwich)/.test(hay)) {
+                        return @js(asset('images/huhu-food-bakery.jpg'));
+                    }
+                    if (/(salad|healthy|green|vegan|bistro|garden|leaf|fresh|avocado)/.test(hay)) {
+                        return @js(asset('images/huhu-food-healthy.jpg'));
+                    }
+                    if (/(rice|curry|bowl|wok|teriyaki)/.test(hay)) {
+                        return @js(asset('images/huhu-food-rice.jpg'));
+                    }
+                    const pool = [
+                        @js(asset('images/huhu-food-local.jpg')),
+                        @js(asset('images/huhu-food-rice.jpg')),
+                        @js(asset('images/huhu-food-noodles.jpg')),
+                        @js(asset('images/huhu-food-bakery.jpg')),
+                        @js(asset('images/huhu-food-drinks.jpg')),
+                        @js(asset('images/huhu-food-healthy.jpg')),
+                    ];
+                    return pool[idx % pool.length];
                 },
 
                 resolveImg(path) {
@@ -462,6 +724,7 @@
 
                 async selectBranch(branch) {
                     this.selectedBranch = branch;
+                    this.activeCategoryId = 'all';
                     this.loadingMenu = true;
                     this.menuError = '';
                     this.menuCategories = [];

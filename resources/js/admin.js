@@ -3983,6 +3983,10 @@ export function adminSettlements(config = {}) {
 
         async processSettlement(item, status) {
             if (!this.canManage) return;
+            if (status === 'processed' && item.settlement_type === 'biker_payout') {
+                window.location.href = `/admin/settlements/${item.id}`;
+                return;
+            }
 
             await this.mutate(
                 `settlement-${item.id}`,
@@ -4015,6 +4019,7 @@ export function adminSettlementShow(config = {}) {
         endpoint: config.endpoint,
         processUrl: config.processUrl,
         payoutAccountsUrl: config.payoutAccountsUrl || '',
+        receiptUrl: config.receiptUrl,
         loading: true,
         loadError: '',
         settlement: null,
@@ -4075,21 +4080,33 @@ export function adminSettlementShow(config = {}) {
             this.actionErrors = {};
 
             try {
-                if (status === 'processed' && (this.payoutAccountId || this.externalReference || this.receiptFile)) {
-                    const fd = new FormData();
-                    fd.append('_method', 'PATCH');
-                    fd.append('status', status);
-                    if (this.payoutAccountId) fd.append('payout_account_id', this.payoutAccountId);
-                    if (this.externalReference) fd.append('external_transaction_reference', this.externalReference);
-                    if (this.receiptFile) fd.append('transfer_receipt', this.receiptFile);
 
-                    await window.axios.post(this.processUrl, fd, {
-                        headers: {
-                            Accept: 'application/json',
-                            'X-Requested-With': 'XMLHttpRequest',
-                            'X-CSRF-TOKEN': csrfToken(),
-                        },
-                    });
+                               if (status === 'processed') {
+                    const bikerReceiptFile = this.$refs.receipt?.files?.[0] || null;
+
+                    if (this.settlement?.settlement_type === 'biker_payout' && !bikerReceiptFile && !this.receiptFile) {
+                        throw new Error('Attach the payment receipt before marking this rider payout processed.');
+                    }
+
+                    if (this.payoutAccountId || this.externalReference || this.receiptFile || bikerReceiptFile) {
+                        const fd = new FormData();
+                        fd.append('_method', 'PATCH');
+                        fd.append('status', status);
+                        if (this.payoutAccountId) fd.append('payout_account_id', this.payoutAccountId);
+                        if (this.externalReference) fd.append('external_transaction_reference', this.externalReference);
+                        if (this.receiptFile) fd.append('transfer_receipt', this.receiptFile);
+                        if (bikerReceiptFile) fd.append('receipt', bikerReceiptFile);
+
+                        await window.axios.post(this.processUrl, fd, {
+                            headers: {
+                                Accept: 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-CSRF-TOKEN': csrfToken(),
+                            },
+                        });
+                    } else {
+                        await adminHttp.patch(this.processUrl, { status });
+                    }
                 } else {
                     await adminHttp.patch(this.processUrl, { status });
                 }

@@ -67,6 +67,8 @@ class Settlement extends Model
         'notes',
         'failure_reason',
         'cancellation_reason',
+        'receipt_path',
+        'receipt_original_name',
     ];
 
     protected function casts(): array

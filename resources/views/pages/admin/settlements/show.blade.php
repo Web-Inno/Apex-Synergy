@@ -8,6 +8,7 @@
             'endpoint' => route('admin.settlements.show', ['settlement' => $settlementId]),
             'processUrl' => route('admin.settlements.process', ['settlement' => $settlementId]),
             'payoutAccountsUrl' => route('admin.settlements.payout-accounts', ['settlement' => $settlementId]),
+            'receiptUrl' => route('admin.settlements.receipt', ['settlement' => $settlementId]),
         ]))"
         class="space-y-6"
     >
@@ -63,8 +64,11 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Transfer Receipt (Optional JPG/PNG/PDF)</label>
-                        <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" @change="receiptFile = $event.target.files[0] || null" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-1.5 text-xs" />
+                        <label class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">
+                            Transfer Receipt
+                            <span x-text="settlement?.settlement_type === 'biker_payout' ? '(Required for biker payout — JPG/PNG/PDF)' : '(Optional JPG/PNG/PDF)'"></span>
+                        </label>
+                        <input x-ref="receipt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" @change="receiptFile = $event.target.files[0] || null" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-1.5 text-xs" />
                     </div>
 
                     <div class="flex gap-2">
@@ -73,6 +77,8 @@
                     </div>
                 </div>
             @endif
+            <div x-show="settlement?.period_start" class="text-xs text-[#555]">Period: <span x-text="settlement?.period_start"></span> — <span x-text="settlement?.period_end"></span></div>
+            <span x-show="settlement?.receipt_path" x-cloak class="text-xs text-emerald-700">Receipt attached: <span x-text="settlement?.receipt_original_name"></span></span>
         </div>
     </div>
 </x-admin-layout>

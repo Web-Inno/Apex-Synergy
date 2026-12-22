@@ -1,11 +1,13 @@
 @php
     $menuIndexUrl = route('restaurant.pages.menu.index');
     $menuShowUrl = route('restaurant.pages.menu.show', $menuItem);
+    $itemUpdateUrl = route('restaurant.menu-items.update', $menuItem);
     $initialVariants = $menuItem->variants->map(fn ($v) => [
         'name' => $v->name,
         'price' => (float) $v->price,
         'is_available' => (bool) $v->is_available,
     ])->values();
+    $currentImageUrl = $menuItem->image_url;
 @endphp
 
 <x-restaurant-layout title="Edit {{ $menuItem->name }} — HuHu Partner" active-nav="menu">
@@ -26,7 +28,7 @@
         {{-- Moderation Re-Review Notice for Approved Dishes --}}
         @if ($menuItem->moderation_status === 'approved')
             <div class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900] p-4 text-xs sm:text-sm text-[#171717]">
-                <strong class="font-bold">Moderation Policy Notice:</strong> Updating availability, featured status, or preparation time keeps this dish approved. Editing customer-visible fields (category, name, description, image, base price, or variants) will reset moderation status back to <strong>pending</strong> for admin re-review.
+                <strong class="font-bold">Moderation Policy Notice:</strong> Updating availability, featured status, or preparation time keeps this dish approved. Editing customer-visible fields (category, name, description, dish photo, base price, or variants) will reset moderation status back to <strong>pending</strong> for admin re-review.
             </div>
         @endif
 
@@ -69,9 +71,111 @@
                 </div>
             </div>
 
-            <div>
-                <label for="edit-mi-image" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Image URL or Storage Path</label>
-                <input id="edit-mi-image" type="text" maxlength="255" x-model="form.image" class="w-full rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-4 py-3 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]" />
+            {{-- Real Dish Photo Manager (Preview, Replace, Remove) --}}
+            <div class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <label for="edit-mi-image-file" class="block text-xs font-bold uppercase tracking-wider text-[#777777]">Dish Photo</label>
+                    <span class="text-[11px] font-semibold text-[#777777]">JPG, JPEG, PNG, WEBP &bull; Max 2MB</span>
+                </div>
+
+                <div class="rounded-2xl bg-[#FFFDF8] border-2 border-dashed border-[#DFD9CC] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+                    <template x-if="displayedImageUrl">
+                        <button
+                            type="button"
+                            @click="openLightbox(displayedImageUrl, form.name || 'Dish Photo')"
+                            class="group relative w-24 h-24 rounded-2xl overflow-hidden border border-[#ECE8DE] shrink-0 cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-[#FFD900]"
+                            title="Click to view photo"
+                        >
+                            <img :src="displayedImageUrl" alt="Dish photo preview" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-150" />
+                        </button>
+                    </template>
+                    <template x-if="!displayedImageUrl">
+                        <div class="w-24 h-24 rounded-2xl bg-white border border-[#ECE8DE] flex flex-col items-center justify-center text-[#999999] shrink-0">
+                            <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3.75 19.5h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5z"/>
+                            </svg>
+                            <span class="text-[10px] font-bold mt-1">No Photo</span>
+                        </div>
+                    </template>
+
+                    <div class="flex-1 min-w-0 space-y-2">
+                        <div class="text-sm font-bold text-[#171717] truncate">
+                            <template x-if="newImageFile">
+                                <span x-text="'New photo: ' + newImageFile.name"></span>
+                            </template>
+                            <template x-if="!newImageFile && removeImage">
+                                <span class="text-[#D9382F]">Photo will be removed when saved</span>
+                            </template>
+                            <template x-if="!newImageFile && !removeImage && originalImageUrl">
+                                <span>Current dish photo</span>
+                            </template>
+                            <template x-if="!newImageFile && !removeImage && !originalImageUrl">
+                                <span>No dish photo uploaded yet</span>
+                            </template>
+                        </div>
+
+                        <p class="text-xs text-[#777777]">
+                            <template x-if="newImageFile">
+                                <span x-text="formatFileSize(newImageFile.size) + ' • Replaces existing photo on save'"></span>
+                            </template>
+                            <template x-if="!newImageFile && removeImage">
+                                <span>Click "Undo Remove" if you want to keep the existing photo.</span>
+                            </template>
+                            <template x-if="!newImageFile && !removeImage">
+                                <span>Upload a new image to replace the dish photo, or remove the current photo.</span>
+                            </template>
+                        </p>
+
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <label for="edit-mi-image-file" class="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] px-4 py-2 text-xs font-extrabold transition-colors">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+                                </svg>
+                                <span x-text="displayedImageUrl ? 'Replace Photo' : 'Upload Photo'"></span>
+                            </label>
+                            <input
+                                id="edit-mi-image-file"
+                                x-ref="editImageInput"
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                                @change="onNewImageSelected($event)"
+                                class="sr-only"
+                            />
+
+                            <button
+                                x-show="newImageFile"
+                                x-cloak
+                                type="button"
+                                @click="clearNewImage()"
+                                class="rounded-xl bg-white border border-[#E6E2D8] hover:border-[#171717] px-3.5 py-2 text-xs font-bold text-[#171717]"
+                            >
+                                Cancel New Photo
+                            </button>
+
+                            <button
+                                x-show="!newImageFile && originalImageUrl && !removeImage"
+                                x-cloak
+                                type="button"
+                                @click="markRemoveImage()"
+                                class="rounded-xl bg-[#FFF2F1] text-[#D9382F] hover:bg-[#FF665F] hover:text-white px-3.5 py-2 text-xs font-bold transition-colors"
+                            >
+                                Remove Photo
+                            </button>
+
+                            <button
+                                x-show="!newImageFile && removeImage"
+                                x-cloak
+                                type="button"
+                                @click="removeImage = false"
+                                class="rounded-xl bg-[#FFFBE6] border border-[#FFD900] text-[#171717] px-3.5 py-2 text-xs font-bold"
+                            >
+                                Undo Remove
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <p x-show="fieldErrors.image" x-cloak class="text-xs font-bold text-[#D9382F]" x-text="fieldErrors.image"></p>
             </div>
 
             <div class="flex flex-wrap gap-6">
@@ -135,13 +239,18 @@
                 <button type="button" :disabled="saving" @click="confirmModerationOpen = false; saveNow()" class="rounded-2xl bg-[#171717] disabled:opacity-50 text-[#FFD900] font-bold text-sm px-5 py-2.5" x-text="saving ? 'Saving...' : 'Confirm & Save'"></button>
             </x-slot:footer>
         </x-restaurant-modal>
+
+        <x-restaurant-image-lightbox show="lightboxOpen" src="lightboxSrc" title="lightboxTitle" />
     </div>
 
     <script>
         window.huhuRestaurantMenuEdit = function () {
-            const headers = { Accept: 'application/json' };
-            const itemId = @js($menuItem->id);
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const headers = { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken };
+            const updateUrl = @js($itemUpdateUrl);
             const initialStatus = @js($menuItem->moderation_status);
+            const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+            const maxFileSizeBytes = 2 * 1024 * 1024;
             const original = {
                 menu_category_id: String(@js($menuItem->menu_category_id)),
                 name: @js($menuItem->name),
@@ -153,13 +262,16 @@
 
             return {
                 categories: [],
+                originalImageUrl: @js($currentImageUrl),
+                newImageFile: null,
+                newImagePreview: null,
+                removeImage: false,
                 form: {
                     menu_category_id: original.menu_category_id,
                     name: original.name,
                     description: original.description,
                     base_price: original.base_price,
                     preparation_time: @js($menuItem->preparation_time ?? ''),
-                    image: original.image,
                     is_available: Boolean(@js($menuItem->is_available)),
                     is_featured: Boolean(@js($menuItem->is_featured)),
                     variants: JSON.parse(original.variantsJson),
@@ -170,11 +282,83 @@
                 confirmModerationOpen: false,
                 toast: { show: false, type: 'success', message: '' },
 
+                lightboxOpen: false,
+                lightboxSrc: '',
+                lightboxTitle: '',
+
+                openLightbox(src, title) {
+                    if (!src) return;
+                    this.lightboxSrc = src;
+                    this.lightboxTitle = title || 'Dish Photo';
+                    this.lightboxOpen = true;
+                },
+
                 async init() {
                     try {
                         const res = await window.axios.get(@js(route('restaurant.menu-categories.index')), { headers });
                         this.categories = res.data?.data || [];
                     } catch (e) {}
+                },
+
+                get displayedImageUrl() {
+                    if (this.newImagePreview) return this.newImagePreview;
+                    if (this.removeImage) return null;
+                    return this.originalImageUrl || null;
+                },
+
+                onNewImageSelected(event) {
+                    this.fieldErrors.image = '';
+                    const file = event.target.files?.[0];
+                    if (!file) {
+                        this.clearNewImage();
+                        return;
+                    }
+
+                    if (!allowedTypes.includes(file.type)) {
+                        this.fieldErrors.image = 'The menu item photo must be a JPG, JPEG, PNG, or WEBP file.';
+                        this.clearNewImage(false);
+                        return;
+                    }
+
+                    if (file.size > maxFileSizeBytes) {
+                        this.fieldErrors.image = 'The menu item photo must not exceed 2MB.';
+                        this.clearNewImage(false);
+                        return;
+                    }
+
+                    if (this.newImagePreview) {
+                        URL.revokeObjectURL(this.newImagePreview);
+                    }
+                    this.newImageFile = file;
+                    this.newImagePreview = URL.createObjectURL(file);
+                    this.removeImage = false;
+                },
+
+                clearNewImage(clearError = true) {
+                    if (this.newImagePreview) {
+                        URL.revokeObjectURL(this.newImagePreview);
+                    }
+                    this.newImageFile = null;
+                    this.newImagePreview = null;
+                    if (clearError) this.fieldErrors.image = '';
+                    if (this.$refs.editImageInput) {
+                        this.$refs.editImageInput.value = '';
+                    }
+                },
+
+                markRemoveImage() {
+                    this.clearNewImage();
+                    this.removeImage = true;
+                },
+
+                formatFileSize(bytes) {
+                    if (!bytes) return '0 KB';
+                    if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
+                    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+                },
+
+                hasImageChanges() {
+                    return Boolean(this.newImageFile) || (this.removeImage && original.image !== '');
                 },
 
                 hasCustomerVisibleChanges() {
@@ -187,7 +371,7 @@
                         || this.form.name.trim() !== original.name
                         || this.form.description.trim() !== original.description
                         || Number(this.form.base_price) !== original.base_price
-                        || this.form.image.trim() !== original.image
+                        || this.hasImageChanges()
                         || JSON.stringify(normalizedVariants) !== original.variantsJson;
                 },
 
@@ -204,27 +388,53 @@
                     this.submitError = '';
                     this.fieldErrors = {};
 
-                    const payload = {
-                        preparation_time: this.form.preparation_time !== '' ? Number(this.form.preparation_time) : null,
-                        is_available: Boolean(this.form.is_available),
-                        is_featured: Boolean(this.form.is_featured),
-                    };
-
-                    if (this.hasCustomerVisibleChanges()) {
-                        payload.menu_category_id = Number(this.form.menu_category_id);
-                        payload.name = this.form.name.trim();
-                        payload.description = this.form.description.trim() || null;
-                        payload.base_price = Number(this.form.base_price);
-                        payload.image = this.form.image.trim() || null;
-                        payload.variants = this.form.variants.map((v) => ({
-                            name: v.name.trim(),
-                            price: Number(v.price),
-                            is_available: Boolean(v.is_available),
-                        }));
-                    }
-
                     try {
-                        await window.axios.patch(`/restaurant/menu-items/${itemId}`, payload, { headers });
+                        if (this.newImageFile) {
+                            const fd = new FormData();
+                            fd.append('_method', 'PATCH');
+                            if (this.form.preparation_time !== '' && this.form.preparation_time !== null) {
+                                fd.append('preparation_time', String(Number(this.form.preparation_time)));
+                            }
+                            fd.append('is_available', this.form.is_available ? '1' : '0');
+                            fd.append('is_featured', this.form.is_featured ? '1' : '0');
+                            fd.append('menu_category_id', String(Number(this.form.menu_category_id)));
+                            fd.append('name', this.form.name.trim());
+                            fd.append('description', this.form.description.trim());
+                            fd.append('base_price', String(Number(this.form.base_price)));
+                            fd.append('image', this.newImageFile);
+
+                            this.form.variants.forEach((v, idx) => {
+                                fd.append(`variants[${idx}][name]`, String(v.name || '').trim());
+                                fd.append(`variants[${idx}][price]`, String(Number(v.price || 0)));
+                                fd.append(`variants[${idx}][is_available]`, v.is_available ? '1' : '0');
+                            });
+
+                            await window.axios.post(updateUrl, fd, { headers });
+                        } else {
+                            const payload = {
+                                preparation_time: this.form.preparation_time !== '' ? Number(this.form.preparation_time) : null,
+                                is_available: Boolean(this.form.is_available),
+                                is_featured: Boolean(this.form.is_featured),
+                            };
+
+                            if (this.hasCustomerVisibleChanges()) {
+                                payload.menu_category_id = Number(this.form.menu_category_id);
+                                payload.name = this.form.name.trim();
+                                payload.description = this.form.description.trim() || null;
+                                payload.base_price = Number(this.form.base_price);
+                                if (this.removeImage) {
+                                    payload.remove_image = true;
+                                }
+                                payload.variants = this.form.variants.map((v) => ({
+                                    name: String(v.name || '').trim(),
+                                    price: Number(v.price || 0),
+                                    is_available: Boolean(v.is_available),
+                                }));
+                            }
+
+                            await window.axios.patch(updateUrl, payload, { headers });
+                        }
+
                         window.location.href = @js($menuShowUrl);
                     } catch (err) {
                         const errs = err?.response?.data?.errors || {};

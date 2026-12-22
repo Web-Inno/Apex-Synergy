@@ -79,6 +79,10 @@ class RiderAssignmentService
         return DB::transaction(function () use ($order): ?DeliveryRequest {
             $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
+            if (! $lockedOrder->isPaymentClearedForDispatch()) {
+                return null;
+            }
+
             if (Delivery::query()->where('order_id', $lockedOrder->id)->exists()) {
                 return null;
             }

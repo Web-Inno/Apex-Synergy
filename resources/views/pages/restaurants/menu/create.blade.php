@@ -30,7 +30,7 @@
                     <select id="mi-cat" required x-model="form.menu_category_id" class="w-full rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-4 py-3 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]">
                         <option value="">Select category...</option>
                         <template x-for="cat in categories" :key="cat.id">
-                            <option :value="cat.id" x-text="cat.name"></option>
+                            <option :value="String(cat.id)" x-text="cat.name"></option>
                         </template>
                     </select>
                     <p x-show="fieldErrors.menu_category_id" class="mt-1 text-xs font-bold text-[#D9382F]" x-text="fieldErrors.menu_category_id"></p>
@@ -63,11 +63,65 @@
                 </div>
             </div>
 
-            <div>
-                <label for="mi-image" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Image URL or Storage Path (Optional)</label>
-                <input id="mi-image" type="text" maxlength="255" x-model="form.image" placeholder="https://example.com/dish.jpg or menu/dish.jpg" class="w-full rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-4 py-3 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]" />
-                <p class="mt-1 text-xs text-[#777777]">Provide an image URL or path string supported by the existing menu API.</p>
-                <p x-show="fieldErrors.image" class="mt-1 text-xs font-bold text-[#D9382F]" x-text="fieldErrors.image"></p>
+            {{-- Real Dish Photo Upload --}}
+            <div class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <label for="mi-image-file" class="block text-xs font-bold uppercase tracking-wider text-[#777777]">Dish Photo (Optional)</label>
+                    <span class="text-[11px] font-semibold text-[#777777]">JPG, JPEG, PNG, WEBP &bull; Max 2MB</span>
+                </div>
+
+                <div class="rounded-2xl bg-[#FFFDF8] border-2 border-dashed border-[#DFD9CC] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+                    <template x-if="imagePreview">
+                        <button
+                            type="button"
+                            @click="openLightbox(imagePreview, form.name || imageFile?.name || 'Dish Photo')"
+                            class="group relative w-24 h-24 rounded-2xl overflow-hidden border border-[#ECE8DE] shrink-0 cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-[#FFD900]"
+                            title="Click to view photo"
+                        >
+                            <img :src="imagePreview" alt="Dish photo preview" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-150" />
+                        </button>
+                    </template>
+                    <template x-if="!imagePreview">
+                        <div class="w-24 h-24 rounded-2xl bg-white border border-[#ECE8DE] flex flex-col items-center justify-center text-[#999999] shrink-0">
+                            <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3.75 19.5h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5z"/>
+                            </svg>
+                            <span class="text-[10px] font-bold mt-1">Preview</span>
+                        </div>
+                    </template>
+
+                    <div class="flex-1 min-w-0 space-y-2">
+                        <div class="text-sm font-bold text-[#171717] truncate" x-text="imageFile ? imageFile.name : 'Upload a clear photo of your dish'"></div>
+                        <p class="text-xs text-[#777777]" x-text="imageFile ? ('Selected • ' + formatFileSize(imageFile.size)) : 'Photos help customers choose faster and speed up menu approval.'"></p>
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <label for="mi-image-file" class="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] px-4 py-2 text-xs font-extrabold transition-colors">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+                                </svg>
+                                <span x-text="imageFile ? 'Replace Selected Photo' : 'Choose Image File'"></span>
+                            </label>
+                            <input
+                                id="mi-image-file"
+                                x-ref="imageFileInput"
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                                @change="onImageSelected($event)"
+                                class="sr-only"
+                            />
+                            <button
+                                x-show="imageFile"
+                                x-cloak
+                                type="button"
+                                @click="clearImage()"
+                                class="rounded-xl bg-[#FFF2F1] text-[#D9382F] hover:bg-[#FF665F] hover:text-white px-3.5 py-2 text-xs font-bold transition-colors"
+                            >
+                                Remove Photo
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <p x-show="fieldErrors.image" x-cloak class="text-xs font-bold text-[#D9382F]" x-text="fieldErrors.image"></p>
             </div>
 
             <div class="flex flex-wrap gap-6">
@@ -118,12 +172,17 @@
                 <button type="submit" :disabled="submitting || categories.length === 0" class="rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] disabled:opacity-50 text-[#FFD900] font-bold text-sm px-6 py-3 shadow-huhu-btn transition-all" x-text="submitting ? 'Submitting...' : 'Submit Menu Item'"></button>
             </div>
         </form>
+
+        <x-restaurant-image-lightbox show="lightboxOpen" src="lightboxSrc" title="lightboxTitle" />
     </div>
 
     <script>
         window.huhuRestaurantMenuCreate = function () {
-            const headers = { Accept: 'application/json' };
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const headers = { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken };
             const showTemplate = @js($menuShowTemplate);
+            const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+            const maxFileSizeBytes = 2 * 1024 * 1024;
 
             return {
                 loadingCategories: true,
@@ -134,15 +193,27 @@
                     description: '',
                     base_price: '',
                     preparation_time: '',
-                    image: '',
                     is_available: true,
                     is_featured: false,
                     variants: [],
                 },
+                imageFile: null,
+                imagePreview: null,
                 submitting: false,
                 submitError: '',
                 fieldErrors: {},
                 toast: { show: false, type: 'success', message: '' },
+
+                lightboxOpen: false,
+                lightboxSrc: '',
+                lightboxTitle: '',
+
+                openLightbox(src, title) {
+                    if (!src) return;
+                    this.lightboxSrc = src;
+                    this.lightboxTitle = title || 'Dish Photo';
+                    this.lightboxOpen = true;
+                },
 
                 async init() {
                     try {
@@ -158,28 +229,81 @@
                     }
                 },
 
+                onImageSelected(event) {
+                    this.fieldErrors.image = '';
+                    const file = event.target.files?.[0];
+                    if (!file) {
+                        this.clearImage();
+                        return;
+                    }
+
+                    if (!allowedTypes.includes(file.type)) {
+                        this.fieldErrors.image = 'The menu item photo must be a JPG, JPEG, PNG, or WEBP file.';
+                        this.clearImage(false);
+                        return;
+                    }
+
+                    if (file.size > maxFileSizeBytes) {
+                        this.fieldErrors.image = 'The menu item photo must not exceed 2MB.';
+                        this.clearImage(false);
+                        return;
+                    }
+
+                    if (this.imagePreview) {
+                        URL.revokeObjectURL(this.imagePreview);
+                    }
+                    this.imageFile = file;
+                    this.imagePreview = URL.createObjectURL(file);
+                },
+
+                clearImage(clearError = true) {
+                    if (this.imagePreview) {
+                        URL.revokeObjectURL(this.imagePreview);
+                    }
+                    this.imageFile = null;
+                    this.imagePreview = null;
+                    if (clearError) this.fieldErrors.image = '';
+                    if (this.$refs.imageFileInput) {
+                        this.$refs.imageFileInput.value = '';
+                    }
+                },
+
+                formatFileSize(bytes) {
+                    if (!bytes) return '0 KB';
+                    if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
+                    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+                },
+
                 async submit() {
                     this.submitting = true;
                     this.submitError = '';
                     this.fieldErrors = {};
-                    const payload = {
-                        menu_category_id: Number(this.form.menu_category_id),
-                        name: this.form.name.trim(),
-                        description: this.form.description.trim() || null,
-                        base_price: Number(this.form.base_price),
-                        image: this.form.image.trim() || null,
-                        preparation_time: this.form.preparation_time !== '' ? Number(this.form.preparation_time) : null,
-                        is_available: Boolean(this.form.is_available),
-                        is_featured: Boolean(this.form.is_featured),
-                        variants: this.form.variants.map((v) => ({
-                            name: v.name.trim(),
-                            price: Number(v.price),
-                            is_available: Boolean(v.is_available),
-                        })),
-                    };
+
+                    const fd = new FormData();
+                    fd.append('menu_category_id', String(Number(this.form.menu_category_id)));
+                    fd.append('name', this.form.name.trim());
+                    if (this.form.description.trim() !== '') {
+                        fd.append('description', this.form.description.trim());
+                    }
+                    fd.append('base_price', String(Number(this.form.base_price)));
+                    if (this.form.preparation_time !== '' && this.form.preparation_time !== null) {
+                        fd.append('preparation_time', String(Number(this.form.preparation_time)));
+                    }
+                    fd.append('is_available', this.form.is_available ? '1' : '0');
+                    fd.append('is_featured', this.form.is_featured ? '1' : '0');
+
+                    if (this.imageFile) {
+                        fd.append('image', this.imageFile);
+                    }
+
+                    this.form.variants.forEach((v, idx) => {
+                        fd.append(`variants[${idx}][name]`, String(v.name || '').trim());
+                        fd.append(`variants[${idx}][price]`, String(Number(v.price || 0)));
+                        fd.append(`variants[${idx}][is_available]`, v.is_available ? '1' : '0');
+                    });
 
                     try {
-                        const res = await window.axios.post(@js(route('restaurant.menu-items.store')), payload, { headers });
+                        const res = await window.axios.post(@js(route('restaurant.menu-items.store')), fd, { headers });
                         const createdId = res.data?.data?.id;
                         this.toast = { show: true, type: 'success', message: 'Menu item submitted for moderation.' };
                         if (createdId) {

@@ -93,5 +93,23 @@ window.adminSubscriptionShow = adminSubscriptionShow;
 window.adminSubscriptions = adminSubscriptions;
 window.adminVouchers = adminVouchers;
 
+import {
+    adminBranchesPage,
+    adminFinancePanel,
+    adminGrowthHub,
+    adminRestaurantCommissionOverride,
+    adminTaxPanel,
+    huhuRestaurantEarningsHub,
+    huhuRestaurantGrowth,
+} from './admin-gap-modules';
+
+window.adminFinancePanel = adminFinancePanel;
+window.adminRestaurantCommissionOverride = adminRestaurantCommissionOverride;
+window.adminTaxPanel = adminTaxPanel;
+window.adminBranchesPage = adminBranchesPage;
+window.adminGrowthHub = adminGrowthHub;
+window.huhuRestaurantGrowth = huhuRestaurantGrowth;
+window.huhuRestaurantEarningsHub = huhuRestaurantEarningsHub;
+
 registerAdminUi(Alpine);
 Alpine.start();

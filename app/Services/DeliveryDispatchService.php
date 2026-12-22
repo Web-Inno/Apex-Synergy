@@ -68,6 +68,10 @@ class DeliveryDispatchService
                 return null;
             }
 
+            if (! $lockedOrder->isPaymentClearedForDispatch()) {
+                return null;
+            }
+
             if ($lockedOrder->delivery()->exists()) {
                 return null;
             }

@@ -36,7 +36,17 @@
                     <span>Edit Account Settings</span>
                 </a>
             </div>
+            @if ($partner && (! $partner->payout_method || ! $partner->payout_details))
+                <div class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FFD900] bg-[#FFD900]/10 px-4 py-3">
+                    <p class="text-xs sm:text-sm font-bold text-white">Set your payment information to receive your weekly rider salary.</p>
+                    <a href="#payment-information" class="rounded-xl bg-[#FFD900] px-3.5 py-2 text-xs font-extrabold text-[#171717] hover:bg-[#f2ce00]">Add Payment Info ↓</a>
+                </div>
+            @endif
         </section>
+
+        @if (session('status') === 'payout-details-updated')
+            <div role="status" class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs sm:text-sm font-bold text-emerald-800">Your weekly payout information has been saved.</div>
+        @endif
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {{-- Account Information --}}
@@ -128,5 +138,41 @@
                 @endif
             </section>
         </div>
+
+        @php($payoutIncomplete = ! $partner?->payout_method || ! $partner?->payout_details)
+        <section id="payment-information" class="scroll-mt-6 rounded-[26px] border p-6 shadow-sm space-y-4 {{ $payoutIncomplete ? 'bg-[#FFFBE6] border-[#FFD900]' : 'bg-white border-[#ECE8DE]' }}">
+            <div class="flex items-center justify-between gap-3">
+                <div>
+                    <h2 class="font-display font-bold text-lg text-[#171717]">Weekly Salary Payment Information</h2>
+                    <p class="text-xs text-[#777777]">Your saved payout method and details for weekly rider earnings.</p>
+                </div>
+                <a href="{{ route('rider.profile.edit') }}#payment-information" class="text-xs font-bold text-[#171717] underline">Update</a>
+            </div>
+            @if ($partner && $payoutIncomplete)
+                <p class="rounded-xl border border-[#FFD900] bg-white/70 p-3 text-xs font-bold text-[#171717]">Add your payout method and account or wallet details so your weekly salary can be sent.</p>
+            @endif
+            @if ($partner)
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                    <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-3.5">
+                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#777777]">Payout Method</p>
+                        <p class="mt-1 font-bold text-[#171717]">{{ $partner->payout_method ? ucwords(str_replace('_', ' ', $partner->payout_method)) : 'Not set' }}</p>
+                    </div>
+                    <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-3.5">
+                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#777777]">Account / Wallet Details</p>
+                        <p class="mt-1 font-bold text-[#171717] whitespace-pre-wrap">{{ $partner->payout_details ?: 'Not set' }}</p>
+                    </div>
+                </div>
+                @if ($partner->payout_qr_path)
+                    <div>
+                        <p class="mb-2 text-[10px] font-extrabold uppercase tracking-wider text-[#777777]">Payment QR</p>
+                        <img src="{{ route('delivery.payout-details.qr') }}" alt="Your saved payout QR code" class="max-h-64 rounded-2xl border border-[#ECE8DE] bg-white p-2" />
+                    </div>
+                @else
+                    <p class="text-xs text-[#777777]">No payment QR uploaded.</p>
+                @endif
+            @else
+                <p class="text-sm text-[#777777]">Payment information is unavailable because this account has no rider profile.</p>
+            @endif
+        </section>
     </div>
 </x-delivery-layout>

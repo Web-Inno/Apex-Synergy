@@ -6,8 +6,8 @@
             $dashboardUrl = route($dashboardRouteName);
         }
     }
-    $ordersUrl = Route::has('orders.index') ? route('orders.index') : url('/orders');
-    $cartUrl = Route::has('cart.show') ? route('cart.show') : url('/cart');
+    $ordersUrl = Route::has('customer.orders.index') ? route('customer.orders.index') : url('/customer/orders');
+    $cartUrl = Route::has('customer.cart.index') ? route('customer.cart.index') : url('/customer/cart');
 @endphp
 
 <header class="hidden md:block sticky top-3 z-50 px-4 sm:px-6 lg:px-10 mt-3">
@@ -191,6 +191,25 @@
                                     </span>
                                     <span>Carts</span>
                                 </a>
+
+                                @if (Route::has('logout'))
+                                    <div class="my-1.5 border-t border-[#ECE8DE]"></div>
+                                    <form method="POST" action="{{ route('logout') }}" class="px-2">
+                                        @csrf
+                                        <button
+                                            type="submit"
+                                            role="menuitem"
+                                            class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-bold text-[#FF665F] hover:bg-[#FFF2F1] transition-colors cursor-pointer"
+                                        >
+                                            <span class="w-7 h-7 rounded-xl bg-[#FFF2F1] border border-[#FF665F]/30 inline-flex items-center justify-center text-[#FF665F] shrink-0">
+                                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                                                </svg>
+                                            </span>
+                                            <span>Log Out</span>
+                                        </button>
+                                    </form>
+                                @endif
                             </div>
                         </div>
                     @else
