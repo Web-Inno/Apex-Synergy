@@ -16,7 +16,7 @@ class SupportTicketController extends Controller
 
         $query = SupportTicket::query()->with(['messages.sender:id,name'])->latest();
 
-        if (! ($user->hasRole('admin') || $user->hasPermission('support.view'))) {
+        if (! ($user->isAdminStaff() || $user->hasPermission('support.view'))) {
             $query->where('user_id', $user->id);
         }
 
@@ -34,7 +34,7 @@ class SupportTicketController extends Controller
 
         $user = $request->user();
 
-        if (! empty($validated['order_id']) && ! ($user->hasRole('admin') || $user->hasPermission('support.manage'))) {
+        if (! empty($validated['order_id']) && ! ($user->isAdminStaff() || $user->hasPermission('support.manage'))) {
             $ownsOrder = Order::query()
                 ->whereKey($validated['order_id'])
                 ->where('customer_id', $user->id)
@@ -58,7 +58,7 @@ class SupportTicketController extends Controller
     public function reply(Request $request, SupportTicket $supportTicket): JsonResponse
     {
         $user = $request->user();
-        abort_unless($user->hasRole('admin') || $user->hasPermission('support.manage') || $supportTicket->user_id === $user->id, 403);
+        abort_unless($user->isAdminStaff() || $user->hasPermission('support.manage') || $supportTicket->user_id === $user->id, 403);
 
         $validated = $request->validate([
             'message' => ['required', 'string', 'max:2000'],
@@ -75,7 +75,7 @@ class SupportTicketController extends Controller
     public function updateStatus(Request $request, SupportTicket $supportTicket): JsonResponse
     {
         $user = $request->user();
-        abort_unless($user->hasRole('admin') || $user->hasPermission('support.manage'), 403);
+        abort_unless($user->isAdminStaff() || $user->hasPermission('support.manage'), 403);
 
         $validated = $request->validate([
             'status' => ['required', 'string', Rule::in(['open', 'in_progress', 'resolved', 'closed'])],

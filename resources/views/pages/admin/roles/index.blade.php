@@ -2,16 +2,42 @@
     <div
         x-data="adminRoles(@js([
             'endpoint' => route('admin.roles.index'),
+            'storeUrl' => route('admin.roles.store'),
             'syncUrlTemplate' => route('admin.roles.permissions.sync', ['role' => '__ID__']),
         ]))"
         class="space-y-6"
     >
-        <header>
-            <h2 class="font-display font-bold text-2xl text-[#171717]">Roles &amp; Permissions</h2>
-            <p class="mt-1 text-sm text-[#777777]">Assign module permissions to platform roles.</p>
+        <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+                <h2 class="font-display font-bold text-2xl text-[#171717]">Roles &amp; Permissions</h2>
+                <p class="mt-1 text-sm text-[#777777]">Create staff roles and assign module permissions.</p>
+            </div>
+            <button type="button" @click="createOpen = !createOpen" class="admin-btn admin-btn-primary self-start">
+                + New Staff Role
+            </button>
         </header>
 
         <x-admin.feedback />
+
+        <form x-show="createOpen" x-cloak @submit.prevent="createRole()" class="admin-card grid grid-cols-1 sm:grid-cols-3 items-end gap-3 p-5">
+            <div>
+                <label class="admin-label">Role Name *</label>
+                <input type="text" required maxlength="80" x-model="newRole.name" placeholder="e.g. Finance Admin" class="admin-input" />
+            </div>
+            <div>
+                <label class="admin-label">Description</label>
+                <input type="text" maxlength="255" x-model="newRole.description" placeholder="Manages settlements & refunds" class="admin-input" />
+            </div>
+            <div class="flex items-center justify-between gap-3">
+                <label class="inline-flex items-center gap-2 text-xs font-semibold text-[#171717] cursor-pointer">
+                    <input type="checkbox" x-model="newRole.grant_admin_access" class="rounded border-[#CFC9BC]" />
+                    <span>Admin Panel Access</span>
+                </label>
+                <button type="submit" :disabled="busyKey === 'create-role'" class="admin-btn admin-btn-primary shrink-0">
+                    <span x-text="busyKey === 'create-role' ? 'Creating…' : 'Create Role'"></span>
+                </button>
+            </div>
+        </form>
 
         <div x-show="loading" x-cloak class="rounded-[24px] bg-white border border-[#ECE8DE] p-8 text-center text-sm text-[#777777]">Loading roles…</div>
 

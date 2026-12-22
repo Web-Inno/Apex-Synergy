@@ -76,7 +76,7 @@ class SettlementPolicyService
             throw new InvalidArgumentException("The [{$newFrequency}] settlement frequency is currently disabled by administrator.");
         }
 
-        if (! $setting->allow_recipient_selection && ! $actor->hasRole('admin')) {
+        if (! $setting->allow_recipient_selection && ! $actor->isAdminStaff()) {
             throw new InvalidArgumentException("Recipients cannot change to [{$newFrequency}] frequency.");
         }
 

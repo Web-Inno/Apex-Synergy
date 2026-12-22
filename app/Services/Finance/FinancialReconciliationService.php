@@ -162,7 +162,7 @@ class FinancialReconciliationService
             $commission = round((float) $order->commission_amount, 2);
             if ($commission > 0 && ! FinancialTransaction::query()
                 ->where('order_id', $order->id)
-                ->where('transaction_type', FinancialTransaction::TYPE_COMMISSION_EARNING)
+                ->where('transaction_type', FinancialTransaction::TYPE_COMMISSION)
                 ->where('status', FinancialTransaction::STATUS_POSTED)
                 ->exists()) {
                 $discrepancies[] = [

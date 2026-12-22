@@ -25,6 +25,7 @@
             || ($adminUser?->hasPermission('campaigns.update') ?? false)
             || ($adminUser?->hasPermission('campaigns.manage_budget') ?? false)
             || ($adminUser?->hasPermission('campaigns.approve') ?? false),
+        'manageProposals' => ($adminUser?->isAdminStaff() ?? false),
     ];
 
     $urls = [
@@ -101,6 +102,9 @@
             @endif
             @if ($can['manageCampaigns'])
                 <button type="button" @click="switchTab('campaigns')" :class="activeTab === 'campaigns' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Campaigns</button>
+            @endif
+            @if ($can['manageProposals'])
+                <button type="button" @click="switchTab('proposals')" :class="activeTab === 'proposals' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Proposals &amp; Displays</button>
             @endif
         </nav>
 
@@ -673,6 +677,13 @@
                         </table>
                     </div>
                 </div>
+            </section>
+        @endif
+
+        {{-- TAB 7: PROPOSALS & PUBLIC DISPLAYS --}}
+        @if ($can['manageProposals'])
+            <section x-show="activeTab === 'proposals'" x-cloak class="space-y-4">
+                <x-admin-proposals-panel />
             </section>
         @endif
 

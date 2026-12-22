@@ -1,3 +1,9 @@
+@php
+    $proposalUser = auth()->user();
+    $isAdminUser = $proposalUser?->isAdminStaff() ?? false;
+    $prefillUser = ($proposalUser && ! $isAdminUser) ? $proposalUser : null;
+@endphp
+
 <x-public-layout title="Submit Business Proposal — HuHu Growth Hub">
     <div
         x-data="{
@@ -6,10 +12,10 @@
             submitted: null,
             trackingUrl: '',
             form: {
-                business_name: @js(auth()->user()?->restaurantProfile?->name ?? ''),
-                contact_name: @js(auth()->user()?->name ?? ''),
-                email: @js(auth()->user()?->email ?? ''),
-                phone: @js(auth()->user()?->restaurantProfile?->phone ?? auth()->user()?->phone ?? ''),
+                business_name: @js($prefillUser?->restaurantProfile?->name ?? ''),
+                contact_name: @js($prefillUser?->name ?? ''),
+                email: @js($prefillUser?->email ?? ''),
+                phone: @js($prefillUser?->restaurantProfile?->phone ?? $prefillUser?->phone ?? ''),
                 website: '',
                 proposal_type: 'advertisement',
                 title: '',
@@ -46,6 +52,14 @@
         class="max-w-3xl mx-auto py-10 px-4 space-y-6"
     >
         <div>
+            <div class="mb-4">
+                <a href="{{ url('/') }}" class="inline-flex items-center gap-2 rounded-xl border border-[#DCD6C8] bg-white hover:bg-[#FFFBE6] px-4 py-2 text-xs font-bold text-[#171717] transition-all">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                    </svg>
+                    <span>Back to Home</span>
+                </a>
+            </div>
             <span class="inline-flex rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-1 text-xs font-extrabold text-[#171717]">Growth Hub</span>
             <h1 class="mt-2 font-display font-bold text-3xl text-[#171717]">Submit a Business Proposal</h1>
             <p class="mt-1 text-sm text-[#777777]">Partner with HuHu for advertisements, sponsorships, collaborations, or business partnerships. Upload your proposal document (PDF or DOCX, max 10 MB).</p>
@@ -69,18 +83,20 @@
                     <label class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Business / Company Name *</label>
                     <input type="text" required maxlength="150" x-model="form.business_name" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm" />
                 </div>
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Contact Person Name *</label>
-                    <input type="text" required maxlength="150" x-model="form.contact_name" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm" />
-                </div>
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Email Address *</label>
-                    <input type="email" required maxlength="150" x-model="form.email" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm" />
-                </div>
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Phone Number *</label>
-                    <input type="text" required maxlength="40" x-model="form.phone" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm" />
-                </div>
+                @if (! $isAdminUser)
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Contact Person Name *</label>
+                        <input type="text" required maxlength="150" x-model="form.contact_name" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Email Address *</label>
+                        <input type="email" required maxlength="150" x-model="form.email" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Phone Number *</label>
+                        <input type="text" required maxlength="40" x-model="form.phone" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm" />
+                    </div>
+                @endif
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Proposal Type *</label>
                     <select x-model="form.proposal_type" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm">
@@ -90,7 +106,7 @@
                         <option value="business_partnership">Business Partnership</option>
                     </select>
                 </div>
-                <div>
+                <div class="sm:col-span-2">
                     <label class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Company Website (Optional)</label>
                     <input type="url" maxlength="255" x-model="form.website" placeholder="https://example.com" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm" />
                 </div>

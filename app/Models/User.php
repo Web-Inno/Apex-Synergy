@@ -135,12 +135,20 @@ class User extends Authenticatable
 
     public function dashboardRoute(): string
     {
+        if ($this->isAdminStaff()) {
+            return 'admin.dashboard';
+        }
+
         return match ($this->role?->slug) {
-            'admin' => 'admin.dashboard',
             'restaurant' => 'restaurant.dashboard',
             'delivery_partner' => 'delivery.dashboard',
             default => 'dashboard',
         };
+    }
+
+    public function isAdminStaff(): bool
+    {
+        return $this->hasRole('admin') || $this->hasPermission('admin.access');
     }
 
     public function hasRole(string $slug): bool
