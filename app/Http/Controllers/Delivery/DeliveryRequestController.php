@@ -157,7 +157,8 @@ class DeliveryRequestController extends Controller
     public function index(
         Request $request,
         LocationService $locationService,
-        DeliveryPricingService $deliveryPricing
+        DeliveryPricingService $deliveryPricing,
+        DeliveryDispatchService $dispatchService
     ): JsonResponse|View {
         if (! $request->expectsJson()) {
             return view('pages.delivery.requests.index');
@@ -165,6 +166,12 @@ class DeliveryRequestController extends Controller
 
         $profile = $request->user()?->deliveryPartnerProfile;
         abort_if(! $profile, 404, 'Delivery partner profile not found.');
+
+        try {
+            $dispatchService->expireStaleOffersAndCascade(null, $profile->id);
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         $activeZones = ServiceZone::query()
             ->where('is_active', true)
@@ -259,8 +266,11 @@ class DeliveryRequestController extends Controller
         ]);
     }
 
-    public function respond(Request $request, DeliveryRequest $deliveryRequest): JsonResponse
-    {
+    public function respond(
+        Request $request,
+        DeliveryRequest $deliveryRequest,
+        DeliveryDispatchService $dispatchService
+    ): JsonResponse {
         $profile = $request->user()?->deliveryPartnerProfile;
         abort_if(! $profile || $deliveryRequest->delivery_partner_id !== $profile->id, 403);
 
@@ -268,7 +278,9 @@ class DeliveryRequestController extends Controller
             'action' => ['required', 'string', Rule::in(['accepted', 'rejected'])],
         ]);
 
-        $result = DB::transaction(function () use ($deliveryRequest, $profile, $validated) {
+        $cascadeOrder = null;
+
+        $result = DB::transaction(function () use ($deliveryRequest, $profile, $validated, &$cascadeOrder) {
             $locked = DeliveryRequest::query()
                 ->whereKey($deliveryRequest->id)
                 ->lockForUpdate()
@@ -290,6 +302,8 @@ class DeliveryRequestController extends Controller
                     $now->toIso8601String()
                 );
 
+                $cascadeOrder = Order::query()->find($locked->order_id);
+
                 return ['error' => 'This delivery request has expired.', 'status' => 422];
             }
 
@@ -302,6 +316,8 @@ class DeliveryRequestController extends Controller
                     'rejected',
                     $now->toIso8601String()
                 );
+
+                $cascadeOrder = Order::query()->find($locked->order_id);
 
                 return ['data' => $locked->refresh()];
             }
@@ -317,7 +333,7 @@ class DeliveryRequestController extends Controller
                 ->with(['branch.restaurantProfile.user', 'customer'])
                 ->firstOrFail();
 
-            if (! in_array($lockedOrder->order_status, ['accepted', 'preparing', 'ready_for_pickup'], true)) {
+            if (! in_array($lockedOrder->order_status, ['pending', 'accepted', 'preparing', 'ready_for_pickup'], true)) {
                 $locked->forceFill(['status' => 'cancelled', 'responded_at' => $now])->save();
 
                 DeliveryOfferUpdated::dispatch(
@@ -327,7 +343,7 @@ class DeliveryRequestController extends Controller
                     $now->toIso8601String()
                 );
 
-                return ['error' => 'This order is no longer eligible for delivery.', 'status' => 422];
+                return ['error' => 'This order is no longer active for delivery.', 'status' => 422];
             }
 
             if ($lockedOrder->delivery()->exists()) {
@@ -410,6 +426,14 @@ class DeliveryRequestController extends Controller
 
             return ['data' => $locked->refresh(), 'delivery' => $delivery];
         });
+
+        if ($cascadeOrder !== null) {
+            try {
+                $dispatchService->dispatchNextForOrder($cascadeOrder);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         if (isset($result['error'])) {
             return response()->json(['message' => $result['error']], $result['status']);

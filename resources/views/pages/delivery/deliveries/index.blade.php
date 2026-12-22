@@ -139,9 +139,17 @@
                         </div>
                     </div>
 
-                    <div x-show="delivery.status === 'failed' && delivery.failure_reason" x-cloak class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 px-4 py-3 text-xs text-[#D9382F]">
-                        <span class="font-extrabold uppercase tracking-wider">Failure Remarks:</span>
+                    <div x-show="['failed', 'cancelled'].includes(delivery.status) && delivery.failure_reason" x-cloak class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 px-4 py-3 text-xs text-[#D9382F]">
+                        <span class="font-extrabold uppercase tracking-wider" x-text="delivery.status === 'cancelled' ? 'Cancellation Reason:' : 'Failure Remarks:'"></span>
                         <span class="ml-1 font-semibold text-[#171717]" x-text="delivery.failure_reason"></span>
+                    </div>
+
+                    <div
+                        x-show="delivery.status === 'accepted' && !['ready_for_pickup', 'picked_up', 'on_the_way', 'delivered', 'completed', 'cancelled', 'rejected'].includes(delivery.order?.order_status)"
+                        x-cloak
+                        class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900] px-4 py-3 text-xs font-semibold text-[#171717]"
+                    >
+                        <strong>Waiting on Restaurant:</strong> Order status is currently <span class="font-extrabold capitalize" x-text="String(delivery.order?.order_status || 'pending').replace(/_/g, ' ')"></span>. Pickup unlocks once the restaurant marks it <strong>Ready for Pickup</strong>.
                     </div>
 
                     {{-- Action Controls (strictly valid backend transitions) --}}
@@ -161,10 +169,10 @@
                                 type="button"
                                 x-show="delivery.status === 'accepted'"
                                 @click="updateStatus(delivery, 'picked_up')"
-                                :disabled="busyId === delivery.id"
+                                :disabled="busyId === delivery.id || delivery.order?.order_status !== 'ready_for_pickup'"
                                 class="rounded-xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] px-4 py-2 text-xs font-extrabold transition-colors disabled:opacity-50"
                             >
-                                <span x-text="busyId === delivery.id ? 'Updating...' : 'Mark Picked Up'"></span>
+                                <span x-text="busyId === delivery.id ? 'Updating...' : (delivery.order?.order_status === 'ready_for_pickup' ? 'Mark Picked Up' : 'Waiting for Ready for Pickup')"></span>
                             </button>
 
                             <button
@@ -225,9 +233,21 @@
                 <div class="rounded-2xl bg-[#FFFBE6] border border-[#FFD900] p-4 text-xs space-y-1">
                     <p class="font-extrabold text-[#171717]" x-text="deliverModal.delivery?.order?.order_number || ('Delivery #' + (deliverModal.delivery?.id || ''))"></p>
                     <p class="text-[#555555]">Recipient: <strong class="text-[#171717]" x-text="deliverModal.delivery?.order?.recipient_name || 'Customer'"></strong></p>
-                    <p class="text-[#555555]" x-show="deliverModal.delivery?.order?.payment_method === 'cod'">
+                    <p class="text-[#555555]" x-show="deliverModal.delivery?.order?.payment_method === 'cash_on_delivery'">
                         Cash on Delivery to collect: <strong class="text-[#171717]" x-text="formatCurrency(deliverModal.delivery?.order?.total_amount)"></strong>
                     </p>
+                </div>
+
+                <div x-show="deliverModal.delivery?.order?.payment_method === 'cash_on_delivery'" x-cloak>
+                    <label for="deliver-cash-collected" class="block text-xs font-bold text-[#171717] mb-1.5">Cash Collected (MMK) *</label>
+                    <input
+                        id="deliver-cash-collected"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        x-model="deliverModal.cashCollected"
+                        class="w-full rounded-2xl border border-[#ECE8DE] focus:border-[#171717] focus:ring-0 text-sm font-bold text-[#171717]"
+                    />
                 </div>
 
                 <div>
@@ -306,12 +326,12 @@
                 tabs: [
                     { key: 'active', label: 'Active' },
                     { key: 'delivered', label: 'Delivered' },
-                    { key: 'failed', label: 'Failed' },
+                    { key: 'failed', label: 'Failed / Cancelled' },
                     { key: 'all', label: 'All Trips' },
                 ],
                 toast: { show: false, type: 'success', message: '' },
                 toastTimer: null,
-                deliverModal: { open: false, delivery: null, remarks: '', error: '' },
+                deliverModal: { open: false, delivery: null, remarks: '', cashCollected: '', error: '' },
                 failModal: { open: false, delivery: null, remarks: '', error: '' },
 
                 get filteredItems() {
@@ -319,7 +339,7 @@
                     return this.items.filter((d) => {
                         if (this.activeTab === 'active' && !activeStatuses.includes(d.status)) return false;
                         if (this.activeTab === 'delivered' && d.status !== 'delivered') return false;
-                        if (this.activeTab === 'failed' && d.status !== 'failed') return false;
+                        if (this.activeTab === 'failed' && !['failed', 'cancelled'].includes(d.status)) return false;
                         if (!q) return true;
                         const haystack = [
                             d.order?.order_number,
@@ -343,7 +363,7 @@
                 countByTab(key) {
                     if (key === 'active') return this.items.filter((d) => activeStatuses.includes(d.status)).length;
                     if (key === 'delivered') return this.items.filter((d) => d.status === 'delivered').length;
-                    if (key === 'failed') return this.items.filter((d) => d.status === 'failed').length;
+                    if (key === 'failed') return this.items.filter((d) => ['failed', 'cancelled'].includes(d.status)).length;
                     return this.items.length;
                 },
 
@@ -361,12 +381,12 @@
                     }
                 },
 
-                async updateStatus(delivery, status, remarks = '') {
+                async updateStatus(delivery, status, remarks = '', extraPayload = {}) {
                     if (this.busyId !== null) return false;
                     this.busyId = delivery.id;
                     this.error = '';
                     try {
-                        const payload = { status };
+                        const payload = { status, ...extraPayload };
                         if (remarks && remarks.trim()) {
                             payload.remarks = remarks.trim();
                         }
@@ -389,7 +409,14 @@
                 },
 
                 openDeliverModal(delivery) {
-                    this.deliverModal = { open: true, delivery, remarks: '', error: '' };
+                    const isCod = delivery?.order?.payment_method === 'cash_on_delivery';
+                    this.deliverModal = {
+                        open: true,
+                        delivery,
+                        remarks: '',
+                        cashCollected: isCod ? String(Number(delivery.order?.total_amount || 0)) : '',
+                        error: '',
+                    };
                 },
 
                 closeDeliverModal() {
@@ -400,7 +427,11 @@
                 async confirmDelivered() {
                     if (!this.deliverModal.delivery) return;
                     this.deliverModal.error = '';
-                    const ok = await this.updateStatus(this.deliverModal.delivery, 'delivered', this.deliverModal.remarks);
+                    const extra = {};
+                    if (this.deliverModal.delivery?.order?.payment_method === 'cash_on_delivery') {
+                        extra.cash_collected = Number(this.deliverModal.cashCollected);
+                    }
+                    const ok = await this.updateStatus(this.deliverModal.delivery, 'delivered', this.deliverModal.remarks, extra);
                     if (ok) {
                         this.deliverModal.open = false;
                     } else {
@@ -435,14 +466,14 @@
                 statusBadgeClass(status) {
                     const s = String(status || '').toLowerCase();
                     if (s === 'delivered') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
-                    if (s === 'failed') return 'bg-[#FFF2F1] text-[#D9382F] border-[#FF665F]/40';
+                    if (s === 'failed' || s === 'cancelled') return 'bg-[#FFF2F1] text-[#D9382F] border-[#FF665F]/40';
                     return 'bg-[#FFFBE6] text-[#171717] border-[#FFD900]';
                 },
 
                 statusDotClass(status) {
                     const s = String(status || '').toLowerCase();
                     if (s === 'delivered') return 'bg-emerald-500';
-                    if (s === 'failed') return 'bg-[#FF665F]';
+                    if (s === 'failed' || s === 'cancelled') return 'bg-[#FF665F]';
                     return 'bg-[#FFC400]';
                 },
 

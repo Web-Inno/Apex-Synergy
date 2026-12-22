@@ -1344,7 +1344,6 @@ export function adminOrders(config = {}) {
         canManagePayments: Boolean(config.canManagePayments),
         canRefundPayments: Boolean(config.canRefundPayments),
         assignUrlTemplate: config.assignUrlTemplate,
-        dispatchUrlTemplate: config.dispatchUrlTemplate,
         offerUrlTemplate: config.offerUrlTemplate,
         paymentStatusUrlTemplate: config.paymentStatusUrlTemplate,
         refundUrlTemplate: config.refundUrlTemplate,
@@ -1462,30 +1461,6 @@ export function adminOrders(config = {}) {
                         title: `Offer delivery for ${order.order_number}`,
                         message: 'Send a time-limited delivery offer to the selected partner?',
                         confirmLabel: 'Send offer',
-                    },
-                }
-            );
-        },
-
-        async dispatchNearby(order) {
-            if (!this.canDispatch) return;
-            const action = this.orderActions[order.id] || {};
-            const payload = {};
-            if (action.radius_km) {
-                payload.radius_km = Number(action.radius_km);
-            }
-
-            await this.mutate(
-                `dispatch-${order.id}`,
-                'post',
-                this.dispatchUrlTemplate.replace('__ID__', order.id),
-                payload,
-                `Nearby delivery offers dispatched for order ${order.order_number}.`,
-                {
-                    confirm: {
-                        title: `Dispatch nearby for ${order.order_number}`,
-                        message: 'Send delivery offers to nearby available and approved partners?',
-                        confirmLabel: 'Dispatch nearby',
                     },
                 }
             );

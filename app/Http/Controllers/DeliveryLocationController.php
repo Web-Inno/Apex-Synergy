@@ -6,6 +6,7 @@ use App\Events\DeliveryLocationUpdated;
 use App\Models\Delivery;
 use App\Models\DeliveryLocation;
 use App\Models\Order;
+use App\Services\DeliveryDispatchService;
 use App\Services\LocationService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -15,8 +16,11 @@ class DeliveryLocationController extends Controller
 {
     private const ACTIVE_DELIVERY_STATUSES = ['assigned', 'accepted', 'picked_up', 'on_the_way'];
 
-    public function store(Request $request, LocationService $locationService): JsonResponse
-    {
+    public function store(
+        Request $request,
+        LocationService $locationService,
+        DeliveryDispatchService $dispatchService
+    ): JsonResponse {
         $maxAccuracy = (float) config('location.max_accuracy_meters', 200.0);
         $maxAgeSeconds = (int) config('location.max_reading_age_seconds', 120);
         $maxFutureSkewSeconds = (int) config('location.max_future_skew_seconds', 30);
@@ -139,6 +143,14 @@ class DeliveryLocationController extends Controller
             );
         }
 
+        if ($delivery === null && $profile->availability_status === 'available') {
+            try {
+                $dispatchService->retrySearchingOrdersForPartner($profile);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         return response()->json([
             'current_location' => [
                 'latitude' => $lat,
@@ -156,7 +168,8 @@ class DeliveryLocationController extends Controller
         $delivery = Delivery::query()
             ->with([
                 'order.branch.restaurantProfile',
-                'deliveryPartner:id,user_id,vehicle_type,availability_status,current_latitude,current_longitude,location_updated_at',
+                'deliveryPartner:id,user_id,vehicle_type,vehicle_number,availability_status,current_latitude,current_longitude,location_updated_at',
+                'deliveryPartner.user:id,name,phone',
             ])
             ->where('tracking_token', $trackingCode)
             ->first();
@@ -175,7 +188,8 @@ class DeliveryLocationController extends Controller
         $delivery = $order->delivery()
             ->with([
                 'order.branch.restaurantProfile',
-                'deliveryPartner:id,user_id,vehicle_type,availability_status,current_latitude,current_longitude,location_updated_at',
+                'deliveryPartner:id,user_id,vehicle_type,vehicle_number,availability_status,current_latitude,current_longitude,location_updated_at',
+                'deliveryPartner.user:id,name,phone',
             ])
             ->first();
 
@@ -216,9 +230,12 @@ class DeliveryLocationController extends Controller
             'delivery_status' => $delivery->status,
             'is_live' => $isLive,
             'partner' => [
+                'name' => $isLive ? $partner->user?->name : null,
                 'vehicle_type' => $partner->vehicle_type,
+                'vehicle_number' => $isLive ? $partner->vehicle_number : null,
+                'phone' => $isLive ? $partner->user?->phone : null,
                 'availability_status' => $isLive ? $partner->availability_status : null,
-                // Never expose global live biker coordinates once a delivery is completed or failed.
+                // Never expose global live biker coordinates or phone once a delivery is completed, cancelled, or failed.
                 'current_latitude' => $isLive && $partner->current_latitude !== null ? (float) $partner->current_latitude : null,
                 'current_longitude' => $isLive && $partner->current_longitude !== null ? (float) $partner->current_longitude : null,
                 'location_updated_at' => $isLive ? $partner->location_updated_at?->toIso8601String() : null,

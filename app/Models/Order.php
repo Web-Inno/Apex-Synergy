@@ -121,6 +121,11 @@ class Order extends Model
         return $this->hasOne(Delivery::class);
     }
 
+    public function deliveryRequests(): HasMany
+    {
+        return $this->hasMany(DeliveryRequest::class);
+    }
+
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);

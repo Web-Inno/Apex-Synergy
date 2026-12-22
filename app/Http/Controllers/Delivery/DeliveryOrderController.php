@@ -29,6 +29,7 @@ class DeliveryOrderController extends Controller
         'picked_up' => ['on_the_way', 'failed'],
         'on_the_way' => ['delivered', 'failed'],
         'delivered' => [],
+        'cancelled' => [],
         'failed' => [],
     ];
 
@@ -76,6 +77,18 @@ class DeliveryOrderController extends Controller
                     ->lockForUpdate()
                     ->with('order')
                     ->firstOrFail();
+
+                if ($lockedDelivery->status === 'cancelled') {
+                    throw new InvalidArgumentException('This delivery has been cancelled and cannot be updated.');
+                }
+
+                if (in_array($lockedDelivery->order->order_status, ['cancelled', 'rejected'], true)) {
+                    throw new InvalidArgumentException('Cannot update delivery because the order was cancelled or rejected.');
+                }
+
+                if ($newStatus === 'picked_up' && $lockedDelivery->order->order_status !== 'ready_for_pickup') {
+                    throw new InvalidArgumentException('Order cannot be picked up until the restaurant accepts and marks it ready for pickup.');
+                }
 
                 $allowed = self::DELIVERY_TRANSITIONS[$lockedDelivery->status] ?? [];
                 if (! in_array($newStatus, $allowed, true)) {

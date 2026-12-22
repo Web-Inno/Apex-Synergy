@@ -4,6 +4,13 @@
         : (request()->route('order') ?? request()->query('order_id', ''));
     $ordersListUrl = Route::has('customer.orders.index') ? route('customer.orders.index') : url('/customer/orders');
     $reviewCreateUrl = Route::has('customer.reviews.create') ? route('customer.reviews.create') : url('/customer/reviews/create');
+    $supportUrl = (Route::has('dashboard') ? route('dashboard') : url('/dashboard')).'#support';
+    $existingOrderReview = is_numeric($resolvedOrderId)
+        ? \App\Models\Review::query()
+            ->where('order_id', (int) $resolvedOrderId)
+            ->where('customer_id', auth()->id())
+            ->first(['id', 'restaurant_rating', 'delivery_rating', 'comment', 'created_at'])
+        : null;
 @endphp
 
 <x-customer-layout title="Order Details & Tracking — HuHu Food Delivery" active-nav="orders">
@@ -52,13 +59,25 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2.5">
-                        <a
-                            x-show="order?.order_status === 'completed'"
-                            :href="reviewCreateUrl()"
-                            class="inline-flex items-center gap-1.5 rounded-2xl bg-[#FFD900] hover:bg-[#FFC400] text-[#171717] font-bold text-xs sm:text-sm px-5 py-3 transition-all"
-                        >
-                            <span>★ Leave a Review</span>
-                        </a>
+                        @if ($existingOrderReview)
+                            <span class="inline-flex items-center gap-1.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-xs sm:text-sm px-4 py-2.5">
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                                </svg>
+                                <span>Reviewed ({{ $existingOrderReview->restaurant_rating }}/5)</span>
+                            </span>
+                        @else
+                            <a
+                                x-show="order?.order_status === 'completed'"
+                                :href="reviewCreateUrl()"
+                                class="inline-flex items-center gap-1.5 rounded-2xl bg-[#FFD900] hover:bg-[#FFC400] text-[#171717] font-bold text-xs sm:text-sm px-5 py-3 transition-all"
+                            >
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                                </svg>
+                                <span>Rate &amp; Leave Feedback</span>
+                            </a>
+                        @endif
                         <button
                             type="button"
                             x-show="canCancel"
@@ -85,6 +104,13 @@
                             ></span>
                         </div>
                     </template>
+                </div>
+
+                <div x-show="isRestaurantConfirmed" x-cloak class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-3.5 text-xs text-[#555555] flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                        Your restaurant has confirmed this order. Self-cancellation is no longer available.
+                        <a href="{{ $supportUrl }}" class="font-bold text-[#171717] underline hover:text-[#FF665F]">Contact Support</a> if you need help.
+                    </span>
                 </div>
 
                 <div x-show="order?.cancellation_reason" x-cloak class="rounded-2xl bg-[#FFF2F1] border border-[#FF665F]/40 p-4 text-xs sm:text-sm text-[#171717]">
@@ -132,6 +158,29 @@
                         </div>
                     </section>
 
+                    {{-- Published Review Card (when already reviewed) --}}
+                    @if ($existingOrderReview)
+                        <section class="bg-white rounded-[26px] border border-[#ECE8DE] p-6 shadow-sm space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <h2 class="font-display font-bold text-xl text-[#171717]">Your Published Review</h2>
+                                <span class="text-xs font-semibold text-[#777777]">{{ $existingOrderReview->created_at?->format('M j, Y') }}</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-3 text-xs">
+                                <span class="inline-flex items-center gap-1 rounded-xl bg-[#FFFBE6] border border-[#FFD900] px-3 py-1.5 font-extrabold text-[#171717]">
+                                    Food Rating: {{ $existingOrderReview->restaurant_rating }} / 5
+                                </span>
+                                @if ($existingOrderReview->delivery_rating)
+                                    <span class="inline-flex items-center gap-1 rounded-xl bg-[#FFFDF8] border border-[#ECE8DE] px-3 py-1.5 font-extrabold text-[#171717]">
+                                        Delivery Rating: {{ $existingOrderReview->delivery_rating }} / 5
+                                    </span>
+                                @endif
+                            </div>
+                            @if ($existingOrderReview->comment)
+                                <p class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 text-sm text-[#444444] leading-relaxed">{{ $existingOrderReview->comment }}</p>
+                            @endif
+                        </section>
+                    @endif
+
                     {{-- Order Status Timeline --}}
                     <section class="bg-white rounded-[26px] border border-[#ECE8DE] p-6 shadow-sm space-y-4">
                         <h2 class="font-display font-bold text-xl text-[#171717]">Status History</h2>
@@ -161,8 +210,16 @@
                             <span x-show="tracking?.is_live" x-cloak class="rounded-full bg-[#FF665F] text-white text-[10px] font-extrabold px-2.5 py-0.5 uppercase">Live GPS</span>
                         </div>
 
-                        <div x-show="!tracking && !loadingTracking" class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 text-xs sm:text-sm text-[#777777]">
-                            No delivery partner has been assigned to this order yet. Tracking details will appear here automatically once assigned.
+                        <div x-show="!tracking && !loadingTracking" class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 space-y-2">
+                            <div class="flex items-center gap-2">
+                                <span
+                                    class="w-2 h-2 rounded-full shrink-0"
+                                    :class="dispatchState?.status === 'cancelled' ? 'bg-[#FF665F]' : (dispatchState?.status === 'offered' ? 'bg-[#FFC400] animate-pulse' : 'bg-[#171717] animate-pulse')"
+                                    aria-hidden="true"
+                                ></span>
+                                <span class="text-xs font-extrabold text-[#171717]" x-text="dispatchStateLabel"></span>
+                            </div>
+                            <p class="text-xs text-[#777777] leading-relaxed" x-text="dispatchStateDescription"></p>
                         </div>
 
                         <div x-show="tracking" x-cloak class="space-y-3 text-sm">
@@ -175,16 +232,50 @@
                                     <span class="font-bold text-[#777777]">Delivery Status</span>
                                     <span class="font-extrabold capitalize text-[#171717]" x-text="formatStatus(tracking?.delivery_status)"></span>
                                 </div>
+                                <div class="flex items-center justify-between text-xs" x-show="tracking?.partner?.name">
+                                    <span class="font-bold text-[#777777]">Assigned Rider</span>
+                                    <span class="font-bold text-[#171717]" x-text="tracking?.partner?.name"></span>
+                                </div>
                                 <div class="flex items-center justify-between text-xs" x-show="tracking?.partner?.vehicle_type">
                                     <span class="font-bold text-[#777777]">Rider Vehicle</span>
-                                    <span class="font-bold capitalize text-[#171717]" x-text="tracking?.partner?.vehicle_type"></span>
+                                    <span class="font-bold capitalize text-[#171717]" x-text="[tracking?.partner?.vehicle_type, tracking?.partner?.vehicle_number].filter(Boolean).join(' • ')"></span>
+                                </div>
+                            </div>
+
+                            {{-- Active Delivery Rider Contact Actions (Hidden Once Completed/Cancelled/Failed) --}}
+                            <div x-show="tracking?.is_live && tracking?.partner?.phone" x-cloak class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] p-4 space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div>
+                                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#777777]">Contact Your Rider</div>
+                                        <div class="text-xs font-bold text-[#171717] mt-0.5" x-text="(tracking?.partner?.name || 'Delivery Partner') + ' • ' + tracking?.partner?.phone"></div>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    <a
+                                        :href="'tel:' + tracking.partner.phone"
+                                        class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] text-xs font-extrabold px-3.5 py-2.5 transition-colors"
+                                    >
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/>
+                                        </svg>
+                                        <span>Call Rider</span>
+                                    </a>
+                                    <a
+                                        :href="'sms:' + tracking.partner.phone"
+                                        class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FFFBE6] hover:bg-[#FFD900] border border-[#FFD900] text-[#171717] text-xs font-extrabold px-3.5 py-2.5 transition-colors"
+                                    >
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+                                        </svg>
+                                        <span>SMS Rider</span>
+                                    </a>
                                 </div>
                             </div>
 
                             <div
                                 x-ref="trackingMap"
                                 wire:ignore
-                                class="h-64 w-full rounded-2xl border border-[#E6E2D8] overflow-hidden z-0"
+                                class="relative z-0 isolate h-64 w-full rounded-2xl border border-[#E6E2D8] overflow-hidden"
                                 aria-label="Delivery tracking map"
                             ></div>
 
@@ -232,10 +323,10 @@
         </div>
 
         {{-- Cancel Order Modal --}}
-        <div x-show="showCancelModal" x-cloak role="dialog" aria-modal="true" class="fixed inset-0 z-50 flex items-center justify-center bg-[#171717]/60 p-4">
+        <div x-show="showCancelModal" x-cloak role="dialog" aria-modal="true" class="fixed inset-0 z-[1100] flex items-center justify-center bg-[#171717]/60 p-4">
             <div @click.outside="showCancelModal = false" class="w-full max-w-md bg-white rounded-[28px] border border-[#ECE8DE] shadow-huhu-card p-6 space-y-4">
                 <h3 class="font-display font-bold text-2xl text-[#171717]">Cancel this order?</h3>
-                <p class="text-xs sm:text-sm text-[#777777]">Orders can only be cancelled while pending, accepted, or preparing.</p>
+                <p class="text-xs sm:text-sm text-[#777777]">Orders can only be cancelled before the restaurant accepts your order.</p>
                 <div>
                     <label for="cancel-reason" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Reason (Optional)</label>
                     <textarea id="cancel-reason" rows="2" maxlength="500" x-model="cancelReason" placeholder="Changed my mind, ordered wrong item..." class="w-full rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-4 py-3 text-sm"></textarea>
@@ -259,6 +350,7 @@
                 loading: true,
                 error: '',
                 order: null,
+                dispatchState: null,
                 loadingTracking: false,
                 tracking: null,
                 mapController: null,
@@ -290,7 +382,32 @@
                 },
 
                 get canCancel() {
-                    return ['pending', 'accepted', 'preparing'].includes(this.order?.order_status);
+                    return this.order?.order_status === 'pending';
+                },
+
+                get isRestaurantConfirmed() {
+                    return ['accepted', 'preparing', 'ready_for_pickup', 'picked_up', 'on_the_way'].includes(this.order?.order_status);
+                },
+
+                get dispatchStateLabel() {
+                    const s = this.dispatchState?.status;
+                    if (s === 'offered') return 'Offer sent to nearby rider';
+                    if (s === 'no_riders_available') {
+                        return this.dispatchState?.retrying
+                            ? 'No riders available right now — retrying automatically'
+                            : 'No nearby riders available right now';
+                    }
+                    if (s === 'cancelled') return 'Delivery cancelled';
+                    if (s === 'assigned') return 'Delivery partner assigned';
+                    return 'Searching for nearby riders...';
+                },
+
+                get dispatchStateDescription() {
+                    const s = this.dispatchState?.status;
+                    if (s === 'offered') return 'A nearby delivery partner has been offered your order and has 60 seconds to accept.';
+                    if (s === 'no_riders_available') return 'Your order is safely saved. We will automatically offer it as soon as a nearby rider becomes available.';
+                    if (s === 'cancelled') return 'Delivery dispatch was stopped because this order is no longer active.';
+                    return 'We are automatically matching your order with the nearest available delivery partner.';
                 },
 
                 get isLocationStale() {
@@ -374,6 +491,7 @@
                     try {
                         const res = await window.axios.get(`/orders/${encodeURIComponent(this.orderId)}`, { headers });
                         this.order = res.data?.data || null;
+                        this.dispatchState = res.data?.dispatch || null;
                     } catch (err) {
                         this.error = err?.response?.data?.message || 'Unable to load order details.';
                     } finally {
