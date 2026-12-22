@@ -592,6 +592,7 @@ class DeliveryDispatchService
             ->whereBetween('current_longitude', [$box['min_lng'], $box['max_lng']])
             ->when(! empty($attemptedPartnerIds), fn ($q) => $q->whereNotIn('id', $attemptedPartnerIds))
             ->whereDoesntHave('deliveries', fn ($q) => $q->whereIn('status', self::ACTIVE_DELIVERY_STATUSES))
+            ->with('deliveryZones')
             ->get();
 
         $nearest = $candidates
@@ -608,7 +609,7 @@ class DeliveryDispatchService
                     'distance_km' => $distanceKm,
                 ];
             })
-            ->filter(fn (array $entry) => $entry['distance_km'] <= $dispatchRadiusKm)
+            ->filter(fn (array $entry) => $entry['distance_km'] <= $dispatchRadiusKm && $this->isEligibleForOperatingArea($entry['partner'], $pickupLat, $pickupLng))
             ->sort(function (array $a, array $b) {
                 $cmp = $a['distance_km'] <=> $b['distance_km'];
 
@@ -617,5 +618,17 @@ class DeliveryDispatchService
             ->first();
 
         return $nearest ? $nearest['partner'] : null;
+    }
+
+    private function isEligibleForOperatingArea(DeliveryPartnerProfile $partner, float $pickupLat, float $pickupLng): bool
+    {
+        $assignments = $partner->deliveryZones->where('is_active', true);
+        // Compatibility rollout: riders with no assignments (or legacy assignments without
+        // an operating-area snapshot) remain eligible until an admin explicitly configures
+        // them. This avoids silently excluding the existing fleet.
+        $snapshotted = $assignments->filter(fn ($zone) => is_array($zone->boundary_snapshot) && $zone->boundary_snapshot !== []);
+        if ($snapshotted->isEmpty()) return true;
+        $pricing = app(\App\Services\DeliveryPricingService::class);
+        return $snapshotted->contains(fn ($zone) => $pricing->zoneContainsPoint($zone->boundary_snapshot, $pickupLat, $pickupLng));
     }
 }

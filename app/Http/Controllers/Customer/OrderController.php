@@ -10,7 +10,6 @@ use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderTaxDetail;
 use App\Models\RestaurantBranch;
-use App\Models\ServiceZone;
 use App\Models\VerifiedOrderPhone;
 use App\Notifications\OrderStatusNotification;
 use App\Services\Campaigns\VoucherCheckoutService;
@@ -96,9 +95,7 @@ class OrderController extends Controller
 
         try {
             $quote = $deliveryPricing->calculateCustomerDeliveryFee($branch, $lat, $lng);
-            $zoneName = $quote['service_zone_id']
-                ? ServiceZone::query()->whereKey($quote['service_zone_id'])->value('name')
-                : null;
+            $zoneName = $quote['service_zone_name'];
 
             return response()->json([
                 'data' => [
@@ -208,7 +205,7 @@ class OrderController extends Controller
             'delivery_address' => ['required_without:customer_address_id', 'nullable', 'string', 'max:1000'],
             'delivery_latitude' => ['nullable', 'required_with:delivery_longitude', 'numeric', 'between:-90,90'],
             'delivery_longitude' => ['nullable', 'required_with:delivery_latitude', 'numeric', 'between:-180,180'],
-            'payment_method' => ['required', 'string', Rule::in(['cash_on_delivery', 'kbzpay', 'wavepay', 'ayapay', 'bank_transfer'])],
+            'payment_method' => ['required', 'string', Rule::in(['cash_on_delivery', 'mmqr', 'kbzpay', 'wavepay', 'ayapay', 'bank_transfer'])],
             'voucher_code' => ['nullable', 'string', 'max:50'],
             'customer_note' => ['nullable', 'string', 'max:500'],
         ]);
@@ -429,6 +426,9 @@ class OrderController extends Controller
                 'distance_method' => $deliveryLat !== null ? 'haversine' : null,
                 'estimated_delivery_minutes' => $coverageInfo['estimated_minutes'] ?? null,
                 'applied_pricing_rule_id' => $pricingResult['delivery_fee_rule_id'] ?? null,
+                'pricing_service_zone_id' => $pricingResult['service_zone_id'] ?? null,
+                'pricing_service_zone_name_snapshot' => $pricingResult['service_zone_name'] ?? null,
+                'pricing_rule_snapshot' => $pricingResult['rule_snapshot'] ?? null,
                 'coverage_radius_snapshot' => $coverageInfo['effective_radius_km'] ?? $branch->delivery_radius_km,
                 'customer_note' => $validated['customer_note'] ?? null,
                 'placed_at' => now(),

@@ -14,6 +14,8 @@ use App\Services\Subscription\SubscriptionBenefitService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class SubscriptionController extends Controller
@@ -71,23 +73,48 @@ class SubscriptionController extends Controller
             'payment_method' => ['nullable', 'string', 'max:30'],
         ]);
 
-        $plan = SubscriptionPlan::query()
-            ->where('is_active', true)
-            ->findOrFail($validated['subscription_plan_id']);
+        [$subscription, $invoice] = DB::transaction(function () use ($profile, $validated, $billing): array {
+            // Serialize subscription creation per restaurant. This also makes a repeated
+            // request return a clear conflict instead of generating a second invoice.
+            $lockedProfile = RestaurantProfile::query()->whereKey($profile->id)->lockForUpdate()->firstOrFail();
+            $plan = SubscriptionPlan::query()->where('is_active', true)->findOrFail($validated['subscription_plan_id']);
 
-        $subscription = RestaurantSubscription::create([
-            'restaurant_profile_id' => $profile->id,
-            'subscription_plan_id' => $plan->id,
-            'max_branches_snapshot' => $plan->max_branches,
-            'max_menu_items_snapshot' => $plan->max_menu_items,
-            'commission_rate_snapshot' => $plan->commission_rate,
-            'status' => 'pending',
-        ]);
+            $pending = RestaurantSubscription::query()
+                ->where('restaurant_profile_id', $lockedProfile->id)
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->first();
+            if ($pending !== null) {
+                throw ValidationException::withMessages(['subscription_plan_id' => 'A subscription activation or renewal is already pending for this restaurant.']);
+            }
 
-        $invoice = $billing->createInvoiceForSubscription(
-            $subscription,
-            $validated['payment_method'] ?? null
-        );
+            $effective = RestaurantSubscription::query()
+                ->with('plan')
+                ->where('restaurant_profile_id', $lockedProfile->id)
+                ->where('status', 'active')
+                ->whereNotNull('starts_at')
+                ->where('starts_at', '<=', now())
+                ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+                ->lockForUpdate()
+                ->first();
+            if ($effective?->plan?->is_lifetime) {
+                throw ValidationException::withMessages(['subscription_plan_id' => 'A lifetime subscription is already effective.']);
+            }
+            if ($effective !== null && $effective->subscription_plan_id !== $plan->id) {
+                throw ValidationException::withMessages(['subscription_plan_id' => 'Plan changes require the explicit plan-change workflow; the current plan was not changed.']);
+            }
+
+            $subscription = RestaurantSubscription::create([
+                'restaurant_profile_id' => $lockedProfile->id,
+                'subscription_plan_id' => $plan->id,
+                'max_branches_snapshot' => $plan->max_branches,
+                'max_menu_items_snapshot' => $plan->max_menu_items,
+                'commission_rate_snapshot' => $plan->commission_rate,
+                'status' => 'pending',
+            ]);
+
+            return [$subscription, $billing->createInvoiceForSubscription($subscription, $validated['payment_method'] ?? null)];
+        });
 
         return response()->json([
             'data' => $subscription->load('plan'),

@@ -4,7 +4,10 @@ namespace App\Services\Finance;
 
 use App\Models\FinancialTransaction;
 use App\Models\RestaurantSubscription;
+use App\Models\SubscriptionPlan;
 use App\Models\SubscriptionInvoice;
+use Carbon\Carbon;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -93,7 +96,120 @@ class SubscriptionBillingService
                 ]);
             }
 
+            // Payment verification is the only path that makes a paid term effective.
+            // Locking the restaurant in activateSubscription prevents two verified invoices
+            // from creating overlapping terms.
+            $subscription = RestaurantSubscription::query()->whereKey($locked->restaurant_subscription_id)->first();
+            if ($subscription !== null) {
+                $this->activateSubscription($subscription, null);
+            }
+
             return $locked->refresh();
         });
+    }
+
+    /**
+     * Make a verified/free subscription effective. A future-dated active record is a queued
+     * renewal; RestaurantSubscription::isActive keeps it out of marketplace eligibility until
+     * its exact start time.
+     */
+    public function activateSubscription(RestaurantSubscription $subscription, ?string $requestedStartDate = null): RestaurantSubscription
+    {
+        return DB::transaction(function () use ($subscription, $requestedStartDate): RestaurantSubscription {
+            $locked = RestaurantSubscription::query()->with(['plan', 'invoice'])->whereKey($subscription->id)->lockForUpdate()->firstOrFail();
+            $restaurant = $locked->restaurantProfile()->lockForUpdate()->firstOrFail();
+            $plan = $locked->plan;
+
+            if (! $plan instanceof SubscriptionPlan || ! $plan->is_active) {
+                throw ValidationException::withMessages(['subscription_plan_id' => 'The subscription plan is no longer available.']);
+            }
+
+            $requiresInvoice = ! $locked->is_complimentary && (float) $plan->price > 0;
+            if (($requiresInvoice && $locked->invoice === null) || ! $locked->hasConfirmedPayment()) {
+                throw ValidationException::withMessages(['payment_reference' => 'Payment must be verified before this paid subscription can activate.']);
+            }
+
+            $now = $this->businessNow();
+            $active = RestaurantSubscription::query()
+                ->with('plan')
+                ->where('restaurant_profile_id', $restaurant->id)
+                ->whereKeyNot($locked->id)
+                ->where('status', 'active')
+                ->whereNotNull('starts_at')
+                ->where('starts_at', '<=', $now)
+                ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $now))
+                ->lockForUpdate()
+                ->first();
+
+            if ($active?->plan?->is_lifetime) {
+                throw ValidationException::withMessages(['status' => 'A lifetime subscription is already effective. Use the explicit plan-change workflow before creating another plan.']);
+            }
+
+            if ($active !== null && $active->subscription_plan_id !== $locked->subscription_plan_id) {
+                throw ValidationException::withMessages(['subscription_plan_id' => 'An active plan cannot be changed silently. Create an explicit plan-change request instead.']);
+            }
+
+            $startsAt = $active?->ends_at !== null
+                ? $active->ends_at->copy()->setTimezone(config('app.timezone', 'UTC'))
+                : $this->newActivationStart($requestedStartDate, $now);
+
+            $endsAt = $this->endsAt($plan, $startsAt);
+
+            $overlap = RestaurantSubscription::query()
+                ->where('restaurant_profile_id', $restaurant->id)
+                ->whereKeyNot($locked->id)
+                ->where('status', 'active')
+                ->whereNotNull('starts_at')
+                ->where(function ($query) use ($startsAt, $endsAt): void {
+                    $query->whereNull('ends_at');
+                    if ($endsAt !== null) {
+                        $query->orWhere(function ($term) use ($startsAt, $endsAt): void {
+                            $term->where('starts_at', '<', $endsAt)->where('ends_at', '>', $startsAt);
+                        });
+                    } else {
+                        $query->orWhere('ends_at', '>', $startsAt);
+                    }
+                })
+                ->lockForUpdate()
+                ->exists();
+
+            if ($overlap) {
+                throw ValidationException::withMessages(['status' => 'This activation would overlap an existing effective subscription term.']);
+            }
+
+            $locked->forceFill([
+                'status' => 'active',
+                'starts_at' => $startsAt->setTimezone('UTC'),
+                'ends_at' => $endsAt?->setTimezone('UTC'),
+            ])->save();
+
+            return $locked->refresh()->load('plan');
+        });
+    }
+
+    public function newActivationStart(?string $requestedStartDate = null, ?Carbon $now = null): Carbon
+    {
+        $now ??= $this->businessNow();
+        $today = $now->toDateString();
+        if ($requestedStartDate !== null && $requestedStartDate !== $today) {
+            throw ValidationException::withMessages(['starts_at' => 'The activation start date must be today. The server schedules it at 10:00 in the business timezone.']);
+        }
+
+        $start = $now->copy()->startOfDay()->setTime(10, 0, 0);
+        return $now->gt($start) ? $start->addDay() : $start;
+    }
+
+    public function endsAt(SubscriptionPlan $plan, Carbon $startsAt): ?Carbon
+    {
+        if ($plan->is_lifetime || $plan->billing_cycle === 'lifetime') return null;
+
+        return $plan->billing_cycle === 'yearly'
+            ? $startsAt->copy()->addYearNoOverflow()
+            : $startsAt->copy()->addMonthNoOverflow();
+    }
+
+    private function businessNow(): Carbon
+    {
+        return now(config('app.timezone', 'UTC'));
     }
 }

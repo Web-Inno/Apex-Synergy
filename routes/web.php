@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountPhoneController;
 use App\Http\Controllers\Admin\AdminListController;
 use App\Http\Controllers\Admin\ApprovalController;
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\BulkActionController;
 use App\Http\Controllers\Admin\CodRemittanceController as AdminCodRemittanceController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DeliveryMonitorController;
@@ -22,11 +23,13 @@ use App\Http\Controllers\Admin\Growth\SponsorshipPackageController;
 use App\Http\Controllers\Admin\LocationManagementController;
 use App\Http\Controllers\Admin\MenuModerationController;
 use App\Http\Controllers\Admin\OrderDispatchController;
+use App\Http\Controllers\Admin\PayoutAccountAdminController;
 use App\Http\Controllers\Admin\PublicPageAdminController;
 use App\Http\Controllers\Admin\RefundController;
 use App\Http\Controllers\Admin\RoleManagementController;
 use App\Http\Controllers\Admin\ServiceZoneController;
 use App\Http\Controllers\Admin\SettlementController;
+use App\Http\Controllers\Admin\SettlementManagementController;
 use App\Http\Controllers\Admin\SubscriptionInvoiceController as AdminSubscriptionInvoiceController;
 use App\Http\Controllers\Admin\SubscriptionPlanController as AdminSubscriptionPlanController;
 use App\Http\Controllers\Admin\SystemSettingController;
@@ -36,6 +39,7 @@ use App\Http\Controllers\BranchMenuController;
 use App\Http\Controllers\Customer\CartController;
 use App\Http\Controllers\Customer\CustomerAddressController;
 use App\Http\Controllers\Customer\CustomerPageController;
+use App\Http\Controllers\Customer\CustomerRefundController;
 use App\Http\Controllers\Customer\FavouriteController;
 use App\Http\Controllers\Customer\OrderController;
 use App\Http\Controllers\Customer\OrderPhoneVerificationController;
@@ -49,10 +53,12 @@ use App\Http\Controllers\Delivery\DeliveryRequestController;
 use App\Http\Controllers\DeliveryLocationController;
 use App\Http\Controllers\EarningsController;
 use App\Http\Controllers\GeocodingController;
+use App\Http\Controllers\MmpayController;
 use App\Http\Controllers\NearbyBranchController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\NrcController;
 use App\Http\Controllers\PartnerSettlementController;
+use App\Http\Controllers\PayoutAccountController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Public\AdvertisementTrackingController;
 use App\Http\Controllers\Public\PublicGrowthController;
@@ -211,6 +217,12 @@ Route::middleware(['auth', 'verified', 'account.active', 'role:customer'])
             ->whereNumber('order')
             ->name('orders.show');
 
+        Route::get('/refunds', [CustomerRefundController::class, 'index'])->name('refunds.index');
+        Route::post('/refunds', [CustomerRefundController::class, 'storeRefund'])->name('refunds.store');
+        Route::patch('/refunds/{refund}/destination', [CustomerRefundController::class, 'updateRefundDestination'])->name('refunds.destination');
+        Route::post('/refund-destinations', [CustomerRefundController::class, 'storeDestination'])->name('refund-destinations.store');
+        Route::get('/refund-destinations/{destination}/qr', [CustomerRefundController::class, 'qrImage'])->name('refund-destinations.qr');
+
         Route::get('/addresses', [CustomerPageController::class, 'addressesIndex'])->name('addresses.index');
         Route::get('/addresses/create', [CustomerPageController::class, 'addressesCreate'])->name('addresses.create');
         Route::get('/addresses/{address}', [CustomerPageController::class, 'addressesShow'])
@@ -263,6 +275,11 @@ Route::middleware(['auth', 'account.active', 'role:customer'])
             Route::post('/{order}/cancel', [OrderController::class, 'cancel'])->name('cancel');
             Route::post('/{order}/review', [ReviewController::class, 'store'])->name('review.store');
         });
+
+        Route::post('/payments/mmpay/create', [MmpayController::class, 'createPayment'])
+            ->name('mmpay.create');
+        Route::get('/payments/mmpay/{gatewayOrderId}/status', [MmpayController::class, 'status'])
+            ->name('mmpay.status');
 
         Route::prefix('addresses')->name('addresses.')->group(function () {
             Route::get('/', [CustomerAddressController::class, 'index'])->name('index');
@@ -402,6 +419,12 @@ Route::middleware(['auth', 'account.active', 'role:restaurant'])
 
         Route::get('/earnings', [EarningsController::class, 'restaurant'])->name('earnings');
         Route::get('/settlements', [PartnerSettlementController::class, 'restaurant'])->name('settlements.index');
+        Route::patch('/settlements/preference', [PartnerSettlementController::class, 'updateRestaurantPreference'])->name('settlements.preference');
+        Route::get('/payout-accounts', [PayoutAccountController::class, 'index'])->name('payout-accounts.index');
+        Route::post('/payout-accounts', [PayoutAccountController::class, 'store'])->name('payout-accounts.store');
+        Route::patch('/payout-accounts/{payoutAccount}', [PayoutAccountController::class, 'update'])->name('payout-accounts.update');
+        Route::patch('/payout-accounts/{payoutAccount}/default', [PayoutAccountController::class, 'setDefault'])->name('payout-accounts.default');
+        Route::get('/payout-accounts/{payoutAccount}/qr', [PayoutAccountController::class, 'qrImage'])->name('payout-accounts.qr');
         Route::get('/coverage', [CoverageController::class, 'show'])->name('coverage.show');
 
         // Business Growth (Restaurant)
@@ -473,6 +496,12 @@ Route::middleware(['auth', 'account.active', 'role:delivery_partner'])
 
         Route::get('/earnings', [EarningsController::class, 'deliveryPartner'])->name('earnings');
         Route::get('/settlements', [PartnerSettlementController::class, 'deliveryPartner'])->name('settlements.index');
+        Route::patch('/settlements/preference', [PartnerSettlementController::class, 'updateDeliveryPartnerPreference'])->name('settlements.preference');
+        Route::get('/payout-accounts', [PayoutAccountController::class, 'index'])->name('payout-accounts.index');
+        Route::post('/payout-accounts', [PayoutAccountController::class, 'store'])->name('payout-accounts.store');
+        Route::patch('/payout-accounts/{payoutAccount}', [PayoutAccountController::class, 'update'])->name('payout-accounts.update');
+        Route::patch('/payout-accounts/{payoutAccount}/default', [PayoutAccountController::class, 'setDefault'])->name('payout-accounts.default');
+        Route::get('/payout-accounts/{payoutAccount}/qr', [PayoutAccountController::class, 'qrImage'])->name('payout-accounts.qr');
         Route::get('/cod-remittances', [DeliveryCodRemittanceController::class, 'index'])->name('cod-remittances.index');
         Route::post('/cod-remittances/{remittance}/submit', [DeliveryCodRemittanceController::class, 'submit'])->name('cod-remittances.submit');
     });
@@ -507,15 +536,41 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::get('/branches', [AdminListController::class, 'branches'])
             ->middleware('permission:branches.view')
             ->name('branches.index');
+        Route::get('/branches/{branch}', [AdminListController::class, 'showBranch'])
+            ->whereNumber('branch')
+            ->middleware('permission:branches.view')
+            ->name('branches.show');
+        Route::get('/branches/{branch}/documents/{type}', [AdminListController::class, 'branchDocument'])
+            ->whereNumber('branch')
+            ->whereIn('type', ['business_document'])
+            ->middleware('permission:branches.view')
+            ->name('branches.document');
         Route::get('/delivery-partners', [AdminListController::class, 'deliveryPartners'])
             ->middleware('permission:delivery_partners.view')
             ->name('delivery-partners.index');
+        Route::get('/delivery-partners/{deliveryPartner}', [AdminListController::class, 'showDeliveryPartner'])
+            ->whereNumber('deliveryPartner')
+            ->middleware('permission:delivery_partners.view')
+            ->name('delivery-partners.show');
+        Route::get('/delivery-partners/{deliveryPartner}/documents/{type}', [AdminListController::class, 'deliveryPartnerDocument'])
+            ->whereNumber('deliveryPartner')
+            ->whereIn('type', ['nrc_front', 'nrc_back', 'identity_document', 'license_document'])
+            ->middleware('permission:delivery_partners.view')
+            ->name('delivery-partners.document');
         Route::get('/subscriptions', [AdminListController::class, 'subscriptions'])
             ->middleware('permission:subscriptions.view')
             ->name('subscriptions.index');
+        Route::get('/subscriptions/{subscription}', [AdminListController::class, 'showSubscription'])
+            ->whereNumber('subscription')
+            ->middleware('permission:subscriptions.view')
+            ->name('subscriptions.show');
         Route::get('/orders', [AdminListController::class, 'orders'])
             ->middleware('permission:orders.view')
             ->name('orders.index');
+        Route::get('/orders/{order}', [AdminListController::class, 'showOrder'])
+            ->whereNumber('order')
+            ->middleware('permission:orders.view')
+            ->name('orders.show');
         Route::get('/deliveries/monitor', fn () => view('pages.admin.deliveries.monitor'))
             ->middleware('permission:orders.track')
             ->name('deliveries.monitor');
@@ -539,6 +594,23 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::patch('/subscriptions/{subscription}/status', [ApprovalController::class, 'updateSubscription'])
             ->middleware('permission:subscriptions.manage')
             ->name('subscriptions.status');
+
+        // Safe bulk actions
+        Route::post('/restaurants/bulk', [BulkActionController::class, 'restaurants'])
+            ->middleware('permission:restaurants.approve')
+            ->name('restaurants.bulk');
+        Route::post('/branches/bulk', [BulkActionController::class, 'branches'])
+            ->middleware('permission:branches.approve')
+            ->name('branches.bulk');
+        Route::post('/delivery-partners/bulk', [BulkActionController::class, 'deliveryPartners'])
+            ->middleware('permission:delivery_partners.verify')
+            ->name('delivery-partners.bulk');
+        Route::post('/subscriptions/bulk', [BulkActionController::class, 'subscriptions'])
+            ->middleware('permission:subscriptions.manage')
+            ->name('subscriptions.bulk');
+        Route::post('/orders/bulk', [BulkActionController::class, 'orders'])
+            ->middleware('permission:orders.cancel')
+            ->name('orders.bulk');
         Route::get('/subscriptions/eligibility', [ApprovalController::class, 'subscriptionOverview'])
             ->middleware('permission:subscriptions.view')
             ->name('subscriptions.eligibility');
@@ -565,6 +637,12 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::get('/refunds', [RefundController::class, 'index'])
             ->middleware('permission:payments.view')
             ->name('refunds.index');
+        Route::get('/refunds/{refund}/qr', [RefundController::class, 'destinationQr'])
+            ->middleware('permission:payments.view')
+            ->name('refunds.qr');
+        Route::get('/refunds/{refund}/receipt', [RefundController::class, 'transferReceipt'])
+            ->middleware('permission:payments.view')
+            ->name('refunds.receipt');
         Route::post('/payments/{payment}/refunds', [RefundController::class, 'store'])
             ->middleware('permission:payments.refund')
             ->name('refunds.store');
@@ -618,6 +696,9 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::get('/settlements', [SettlementController::class, 'index'])
             ->middleware('permission:settlements.view')
             ->name('settlements.index');
+        Route::get('/settlements/recipients/search', [SettlementController::class, 'recipients'])
+            ->middleware('permission:settlements.manage')
+            ->name('settlements.recipients.search');
         Route::get('/settlements/{settlement}', [SettlementController::class, 'show'])
             ->middleware('permission:settlements.view')
             ->name('settlements.show');
@@ -628,7 +709,30 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
             Route::post('/settlements/generate-monthly-riders', [SettlementController::class, 'generateMonthlyRiders'])
                 ->name('settlements.generate-monthly-riders');
             Route::patch('/settlements/{settlement}/process', [SettlementController::class, 'process'])->name('settlements.process');
+            Route::get('/settlements/{settlement}/payout-accounts', [SettlementController::class, 'approvedPayoutAccounts'])->name('settlements.payout-accounts');
+            Route::get('/settlements/{settlement}/receipt', [SettlementController::class, 'transferReceipt'])->name('settlements.receipt');
+
+            Route::get('/settlement-settings', [SettlementManagementController::class, 'settings'])->name('settlement-settings.index');
+            Route::patch('/settlement-settings/{setting}', [SettlementManagementController::class, 'updateSetting'])->name('settlement-settings.update');
+            Route::get('/settlements-preview', [SettlementManagementController::class, 'preview'])->name('settlements.preview');
+            Route::post('/settlements/generate-cycle', [SettlementManagementController::class, 'generateCycle'])->name('settlements.generate-cycle');
+            Route::post('/settlements/{settlement}/approve', [SettlementManagementController::class, 'approve'])->name('settlements.approve');
+            Route::post('/settlements/{settlement}/start-processing', [SettlementManagementController::class, 'startProcessing'])->name('settlements.start-processing');
+            Route::post('/settlements/{settlement}/confirm-paid', [SettlementManagementController::class, 'confirmPaid'])->name('settlements.confirm-paid');
+            Route::post('/settlements/{settlement}/mark-failed', [SettlementManagementController::class, 'markFailed'])->name('settlements.mark-failed');
+            Route::get('/settlements-reconciliation', [SettlementManagementController::class, 'reconciliation'])->name('settlements.reconciliation');
         });
+
+        // Payout account verification (admin)
+        Route::get('/payout-accounts', [PayoutAccountAdminController::class, 'index'])
+            ->middleware('permission:settlements.view')
+            ->name('payout-accounts.index');
+        Route::get('/payout-accounts/{payoutAccount}/qr', [PayoutAccountAdminController::class, 'qrImage'])
+            ->middleware('permission:settlements.view')
+            ->name('payout-accounts.qr');
+        Route::patch('/payout-accounts/{payoutAccount}/verify', [PayoutAccountAdminController::class, 'verify'])
+            ->middleware('permission:settlements.manage')
+            ->name('payout-accounts.verify');
 
         // Subscription plans & invoices
         Route::get('/subscription-plans', [AdminSubscriptionPlanController::class, 'index'])
@@ -688,6 +792,9 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         Route::put('/branches/{branch}/delivery-zones', [LocationManagementController::class, 'syncBranchZones'])
             ->middleware('permission:branches.approve')
             ->name('branches.delivery-zones');
+        Route::put('/delivery-partners/{deliveryPartner}/delivery-zones', [LocationManagementController::class, 'syncRiderZones'])
+            ->middleware('permission:service_zones.manage')
+            ->name('delivery-partners.delivery-zones');
         Route::get('/location/analytics', [LocationManagementController::class, 'areaAnalytics'])
             ->middleware('permission:reports.view')
             ->name('location.analytics');
@@ -726,6 +833,9 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
             Route::patch('/advertisements/{advertisement}/review', [AdvertisementAdminController::class, 'review'])
                 ->middleware('permission:advertisements.approve')
                 ->name('advertisements.review');
+            Route::post('/advertisements/bulk', [BulkActionController::class, 'advertisements'])
+                ->middleware('permission:advertisements.view')
+                ->name('advertisements.bulk');
 
             Route::get('/advertisement-invoices', [AdvertisementInvoiceController::class, 'index'])
                 ->middleware('permission:advertisements.manage_billing')
@@ -883,5 +993,8 @@ Route::middleware(['auth', 'account.active'])->group(function () {
 | 7. Authentication Routes
 |--------------------------------------------------------------------------
 */
+
+Route::post('/api/mmpay/webhook', [MmpayController::class, 'webhook'])
+    ->name('mmpay.webhook');
 
 require __DIR__.'/auth.php';

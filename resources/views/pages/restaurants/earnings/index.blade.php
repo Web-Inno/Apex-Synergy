@@ -25,6 +25,12 @@
                 <div class="mt-2 font-display font-bold text-3xl text-emerald-700" x-text="Number(summary.net_earnings || 0).toLocaleString() + ' MMK'"></div>
             </div>
         </div>
+
+        <x-partner-settlement-panel
+            :settlements-url="route('restaurant.settlements.index')"
+            :preference-url="route('restaurant.settlements.preference')"
+            :payout-accounts-url="route('restaurant.payout-accounts.index')"
+        />
     </div>
 
     <script>

@@ -11,7 +11,6 @@ use App\Models\SubscriptionInvoice;
 use App\Services\AuditLogService;
 use App\Services\Finance\SubscriptionBillingService;
 use App\Services\RestaurantMarketplaceEligibilityService;
-use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -112,8 +111,10 @@ class ApprovalController extends Controller
 
         $validated = $request->validate([
             'status' => ['required', 'string', Rule::in(['active', 'cancelled', 'expired', 'suspended'])],
-            'starts_at' => ['nullable', 'date'],
-            'ends_at' => ['nullable', 'date'],
+            'starts_at' => ['nullable', 'date_format:Y-m-d'],
+            // Terms are always computed server-side from the plan; accepting this would
+            // permit backdating and overlapping subscription periods.
+            'ends_at' => ['prohibited'],
             'is_complimentary' => ['sometimes', 'boolean'],
             'suspension_reason' => ['nullable', 'string', 'max:500'],
             'payment_method' => ['nullable', 'string', 'max:30'],
@@ -129,54 +130,14 @@ class ApprovalController extends Controller
             $updates['suspension_reason'] = $validated['suspension_reason'] ?? 'Suspended by administrator.';
         }
 
-        if ($validated['status'] === 'active') {
-            $plan = $subscription->plan;
-            $isComplimentary = (bool) ($updates['is_complimentary'] ?? $subscription->is_complimentary);
-            $existingInvoice = $subscription->invoice;
-            $alreadyPaid = $existingInvoice !== null && $existingInvoice->status === SubscriptionInvoice::STATUS_PAID;
-
-            if (! $isComplimentary && (float) ($plan?->price ?? 0) > 0 && ! $alreadyPaid && empty($validated['payment_reference'])) {
-                return response()->json([
-                    'message' => 'Verified payment reference or a paid subscription invoice is required before activating a paid subscription.',
-                ], 422);
-            }
-
-            $startsAt = isset($validated['starts_at'])
-                ? Carbon::parse($validated['starts_at'])
-                : ($subscription->starts_at ?? now());
-
-            $updates['starts_at'] = $startsAt;
-
-            if ($plan->is_lifetime) {
-                $updates['ends_at'] = isset($validated['ends_at']) ? Carbon::parse($validated['ends_at']) : null;
-            } else {
-                $endsAt = isset($validated['ends_at'])
-                    ? Carbon::parse($validated['ends_at'])
-                    : ($plan->billing_cycle === 'yearly' ? $startsAt->copy()->addYear() : $startsAt->copy()->addMonth());
-
-                if ($endsAt->lte($startsAt)) {
-                    return response()->json([
-                        'message' => 'Time-based subscriptions must have an end date after starts_at.',
-                    ], 422);
-                }
-
-                $updates['ends_at'] = $endsAt;
-            }
-        }
-
         DB::transaction(function () use ($request, $subscription, $updates, $validated): void {
             $old = $subscription->only(['status', 'starts_at', 'ends_at', 'is_complimentary']);
 
             $subscription->forceFill($updates)->save();
-
-            if ($validated['status'] === 'active' && ! ($updates['is_complimentary'] ?? $subscription->is_complimentary)) {
-                $billing = app(SubscriptionBillingService::class);
-                $invoice = $billing->createInvoiceForSubscription($subscription, $validated['payment_method'] ?? null);
-                $billing->markInvoicePaid(
-                    $invoice,
-                    $request->user()->id,
-                    $validated['payment_method'] ?? null,
-                    $validated['payment_reference'] ?? null
+            if ($validated['status'] === 'active') {
+                $subscription = app(SubscriptionBillingService::class)->activateSubscription(
+                    $subscription,
+                    $validated['starts_at'] ?? null
                 );
             }
 

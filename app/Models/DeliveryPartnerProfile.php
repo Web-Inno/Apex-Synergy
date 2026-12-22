@@ -59,6 +59,11 @@ class DeliveryPartnerProfile extends Model
         return $this->hasMany(Delivery::class, 'delivery_partner_id');
     }
 
+    public function deliveryZones(): HasMany
+    {
+        return $this->hasMany(RiderDeliveryZone::class, 'delivery_partner_id');
+    }
+
     public function isApproved(): bool
     {
         return $this->verification_status === 'approved';

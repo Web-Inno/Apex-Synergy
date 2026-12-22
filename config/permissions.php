@@ -146,6 +146,7 @@ return [
                 'subscriptions.manage',
                 'menu.moderate',
                 'orders.view',
+                'orders.cancel',
                 'orders.track',
                 'deliveries.assign',
                 'payments.view',

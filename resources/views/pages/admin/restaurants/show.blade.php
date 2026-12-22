@@ -37,11 +37,11 @@
                             <h2 class="font-display font-bold text-2xl text-[#171717]" x-text="restaurant?.name || 'Restaurant Review'"></h2>
                             <span
                                 x-show="restaurant?.approval_status"
-                                class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold"
+                                    class="admin-badge"
                                 :class="adminStatusClass(restaurant?.approval_status)"
                                 x-text="adminLabel(restaurant?.approval_status)"
                             ></span>
-                            <span class="inline-flex items-center gap-1 rounded-full border border-[#ECE8DE] bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#777777]">
+                            <span class="admin-badge admin-badge-sm border-[#ECE8DE] bg-white text-[#777777]">
                                 Read-only
                             </span>
                         </div>
@@ -57,21 +57,21 @@
                         x-show="restaurant?.approval_status !== 'approved'"
                         @click="setStatus('approved')"
                         :disabled="busyKey === `approval-${restaurant?.id}`"
-                        class="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        class="admin-btn admin-btn-sm admin-btn-success"
                     >Approve</button>
                     <button
                         type="button"
                         x-show="restaurant?.approval_status !== 'rejected'"
                         @click="setStatus('rejected')"
                         :disabled="busyKey === `approval-${restaurant?.id}`"
-                        class="rounded-xl bg-red-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50"
+                        class="admin-btn admin-btn-sm admin-btn-danger"
                     >Reject</button>
                     <button
                         type="button"
                         x-show="restaurant?.approval_status !== 'suspended'"
                         @click="setStatus('suspended')"
                         :disabled="busyKey === `approval-${restaurant?.id}`"
-                        class="rounded-xl border border-[#DCD6C8] bg-white px-3.5 py-2 text-xs font-bold text-[#171717] hover:bg-[#FFFDF8] disabled:opacity-50"
+                        class="admin-btn admin-btn-sm admin-btn-secondary"
                     >Suspend</button>
                 </div>
             @endif
@@ -95,39 +95,39 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" x-show="restaurant" x-cloak>
             {{-- Restaurant Information --}}
-            <section class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm space-y-4">
-                <h3 class="font-display font-bold text-base text-[#171717]">Restaurant Information</h3>
+            <section class="admin-card space-y-4 p-5">
+                <h3 class="admin-section-title">Restaurant Information</h3>
                 <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                     <div>
-                        <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Business Name</dt>
-                        <dd class="mt-1 font-semibold text-[#171717]" x-text="restaurant?.name || '—'"></dd>
+                        <dt class="admin-kv-label">Business Name</dt>
+                        <dd class="admin-kv-value font-semibold" x-text="restaurant?.name || '—'"></dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Slug</dt>
-                        <dd class="mt-1 font-mono text-xs text-[#171717]" x-text="restaurant?.slug || '—'"></dd>
+                        <dt class="admin-kv-label">Slug</dt>
+                        <dd class="admin-kv-value font-mono text-xs" x-text="restaurant?.slug || '—'"></dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Contact Phone</dt>
-                        <dd class="mt-1 text-[#171717]" x-text="restaurant?.phone || '—'"></dd>
+                        <dt class="admin-kv-label">Contact Phone</dt>
+                        <dd class="admin-kv-value" x-text="restaurant?.phone || '—'"></dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Contact Email</dt>
-                        <dd class="mt-1 text-[#171717] break-all" x-text="restaurant?.email || '—'"></dd>
+                        <dt class="admin-kv-label">Contact Email</dt>
+                        <dd class="admin-kv-value break-all" x-text="restaurant?.email || '—'"></dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Registered On</dt>
-                        <dd class="mt-1 text-[#171717]" x-text="adminFormatDateTime(restaurant?.created_at)"></dd>
+                        <dt class="admin-kv-label">Registered On</dt>
+                        <dd class="admin-kv-value" x-text="adminFormatDateTime(restaurant?.created_at)"></dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Last Updated</dt>
-                        <dd class="mt-1 text-[#171717]" x-text="adminFormatDateTime(restaurant?.updated_at)"></dd>
+                        <dt class="admin-kv-label">Last Updated</dt>
+                        <dd class="admin-kv-value" x-text="adminFormatDateTime(restaurant?.updated_at)"></dd>
                     </div>
                     <div class="sm:col-span-2">
-                        <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Description</dt>
-                        <dd class="mt-1 text-[#171717] whitespace-pre-line" x-text="restaurant?.description || 'No description provided.'"></dd>
+                        <dt class="admin-kv-label">Description</dt>
+                        <dd class="admin-kv-value whitespace-pre-line" x-text="restaurant?.description || 'No description provided.'"></dd>
                     </div>
                     <div class="sm:col-span-2" x-show="restaurant?.cuisines && restaurant.cuisines.length > 0">
-                        <dt class="text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Cuisine Categories</dt>
+                        <dt class="admin-kv-label mb-1.5">Cuisine Categories</dt>
                         <dd class="flex flex-wrap gap-1.5">
                             <template x-for="cuisine in (restaurant?.cuisines || [])" :key="cuisine.id">
                                 <span class="rounded-full bg-[#FFFDF8] border border-[#DCD6C8] px-2.5 py-0.5 text-xs font-semibold text-[#171717]" x-text="cuisine.name"></span>
@@ -139,68 +139,68 @@
 
             {{-- Owner Account & Approval --}}
             <div class="space-y-6">
-                <section class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm space-y-4">
-                    <h3 class="font-display font-bold text-base text-[#171717]">Owner Account</h3>
+                <section class="admin-card space-y-4 p-5">
+                    <h3 class="admin-section-title">Owner Account</h3>
                     <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                         <div>
-                            <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Owner Name</dt>
-                            <dd class="mt-1 font-semibold text-[#171717]" x-text="restaurant?.user?.name || '—'"></dd>
+                            <dt class="admin-kv-label">Owner Name</dt>
+                            <dd class="admin-kv-value font-semibold" x-text="restaurant?.user?.name || '—'"></dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Account Status</dt>
+                            <dt class="admin-kv-label">Account Status</dt>
                             <dd class="mt-1">
-                                <span class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold" :class="adminStatusClass(restaurant?.user?.status)" x-text="adminLabel(restaurant?.user?.status)"></span>
+                                <span class="admin-badge" :class="adminStatusClass(restaurant?.user?.status)" x-text="adminLabel(restaurant?.user?.status)"></span>
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Email</dt>
-                            <dd class="mt-1 text-[#171717] break-all">
+                            <dt class="admin-kv-label">Email</dt>
+                            <dd class="admin-kv-value break-all">
                                 <span x-text="restaurant?.user?.email || '—'"></span>
                                 <span x-show="restaurant?.user?.email_verified_at" class="ml-1 text-[11px] font-bold text-emerald-700">(Verified)</span>
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Phone</dt>
-                            <dd class="mt-1 text-[#171717]">
+                            <dt class="admin-kv-label">Phone</dt>
+                            <dd class="admin-kv-value">
                                 <span x-text="restaurant?.user?.phone || '—'"></span>
                                 <span x-show="restaurant?.user?.phone_verified_at" class="ml-1 text-[11px] font-bold text-emerald-700">(Verified)</span>
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Last Login</dt>
-                            <dd class="mt-1 text-xs text-[#171717]" x-text="adminFormatDateTime(restaurant?.user?.last_login_at)"></dd>
+                            <dt class="admin-kv-label">Last Login</dt>
+                            <dd class="admin-kv-value text-xs" x-text="adminFormatDateTime(restaurant?.user?.last_login_at)"></dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Joined</dt>
-                            <dd class="mt-1 text-xs text-[#171717]" x-text="adminFormatDateTime(restaurant?.user?.created_at)"></dd>
+                            <dt class="admin-kv-label">Joined</dt>
+                            <dd class="admin-kv-value text-xs" x-text="adminFormatDateTime(restaurant?.user?.created_at)"></dd>
                         </div>
                     </dl>
                 </section>
 
-                <section class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm space-y-4">
-                    <h3 class="font-display font-bold text-base text-[#171717]">Approval, Commission &amp; Eligibility</h3>
+                <section class="admin-card space-y-4 p-5">
+                    <h3 class="admin-section-title">Approval, Commission &amp; Eligibility</h3>
                     <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                         <div>
-                            <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Standard Commission</dt>
-                            <dd class="mt-1 font-semibold text-[#171717]" x-text="restaurant?.commission_rate !== null && restaurant?.commission_rate !== undefined ? `${restaurant.commission_rate}%` : '—'"></dd>
+                            <dt class="admin-kv-label">Standard Commission</dt>
+                            <dd class="admin-kv-value font-semibold" x-text="restaurant?.commission_rate !== null && restaurant?.commission_rate !== undefined ? `${restaurant.commission_rate}%` : '—'"></dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Commission Override</dt>
-                            <dd class="mt-1 font-semibold text-[#171717]" x-text="restaurant?.commission_rate_override !== null && restaurant?.commission_rate_override !== undefined ? `${restaurant.commission_rate_override}%` : 'None'"></dd>
+                            <dt class="admin-kv-label">Commission Override</dt>
+                            <dd class="admin-kv-value font-semibold" x-text="restaurant?.commission_rate_override !== null && restaurant?.commission_rate_override !== undefined ? `${restaurant.commission_rate_override}%` : 'None'"></dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Reviewed By</dt>
-                            <dd class="mt-1 text-xs text-[#171717]" x-text="restaurant?.approver ? `${restaurant.approver.name} (${restaurant.approver.email})` : '—'"></dd>
+                            <dt class="admin-kv-label">Reviewed By</dt>
+                            <dd class="admin-kv-value text-xs" x-text="restaurant?.approver ? `${restaurant.approver.name} (${restaurant.approver.email})` : '—'"></dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Approved At</dt>
-                            <dd class="mt-1 text-xs text-[#171717]" x-text="adminFormatDateTime(restaurant?.approved_at)"></dd>
+                            <dt class="admin-kv-label">Approved At</dt>
+                            <dd class="admin-kv-value text-xs" x-text="adminFormatDateTime(restaurant?.approved_at)"></dd>
                         </div>
                         <div class="sm:col-span-2">
-                            <dt class="text-xs font-bold uppercase tracking-wider text-[#777777]">Marketplace Eligibility</dt>
+                            <dt class="admin-kv-label">Marketplace Eligibility</dt>
                             <dd class="mt-1 flex flex-wrap items-center gap-2">
                                 <span
-                                    class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold"
+                                class="admin-badge"
                                     :class="restaurant?.marketplace_eligible ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'"
                                     x-text="restaurant?.marketplace_eligible ? 'Eligible' : 'Not Eligible'"
                                 ></span>
@@ -212,9 +212,9 @@
             </div>
 
             {{-- Verification Documents --}}
-            <section class="lg:col-span-2 rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm space-y-4">
+            <section class="lg:col-span-2 admin-card space-y-4 p-5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h3 class="font-display font-bold text-base text-[#171717]">Verification &amp; Documents</h3>
+                    <h3 class="admin-section-title">Verification &amp; Documents</h3>
                     <span class="text-xs text-[#777777]">NRC: <span class="font-mono font-semibold text-[#171717]" x-text="restaurant?.nrc_number || 'Not provided'"></span></span>
                 </div>
 
@@ -225,7 +225,7 @@
                         { key: 'business_document', label: 'Business Document' },
                     ]" :key="doc.key">
                         <div class="rounded-2xl border border-[#ECE8DE] bg-[#FFFDF8] p-4 flex flex-col justify-between gap-3">
-                            <div class="text-xs font-bold uppercase tracking-wider text-[#777777]" x-text="doc.label"></div>
+                            <div class="admin-kv-label" x-text="doc.label"></div>
 
                             <template x-if="restaurant?.documents?.[doc.key]?.url && !restaurant?.documents?.[doc.key]?.is_pdf">
                                 <a :href="restaurant.documents[doc.key].url" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-xl border border-[#ECE8DE] bg-white">
@@ -234,7 +234,7 @@
                             </template>
 
                             <template x-if="restaurant?.documents?.[doc.key]?.url && restaurant?.documents?.[doc.key]?.is_pdf">
-                                <a :href="restaurant.documents[doc.key].url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center rounded-xl bg-white border border-[#DCD6C8] px-3 py-3 text-xs font-bold text-[#171717] hover:bg-[#FFFBE6]">
+                                <a :href="restaurant.documents[doc.key].url" target="_blank" rel="noopener noreferrer" class="admin-btn admin-btn-sm admin-btn-secondary w-full justify-center">
                                     Open PDF Document ↗
                                 </a>
                             </template>
@@ -262,9 +262,9 @@
             </section>
 
             {{-- Branches --}}
-            <section class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm space-y-4">
+            <section class="admin-card space-y-4 p-5">
                 <div class="flex items-center justify-between gap-2">
-                    <h3 class="font-display font-bold text-base text-[#171717]">Branches (<span x-text="restaurant?.branches_count ?? 0"></span>)</h3>
+                    <h3 class="admin-section-title">Branches (<span x-text="restaurant?.branches_count ?? 0"></span>)</h3>
                     <span class="text-xs text-[#777777]">
                         <span x-text="restaurant?.menu_categories_count ?? 0"></span> categories •
                         <span x-text="restaurant?.menu_items_count ?? 0"></span> menu items
@@ -281,11 +281,11 @@
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div class="flex items-center gap-2 font-bold text-[#171717]">
                                     <span x-text="branch.name"></span>
-                                    <span x-show="branch.is_main" class="rounded-full bg-[#FFD900] px-2 py-0.5 text-[10px] font-bold text-[#171717]">Main</span>
+                                    <span x-show="branch.is_main" class="admin-badge admin-badge-sm border-[#FFD900] bg-[#FFD900] text-[#171717]">Main</span>
                                 </div>
                                 <div class="flex flex-wrap gap-1.5">
-                                    <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold" :class="adminStatusClass(branch.approval_status)" x-text="adminLabel(branch.approval_status)"></span>
-                                    <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold" :class="adminStatusClass(branch.operating_status)" x-text="adminLabel(branch.operating_status)"></span>
+                                    <span class="admin-badge admin-badge-sm" :class="adminStatusClass(branch.approval_status)" x-text="adminLabel(branch.approval_status)"></span>
+                                    <span class="admin-badge admin-badge-sm" :class="adminStatusClass(branch.operating_status)" x-text="adminLabel(branch.operating_status)"></span>
                                 </div>
                             </div>
                             <div class="text-[#777777]" x-text="[branch.address, branch.township, branch.city].filter(Boolean).join(', ') || 'No address'"></div>
@@ -302,8 +302,8 @@
 
             {{-- Subscriptions & Policies --}}
             <div class="space-y-6">
-                <section class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm space-y-4">
-                    <h3 class="font-display font-bold text-base text-[#171717]">Subscriptions</h3>
+                <section class="admin-card space-y-4 p-5">
+                    <h3 class="admin-section-title">Subscriptions</h3>
 
                     <div x-show="!restaurant?.subscriptions || restaurant.subscriptions.length === 0" class="text-xs text-[#777777]">
                         No subscription records yet.
@@ -321,14 +321,14 @@
                                         • Max branches: <span x-text="sub.max_branches_snapshot ?? '—'"></span>
                                     </div>
                                 </div>
-                                <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold" :class="adminStatusClass(sub.status)" x-text="adminLabel(sub.status)"></span>
+                                <span class="admin-badge admin-badge-sm" :class="adminStatusClass(sub.status)" x-text="adminLabel(sub.status)"></span>
                             </div>
                         </template>
                     </div>
                 </section>
 
-                <section x-show="restaurant?.policy_acceptances && restaurant.policy_acceptances.length > 0" class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm space-y-3">
-                    <h3 class="font-display font-bold text-base text-[#171717]">Accepted Policies</h3>
+                <section x-show="restaurant?.policy_acceptances && restaurant.policy_acceptances.length > 0" class="admin-card space-y-3 p-5">
+                    <h3 class="admin-section-title">Accepted Policies</h3>
                     <ul class="divide-y divide-[#ECE8DE] text-xs">
                         <template x-for="policy in (restaurant?.policy_acceptances || [])" :key="policy.id">
                             <li class="py-2 flex items-center justify-between gap-2">

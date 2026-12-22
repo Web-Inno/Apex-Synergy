@@ -64,19 +64,27 @@ it('creates subscription invoice on subscribe and posts subscription revenue led
     $subscription = RestaurantSubscription::findOrFail($subscriptionId);
     expect((float) $subscription->commission_rate_snapshot)->toBe(12.0);
 
-    // Admin activates subscription -> invoice marked paid & TYPE_SUBSCRIPTION_FEE posted idempotently
+    // A reference is not payment verification: paid plans remain inactive until the
+    // invoice is verified through the dedicated workflow.
     $this->actingAs($admin)
         ->patchJson(route('admin.subscriptions.status', $subscription), [
             'status' => 'active',
             'payment_method' => 'kbzpay',
             'payment_reference' => 'KBZ-SUB-001',
         ])
-        ->assertOk()
-        ->assertJsonPath('data.status', 'active');
+        ->assertStatus(422);
+
+    $this->actingAs($admin)
+        ->patchJson(route('admin.subscription-invoices.pay', $invoiceId), [
+            'payment_method' => 'kbzpay',
+            'payment_reference' => 'KBZ-SUB-001',
+        ])
+        ->assertOk();
 
     $invoice = SubscriptionInvoice::findOrFail($invoiceId);
     expect($invoice->status)->toBe(SubscriptionInvoice::STATUS_PAID)
         ->and($invoice->paid_at)->not->toBeNull();
+    expect($subscription->refresh()->status)->toBe('active');
 
     $tx = FinancialTransaction::where('idempotency_key', 'sub_invoice:'.$invoice->id.':paid')->first();
     expect($tx)->not->toBeNull()

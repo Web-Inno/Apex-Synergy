@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\DeliveryFeeRule;
 use App\Models\RestaurantBranch;
 use App\Models\ServiceZone;
+use App\Services\Location\CoverageService;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
@@ -15,7 +16,7 @@ class DeliveryPricingService
     /**
      * Calculate customer delivery fee from branch coverage, active service zones, and fee rules.
      *
-     * @return array{fee: float, distance_km: ?float, service_zone_id: ?int, delivery_fee_rule_id: ?int}
+     * @return array{fee: float, distance_km: ?float, service_zone_id: ?int, service_zone_name: ?string, delivery_fee_rule_id: ?int, rule_snapshot: ?array}
      *
      * @throws InvalidArgumentException
      */
@@ -33,7 +34,9 @@ class DeliveryPricingService
                 'fee' => round((float) config('delivery.pricing.unlocated_fallback_fee', 2000.00), 2),
                 'distance_km' => null,
                 'service_zone_id' => null,
+                'service_zone_name' => null,
                 'delivery_fee_rule_id' => null,
+                'rule_snapshot' => null,
             ];
         }
 
@@ -47,9 +50,9 @@ class DeliveryPricingService
             2
         );
 
-        if ($distanceKm > (float) $branch->delivery_radius_km) {
-            throw new InvalidArgumentException('Delivery address is outside this branch delivery radius.');
-        }
+        // Coverage (branch area/radius plus subscription cap) and pricing are intentionally
+        // separate. A zone only prices a delivery that coverage has already allowed.
+        app(CoverageService::class)->validateCoverage($branch, $deliveryLat, $deliveryLng);
 
         $activeZones = ServiceZone::query()
             ->where('is_active', true)
@@ -68,7 +71,9 @@ class DeliveryPricingService
                 'fee' => $this->resolveFallbackTierFee($distanceKm),
                 'distance_km' => $distanceKm,
                 'service_zone_id' => null,
+                'service_zone_name' => null,
                 'delivery_fee_rule_id' => null,
+                'rule_snapshot' => null,
             ];
         }
 
@@ -93,7 +98,9 @@ class DeliveryPricingService
                 'fee' => round((float) $matchedZone->base_delivery_fee, 2),
                 'distance_km' => $distanceKm,
                 'service_zone_id' => $matchedZone->id,
+                'service_zone_name' => $matchedZone->name,
                 'delivery_fee_rule_id' => null,
+                'rule_snapshot' => null,
             ];
         }
 
@@ -101,7 +108,14 @@ class DeliveryPricingService
             'fee' => round((float) $matchedRule->fee, 2),
             'distance_km' => $distanceKm,
             'service_zone_id' => $matchedZone->id,
+            'service_zone_name' => $matchedZone->name,
             'delivery_fee_rule_id' => $matchedRule->id,
+            'rule_snapshot' => [
+                'minimum_distance_km' => (float) $matchedRule->minimum_distance_km,
+                'maximum_distance_km' => $matchedRule->maximum_distance_km !== null ? (float) $matchedRule->maximum_distance_km : null,
+                'fee' => (float) $matchedRule->fee,
+                'base_delivery_fee' => (float) $matchedZone->base_delivery_fee,
+            ],
         ];
     }
 

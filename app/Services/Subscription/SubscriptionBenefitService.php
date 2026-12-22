@@ -17,7 +17,7 @@ class SubscriptionBenefitService
             ->with('plan')
             ->where('status', 'active')
             ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
-            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', $now))
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $now))
             ->latest('id')
             ->first();
     }
@@ -112,18 +112,8 @@ class SubscriptionBenefitService
      */
     public function handleSubscriptionDowngrade(RestaurantProfile $restaurant): void
     {
-        $maxRadius = $this->getMaximumDeliveryRadius($restaurant);
-
-        foreach ($restaurant->branches as $branch) {
-            $area = RestaurantServiceArea::query()
-                ->where('restaurant_branch_id', $branch->id)
-                ->where('status', 'approved')
-                ->latest('id')
-                ->first();
-
-            if ($area !== null && (float) $area->approved_radius_km > $maxRadius) {
-                $area->forceFill(['approved_radius_km' => $maxRadius])->save();
-            }
-        }
+        // Coverage configuration is retained for future plan upgrades. All customer-facing
+        // checks call CoverageService, which applies the current plan cap dynamically.
+        // Accepted orders retain their order-time coverage snapshot and are never cancelled.
     }
 }

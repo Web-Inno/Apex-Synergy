@@ -11,12 +11,15 @@ class RiderDeliveryZone extends Model
         'delivery_partner_id',
         'service_zone_id',
         'is_active',
+        'boundary_snapshot',
+        'zone_name_snapshot',
     ];
 
     protected function casts(): array
     {
         return [
             'is_active' => 'boolean',
+            'boundary_snapshot' => 'array',
         ];
     }
 

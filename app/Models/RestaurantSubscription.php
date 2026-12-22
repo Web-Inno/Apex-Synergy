@@ -65,6 +65,8 @@ class RestaurantSubscription extends Model
 
         $invoice = $this->relationLoaded('invoice') ? $this->invoice : $this->invoice()->first();
         if ($invoice === null) {
+            // Legacy subscriptions predate subscription invoices. New paid terms always
+            // receive an invoice in the creation transaction and are checked there.
             return true;
         }
 

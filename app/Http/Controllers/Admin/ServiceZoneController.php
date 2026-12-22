@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\DeliveryFeeRule;
+use App\Models\Order;
 use App\Models\ServiceZone;
 use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
@@ -31,12 +32,19 @@ class ServiceZoneController extends Controller
             ]);
         }
 
-        return response()->json([
-            'data' => ServiceZone::query()
+        $query = ServiceZone::query()
                 ->with(['feeRules' => fn ($query) => $query->orderBy('minimum_distance_km')->orderBy('id')])
-                ->orderBy('id')
-                ->get(),
-        ]);
+                ->withCount(['branchAssignments', 'riderAssignments'])
+                ->when($request->filled('q'), fn ($q) => $q->where('name', 'like', '%'.trim($request->string('q')->toString()).'%'))
+                ->orderBy('id');
+
+        if ($request->filled('page') || $request->filled('per_page')) {
+            $perPage = min(100, max(1, (int) $request->input('per_page', 20)));
+            $page = $query->paginate($perPage);
+            return response()->json(['data' => $page->items(), 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total(), 'per_page' => $page->perPage()]]);
+        }
+
+        return response()->json(['data' => $query->get()]);
     }
 
     public function show(ServiceZone $serviceZone): JsonResponse
@@ -150,9 +158,17 @@ class ServiceZoneController extends Controller
         $result = DB::transaction(function () use ($request, $serviceZone) {
             $zone = ServiceZone::query()->whereKey($serviceZone->id)->lockForUpdate()->firstOrFail();
 
-            if ($zone->feeRules()->exists()) {
+            $ruleIds = $zone->feeRules()->lockForUpdate()->pluck('id');
+            $references = [
+                'fee rules' => $ruleIds->isNotEmpty(),
+                'branch assignments' => $zone->branchAssignments()->lockForUpdate()->exists(),
+                'rider assignments' => $zone->riderAssignments()->lockForUpdate()->exists(),
+                'historical orders' => $ruleIds->isNotEmpty() && Order::query()->whereIn('applied_pricing_rule_id', $ruleIds)->exists(),
+            ];
+            $blockedBy = array_keys(array_filter($references));
+            if ($blockedBy !== []) {
                 return [
-                    'error' => 'Deactivate or remove the zone delivery fee rules before deleting this service zone.',
+                    'error' => 'This service zone is referenced by '.implode(', ', $blockedBy).'. Deactivate it instead; referenced zones are retained for history.',
                     'status' => 422,
                 ];
             }
@@ -193,6 +209,8 @@ class ServiceZoneController extends Controller
 
         $rule = DB::transaction(function () use ($request, $serviceZone, $validated) {
             $zone = ServiceZone::query()->whereKey($serviceZone->id)->lockForUpdate()->firstOrFail();
+
+            $this->assertNoOverlappingActiveRule($zone, (float) $validated['minimum_distance_km'], $validated['maximum_distance_km'] ?? null);
 
             $rule = $zone->feeRules()->create([
                 'minimum_distance_km' => $validated['minimum_distance_km'],
@@ -235,6 +253,10 @@ class ServiceZoneController extends Controller
 
         DB::transaction(function () use ($request, $feeRule, $validated): void {
             $rule = DeliveryFeeRule::query()->whereKey($feeRule->id)->lockForUpdate()->firstOrFail();
+            if ($validated['is_active']) {
+                $zone = ServiceZone::query()->whereKey($rule->service_zone_id)->lockForUpdate()->firstOrFail();
+                $this->assertNoOverlappingActiveRule($zone, (float) $rule->minimum_distance_km, $rule->maximum_distance_km, $rule->id);
+            }
             $old = $rule->only(['minimum_distance_km', 'maximum_distance_km', 'fee', 'is_active']);
 
             $newMinimum = array_key_exists('minimum_distance_km', $validated)
@@ -249,6 +271,11 @@ class ServiceZoneController extends Controller
                 throw ValidationException::withMessages([
                     'maximum_distance_km' => ['The maximum distance must be greater than the minimum distance.'],
                 ]);
+            }
+
+            $zone = ServiceZone::query()->whereKey($rule->service_zone_id)->lockForUpdate()->firstOrFail();
+            if (($validated['is_active'] ?? $rule->is_active) === true) {
+                $this->assertNoOverlappingActiveRule($zone, $newMinimum, $newMaximum, $rule->id);
             }
 
             $rule->fill($validated)->save();
@@ -299,6 +326,9 @@ class ServiceZoneController extends Controller
 
         DB::transaction(function () use ($request, $feeRule): void {
             $rule = DeliveryFeeRule::query()->whereKey($feeRule->id)->lockForUpdate()->firstOrFail();
+            if (Order::query()->where('applied_pricing_rule_id', $rule->id)->exists()) {
+                throw ValidationException::withMessages(['fee_rule' => ['This fee rule is referenced by historical orders and cannot be deleted. Deactivate it instead.']]);
+            }
             $old = $rule->only(['service_zone_id', 'minimum_distance_km', 'maximum_distance_km', 'fee', 'is_active']);
             $ruleId = $rule->id;
             $zoneId = $rule->service_zone_id;
@@ -325,6 +355,22 @@ class ServiceZoneController extends Controller
     private function ensureRuleBelongsToZone(ServiceZone $zone, DeliveryFeeRule $rule): void
     {
         abort_if((int) $rule->service_zone_id !== (int) $zone->id, 404);
+    }
+
+    private function assertNoOverlappingActiveRule(ServiceZone $zone, float $minimum, mixed $maximum, ?int $ignoreId = null): void
+    {
+        $maximum = $maximum !== null ? (float) $maximum : null;
+        $overlap = $zone->feeRules()
+            ->where('is_active', true)
+            ->when($ignoreId !== null, fn ($q) => $q->whereKeyNot($ignoreId))
+            ->get()
+            ->contains(function (DeliveryFeeRule $rule) use ($minimum, $maximum): bool {
+                $existingMin = (float) $rule->minimum_distance_km;
+                $existingMax = $rule->maximum_distance_km !== null ? (float) $rule->maximum_distance_km : INF;
+                $candidateMax = $maximum ?? INF;
+                return $minimum <= $existingMax && $existingMin <= $candidateMax;
+            });
+        if ($overlap) throw ValidationException::withMessages(['minimum_distance_km' => ['Active delivery fee ranges cannot overlap. Deactivate or adjust the conflicting tier first.']]);
     }
 
     /**

@@ -7,6 +7,7 @@
         x-data="adminSettlementShow(@js([
             'endpoint' => route('admin.settlements.show', ['settlement' => $settlementId]),
             'processUrl' => route('admin.settlements.process', ['settlement' => $settlementId]),
+            'payoutAccountsUrl' => route('admin.settlements.payout-accounts', ['settlement' => $settlementId]),
         ]))"
         class="space-y-6"
     >
@@ -35,10 +36,41 @@
                 </div>
             </div>
 
+            {{-- Immutable Payout Snapshot (when processed with a payout account) --}}
+            <div x-show="settlement?.payout_account_snapshot" x-cloak class="rounded-2xl border border-[#ECE8DE] bg-[#FFFDF8] p-4 space-y-1 text-xs">
+                <div class="font-bold uppercase tracking-wider text-[#777777]">Payout Account Snapshot</div>
+                <div class="font-bold text-[#171717]" x-text="(settlement?.payout_account_snapshot?.provider_name || '') + ' — ' + (settlement?.payout_account_snapshot?.account_holder_name || '')"></div>
+                <div class="font-mono text-[#555555]" x-text="settlement?.payout_account_snapshot?.masked_receiving_phone || settlement?.payout_account_snapshot?.masked_bank_account_number || ''"></div>
+                <div x-show="settlement?.external_transaction_reference" class="text-[#555555]" x-text="'External Ref: ' + settlement.external_transaction_reference"></div>
+            </div>
+
             @if ($canManage)
-                <div x-show="settlement?.status === 'pending'" class="flex gap-2 pt-2">
-                    <button type="button" @click="process('processed')" :disabled="busyKey !== null" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">Mark Processed</button>
-                    <button type="button" @click="process('cancelled')" :disabled="busyKey !== null" class="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50">Cancel Settlement</button>
+                <div x-show="settlement?.status === 'pending'" class="space-y-4 pt-2 border-t border-[#ECE8DE]">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Approved Payout Account</label>
+                            <select x-model="payoutAccountId" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-2 text-xs">
+                                <option value="">Select approved receiving account…</option>
+                                <template x-for="acc in payoutAccounts" :key="acc.id">
+                                    <option :value="String(acc.id)" x-text="acc.provider_name + ' — ' + acc.account_holder_name + ' (' + (acc.masked_receiving_number || 'N/A') + ')' + (acc.is_default ? ' [Default]' : '')"></option>
+                                </template>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">External Transfer Reference</label>
+                            <input type="text" x-model="externalReference" maxlength="150" placeholder="Bank / Wallet Txn Ref" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-2 text-xs" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1">Transfer Receipt (Optional JPG/PNG/PDF)</label>
+                        <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" @change="receiptFile = $event.target.files[0] || null" class="w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3 py-1.5 text-xs" />
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button type="button" @click="process('processed')" :disabled="busyKey !== null" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">Confirm Payout &amp; Mark Processed</button>
+                        <button type="button" @click="process('cancelled')" :disabled="busyKey !== null" class="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50">Cancel Settlement</button>
+                    </div>
                 </div>
             @endif
         </div>
