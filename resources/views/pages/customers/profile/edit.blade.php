@@ -11,29 +11,102 @@
             <h1 class="mt-1 font-display font-bold text-3xl text-[#171717] tracking-tight">Account &amp; Security Settings</h1>
         </div>
 
-        {{-- Delivery Contact Phone Verification Status --}}
-        <section aria-label="Delivery Contact Phone Status" class="rounded-[28px] bg-white border border-[#ECE8DE] p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="space-y-1">
-                <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Delivery Contact Phone</div>
+        {{-- Phone Number Verification (POST route('account.phone.otp') & route('account.phone.verify')) --}}
+        <section
+            x-data="{ phone: @js(old('phone', $user?->phone ?? '')) }"
+            aria-label="Phone Number Verification"
+            class="bg-white rounded-[28px] border border-[#ECE8DE] p-6 sm:p-8 shadow-huhu-soft space-y-5"
+        >
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div>
+                    <h2 class="font-display font-bold text-xl text-[#171717]">Phone Number Verification</h2>
+                    <p class="mt-1 text-xs sm:text-sm text-[#777777]">Verify your phone number via SMS OTP to use it as your delivery contact at checkout.</p>
+                </div>
+
                 @if ($phoneVerified)
-                    <div class="flex flex-wrap items-center gap-2 text-sm font-bold text-[#171717]">
-                        <span class="inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-bold">Verified</span>
-                        <span>{{ $user->phone }}</span>
-                    </div>
+                    <span class="self-start inline-flex items-center gap-1.5 rounded-full bg-emerald-100 text-emerald-800 px-3 py-1 text-xs font-bold shrink-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        Verified
+                    </span>
                 @else
-                    <div class="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#171717]">
-                        <span class="inline-flex items-center rounded-full bg-[#FFFBE6] border border-[#FFD900] px-2.5 py-0.5 text-xs font-bold">Action Needed</span>
-                        <span>Verify a phone number before placing an order.</span>
-                    </div>
+                    <span class="self-start inline-flex items-center gap-1.5 rounded-full bg-[#FFFBE6] border border-[#FFD900] text-[#171717] px-3 py-1 text-xs font-bold shrink-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#FFC400]"></span>
+                        Unverified
+                    </span>
                 @endif
             </div>
 
-            <a
-                href="{{ route('profile.edit') }}"
-                class="shrink-0 inline-flex items-center justify-center rounded-xl bg-[#FFFDF8] border border-[#E6E2D8] hover:border-[#FFD900] px-4 py-2 text-xs font-bold text-[#171717] transition-colors"
-            >
-                Manage Account &amp; Phone
-            </a>
+            <div class="rounded-2xl bg-[#FFFDF8] border border-[#ECE8DE] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                <span class="font-bold uppercase tracking-wider text-[11px] text-[#777777]">Current Phone</span>
+                <span class="font-bold text-[#171717]">{{ $user?->phone ?: 'Not set' }}</span>
+            </div>
+
+            @if (session('status') === 'phone-otp-sent')
+                <div role="status" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-bold text-emerald-800">
+                    A 6-digit SMS verification code has been sent to your phone.
+                </div>
+            @elseif (session('status') === 'phone-verified')
+                <div role="status" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-bold text-emerald-800">
+                    Your phone number has been verified.
+                </div>
+            @endif
+
+            <form method="POST" action="{{ route('account.phone.otp') }}" class="space-y-3">
+                @csrf
+                <div>
+                    <label for="account_phone" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">Phone Number (E.164 or 09...)</label>
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input
+                            id="account_phone"
+                            name="phone"
+                            type="text"
+                            x-model="phone"
+                            value="{{ old('phone', $user?->phone) }}"
+                            placeholder="09xxxxxxxxx"
+                            required
+                            class="flex-1 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-4 py-3 text-sm focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"
+                        />
+                        <button
+                            type="submit"
+                            class="shrink-0 rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] font-bold text-sm px-6 py-3 shadow-huhu-btn transition-all"
+                        >
+                            Send OTP
+                        </button>
+                    </div>
+                    @foreach ($errors->get('phone') as $message)
+                        <p class="mt-1.5 text-xs font-bold text-[#FF665F]">{{ $message }}</p>
+                    @endforeach
+                </div>
+            </form>
+
+            <form method="POST" action="{{ route('account.phone.verify') }}" class="space-y-3 pt-2 border-t border-[#ECE8DE]">
+                @csrf
+                <input type="hidden" name="phone" :value="phone" value="{{ old('phone', $user?->phone) }}" />
+                <div>
+                    <label for="account_phone_code" class="block text-xs font-bold uppercase tracking-wider text-[#777777] mb-1.5">6-Digit SMS Code</label>
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input
+                            id="account_phone_code"
+                            name="code"
+                            type="text"
+                            inputmode="numeric"
+                            maxlength="6"
+                            placeholder="000000"
+                            required
+                            class="w-full sm:w-52 rounded-2xl bg-[#FFFDF8] border border-[#E6E2D8] px-4 py-3 text-sm font-mono tracking-widest focus:border-[#171717] focus:ring-2 focus:ring-[#FFD900]"
+                        />
+                        <button
+                            type="submit"
+                            class="shrink-0 rounded-2xl bg-[#FFD900] hover:bg-[#FFC400] text-[#171717] font-extrabold text-sm px-6 py-3 shadow-sm transition-all"
+                        >
+                            Verify Phone
+                        </button>
+                    </div>
+                    @foreach ($errors->get('code') as $message)
+                        <p class="mt-1.5 text-xs font-bold text-[#FF665F]">{{ $message }}</p>
+                    @endforeach
+                </div>
+            </form>
         </section>
 
         {{-- 1. Profile Information (PATCH /profile -> route('profile.update')) --}}
