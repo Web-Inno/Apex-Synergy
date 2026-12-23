@@ -47,6 +47,7 @@
                     <li><a href="{{ route('contact') }}#contact" class="hover:text-white transition-colors">Contact Us</a></li>
                     <li><a href="{{ route('home') }}#partners" class="hover:text-white transition-colors">Restaurant Partners</a></li>
                     <li><a href="{{ route('home') }}#partners" class="hover:text-white transition-colors">Delivery Partners</a></li>
+                    <li><a href="{{ route('pages.index') }}" class="hover:text-white transition-colors">All Information &amp; Policies</a></li>
                 </ul>
             </div>
 

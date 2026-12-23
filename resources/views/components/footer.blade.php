@@ -468,6 +468,7 @@
                             <li><a href="{{ route('home') }}#partners" class="hover:text-[#171717] hover:underline decoration-[#FF665F] decoration-2 underline-offset-4 transition-colors">Restaurant Partners</a></li>
                             <li><a href="{{ route('home') }}#partners" class="hover:text-[#171717] hover:underline decoration-[#FF665F] decoration-2 underline-offset-4 transition-colors">Delivery Partners</a></li>
                             <li><a href="{{ route('contact') }}#contact" class="hover:text-[#171717] hover:underline decoration-[#FF665F] decoration-2 underline-offset-4 transition-colors">Contact</a></li>
+                            <li><a href="{{ route('pages.index') }}" class="hover:text-[#171717] hover:underline decoration-[#FF665F] decoration-2 underline-offset-4 transition-colors">All Information &amp; Policies</a></li>
                         </ul>
                     </div>
 

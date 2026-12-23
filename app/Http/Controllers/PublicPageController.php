@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\PublicPage;
 use App\Services\SiteSettingsService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class PublicPageController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse|View
     {
         $pages = PublicPage::query()
             ->where('is_published', true)
@@ -17,10 +19,14 @@ class PublicPageController extends Controller
             ->select(['id', 'slug', 'title', 'meta_description', 'sort_order'])
             ->get();
 
+        if (! $request->expectsJson()) {
+            return view('pages.public.pages.index', ['pages' => $pages]);
+        }
+
         return response()->json(['data' => $pages]);
     }
 
-    public function show(string $slug): JsonResponse
+    public function show(Request $request, string $slug): JsonResponse|View
     {
         $page = PublicPage::query()
             ->where('slug', $slug)
@@ -28,15 +34,23 @@ class PublicPageController extends Controller
             ->with('publishedFaqs:id,public_page_id,question,answer,sort_order')
             ->firstOrFail();
 
+        $data = [
+            'id' => $page->id,
+            'slug' => $page->slug,
+            'version' => $page->version,
+            'title' => $page->title,
+            'content' => $page->content,
+            'meta_description' => $page->meta_description,
+            'faqs' => $page->publishedFaqs,
+        ];
+
+        if (! $request->expectsJson()) {
+            return view('pages.public.pages.show', compact('data'));
+        }
+
         return response()->json([
             'data' => [
-                'id' => $page->id,
-                'slug' => $page->slug,
-                'version' => $page->version,
-                'title' => $page->title,
-                'content' => $page->content,
-                'meta_description' => $page->meta_description,
-                'faqs' => $page->publishedFaqs,
+                ...$data,
             ],
         ]);
     }
