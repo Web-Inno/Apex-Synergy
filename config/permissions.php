@@ -14,6 +14,11 @@ return [
     */
 
     'modules' => [
+        'admin' => [
+            'name' => 'Admin Panel',
+            'description' => 'Access the platform administration panel',
+            'actions' => ['access'],
+        ],
         'users' => [
             'name' => 'Users',
             'description' => 'Manage platform user accounts',
@@ -143,6 +148,7 @@ return [
             'description' => 'Platform administrator',
             'is_system' => true,
             'permissions' => [
+                'admin.access',
                 'users.view',
                 'users.manage',
                 'roles.manage',

@@ -109,7 +109,7 @@ class MmpayCollectionController extends Controller
         $user = $request->user();
         abort_if($user === null, 403);
 
-        if ($user->role?->slug === 'admin') {
+        if ($user->isAdminStaff()) {
             $this->authorizeAdminPayable($request, $attempt->payable_type);
 
             return;

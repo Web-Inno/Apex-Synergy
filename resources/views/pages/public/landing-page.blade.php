@@ -1148,6 +1148,31 @@
                         </div>
                     </div>
                 </div>
+
+                @if (Route::has('growth-proposals.create'))
+                    <div class="mt-6 lg:mt-8 rounded-[28px] bg-white border border-[#ECE8DE] p-6 sm:p-8 shadow-huhu-soft flex flex-col md:flex-row md:items-center justify-between gap-5">
+                        <div class="max-w-2xl">
+                            <span class="inline-block rounded-full bg-[#FFFBE6] border border-[#FFD900] px-3 py-1 text-[11px] font-bold text-[#171717] mb-2.5">
+                                Growth Hub &amp; Brand Partnerships
+                            </span>
+                            <h3 class="font-display font-bold text-xl sm:text-2xl text-[#171717]">
+                                Advertise, Sponsor, or Collaborate with HuHu
+                            </h3>
+                            <p class="mt-1.5 text-sm text-[#777777] leading-relaxed">
+                                Submit a business proposal document (PDF or DOCX) for platform advertisements, sponsorships, or strategic partnerships. Our team reviews and confirms agreements directly.
+                            </p>
+                        </div>
+                        <a
+                            href="{{ route('growth-proposals.create') }}"
+                            class="shrink-0 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#171717] hover:bg-[#2a2a2a] text-[#FFD900] font-bold text-sm px-6 py-3.5 shadow-huhu-btn transition-all"
+                        >
+                            <span>Submit Business Proposal</span>
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                            </svg>
+                        </a>
+                    </div>
+                @endif
             </div>
         </section>
 

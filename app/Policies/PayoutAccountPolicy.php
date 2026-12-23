@@ -11,7 +11,7 @@ class PayoutAccountPolicy
 {
     public function view(User $user, PayoutAccount $account): bool
     {
-        if ($user->hasRole('admin') && ($user->hasPermission('settlements.view') || $user->hasPermission('settlements.manage'))) {
+        if ($user->isAdminStaff() && ($user->hasPermission('settlements.view') || $user->hasPermission('settlements.manage'))) {
             return true;
         }
 
@@ -25,7 +25,7 @@ class PayoutAccountPolicy
 
     public function verify(User $user, PayoutAccount $account): bool
     {
-        return $user->hasRole('admin') && $user->hasPermission('settlements.manage');
+        return $user->isAdminStaff() && $user->hasPermission('settlements.manage');
     }
 
     private function ownsAccount(User $user, PayoutAccount $account): bool

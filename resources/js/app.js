@@ -170,6 +170,7 @@ import {
     adminRestaurantShow,
     adminRestaurants,
     adminRoles,
+    adminStaff,
     adminServiceZones,
     adminSettlementShow,
     adminSettlements,
@@ -208,6 +209,7 @@ window.adminRefunds = adminRefunds;
 window.adminRestaurants = adminRestaurants;
 window.adminRestaurantShow = adminRestaurantShow;
 window.adminRoles = adminRoles;
+window.adminStaff = adminStaff;
 window.adminServiceZones = adminServiceZones;
 window.adminSettlementShow = adminSettlementShow;
 window.adminSettlements = adminSettlements;

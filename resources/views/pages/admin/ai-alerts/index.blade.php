@@ -73,50 +73,58 @@
         }"
         class="space-y-6"
     >
-        <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-                <h1 class="font-display font-bold text-2xl sm:text-3xl text-[#171717]">AI Security &amp; Operational Health</h1>
-                <p class="mt-1 text-sm text-[#777777]">Monitor Groq provider availability, daily token budgets, and security/abuse escalations. API keys and raw secrets are never displayed here.</p>
-            </div>
-            <div class="flex gap-2">
-                @if (Route::has('admin.support-tickets.index'))
-                    <a href="{{ route('admin.support-tickets.index') }}" class="rounded-xl border border-[#DCD6C8] bg-white px-4 py-2 text-xs font-bold text-[#171717] hover:bg-[#FFFBE6]">Support Queue &rarr;</a>
-                @endif
-                <button type="button" @click="load(meta.current_page || 1)" class="rounded-xl bg-[#171717] px-4 py-2 text-xs font-bold text-[#FFD900]">Refresh</button>
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#0E1117] via-[#131D26] to-[#0E1117] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(16,185,129,0.28),0_18px_36px_rgba(14,17,23,0.24)] border border-emerald-500/20">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-72 h-72 rounded-full bg-emerald-400/15 blur-3xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-64 h-64 rounded-full bg-cyan-400/15 blur-3xl"></div>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 mb-2.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        AI Telemetry &amp; Guardrails
+                    </div>
+                    <h1 class="font-display font-bold text-2xl sm:text-4xl text-white tracking-tight">AI Security &amp; Operational Health</h1>
+                    <p class="mt-1.5 text-sm text-white/75 max-w-2xl">Monitor Groq provider availability, daily token budgets, and security/abuse escalations. API keys and raw secrets are never displayed here.</p>
+                </div>
+                <div class="flex flex-wrap gap-2.5 rounded-2xl bg-white/5 border border-white/10 p-2 backdrop-blur-sm shrink-0">
+                    @if (Route::has('admin.support-tickets.index'))
+                        <a href="{{ route('admin.support-tickets.index') }}" class="rounded-xl border border-white/15 bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-bold text-white transition-colors">Support Queue &rarr;</a>
+                    @endif
+                    <button type="button" @click="load(meta.current_page || 1)" class="rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 px-4 py-2.5 text-xs font-extrabold text-[#0E1117] shadow-[0_3px_0_#047857] active:translate-y-0.5 transition-all">Refresh</button>
+                </div>
             </div>
         </header>
 
         {{-- Operational Health Cards --}}
         <section x-show="health" x-cloak class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
-                <div class="text-xs font-bold uppercase text-[#777777]">Assistant Status</div>
+            <div class="rounded-[26px] bg-gradient-to-b from-emerald-50/70 to-white border border-emerald-200 p-5 shadow-[0_5px_0_rgba(167,243,208,0.85),0_12px_24px_rgba(23,23,23,0.05)] hover:-translate-y-1 transition-all">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">Assistant Status</div>
                 <div class="mt-2 flex items-center gap-2">
                     <span class="rounded-full border px-2.5 py-0.5 text-xs font-extrabold" :class="health?.ai_enabled ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'" x-text="health?.ai_enabled ? 'Enabled' : 'Disabled (Kill Switch)'"></span>
                 </div>
-                <div class="mt-2 text-xs text-[#777777]">
-                    Model: <span class="font-mono font-semibold text-[#171717]" x-text="health?.configured_model || '—'"></span>
+                <div class="mt-2 text-xs text-[#666666]">
+                    Model: <span class="font-mono font-bold text-[#171717]" x-text="health?.configured_model || '—'"></span>
                 </div>
                 <div class="text-[11px] text-[#777777]" x-text="(health?.api_key_configured ? 'API Key: Configured' : 'API Key: Missing') + ' • ' + (health?.escalation_email_configured ? 'Alert Email: Set' : 'Alert Email: Blank')"></div>
             </div>
 
-            <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
-                <div class="text-xs font-bold uppercase text-[#777777]">Daily Token Usage</div>
-                <div class="mt-2 font-display font-bold text-2xl text-[#171717]" x-text="Number(health?.tokens_today || 0).toLocaleString()"></div>
-                <div class="mt-1 text-xs text-[#777777]" x-text="`of ${Number(health?.daily_token_budget || 0).toLocaleString()} budget (${health?.budget_utilization_pct ?? 0}%)`"></div>
+            <div class="rounded-[26px] bg-gradient-to-b from-sky-50/70 to-white border border-sky-200 p-5 shadow-[0_5px_0_rgba(186,230,253,0.85),0_12px_24px_rgba(23,23,23,0.05)] hover:-translate-y-1 transition-all">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-sky-800">Daily Token Usage</div>
+                <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="Number(health?.tokens_today || 0).toLocaleString()"></div>
+                <div class="mt-1 text-xs text-[#666666]" x-text="`of ${Number(health?.daily_token_budget || 0).toLocaleString()} budget (${health?.budget_utilization_pct ?? 0}%)`"></div>
                 <div class="mt-1 text-[11px] text-[#777777]" x-text="`${health?.requests_today ?? 0} requests today`"></div>
             </div>
 
-            <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
-                <div class="text-xs font-bold uppercase text-[#777777]">24h Provider Health</div>
-                <div class="mt-2 font-display font-bold text-2xl" :class="(health?.failed_requests_24h || 0) > 0 ? 'text-red-700' : 'text-emerald-700'" x-text="`${health?.failed_requests_24h ?? 0} failed`"></div>
-                <div class="mt-1 text-xs text-[#777777]" x-text="`${health?.rate_limited_24h ?? 0} rate-limited`"></div>
+            <div class="rounded-[26px] bg-gradient-to-b from-rose-50/60 to-white border border-rose-200 p-5 shadow-[0_5px_0_rgba(254,205,211,0.85),0_12px_24px_rgba(23,23,23,0.05)] hover:-translate-y-1 transition-all">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-rose-800">24h Provider Health</div>
+                <div class="mt-2 font-display font-bold text-3xl" :class="(health?.failed_requests_24h || 0) > 0 ? 'text-red-700' : 'text-emerald-700'" x-text="`${health?.failed_requests_24h ?? 0} failed`"></div>
+                <div class="mt-1 text-xs text-[#666666]" x-text="`${health?.rate_limited_24h ?? 0} rate-limited`"></div>
                 <div class="text-[11px] text-[#777777]" x-text="health?.last_success_at ? 'Last OK: ' + window.adminFormatDateTime(health.last_success_at) : 'No successful calls yet'"></div>
             </div>
 
-            <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
-                <div class="text-xs font-bold uppercase text-[#777777]">Open Security Alerts</div>
+            <div class="rounded-[26px] bg-gradient-to-b from-amber-50/70 to-white border border-amber-200 p-5 shadow-[0_5px_0_rgba(253,230,138,0.85),0_12px_24px_rgba(23,23,23,0.05)] hover:-translate-y-1 transition-all">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-amber-800">Open Security Alerts</div>
                 <div class="mt-2 font-display font-bold text-3xl" :class="(health?.open_security_events || 0) > 0 ? 'text-red-700' : 'text-[#171717]'" x-text="health?.open_security_events ?? 0"></div>
-                <div class="mt-1 text-xs text-[#777777]">New or investigating events</div>
+                <div class="mt-1 text-xs text-[#666666]">New or investigating events</div>
             </div>
         </section>
 

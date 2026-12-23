@@ -25,18 +25,25 @@
         ]))"
         class="space-y-6"
     >
-        <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-                <h2 class="font-display font-bold text-2xl text-[#171717]">Delivery Partners</h2>
-                <p class="mt-1 text-sm text-[#777777]">Review rider verification, NRC documents, vehicle details, and availability.</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#777777]">
-                <span x-show="loading && loaded" x-cloak class="inline-flex items-center gap-1.5 rounded-full border border-[#FFD900] bg-[#FFFBE6] px-2.5 py-1 font-bold text-[#171717]">
-                    <span class="h-2 w-2 animate-pulse rounded-full bg-[#171717]"></span>
-                    Updating…
-                </span>
-                <span>Total: <span class="font-bold text-[#171717]" x-text="meta.total ?? 0"></span></span>
-                <x-admin.view-toggle />
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900] mb-2">
+                        Rider Verification
+                    </div>
+                    <h2 class="font-display font-bold text-2xl sm:text-4xl text-white tracking-tight">Delivery Partners</h2>
+                    <p class="mt-1.5 text-sm text-white/75">Review rider verification, NRC documents, vehicle details, and availability.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5 text-xs font-semibold text-white/80 rounded-2xl bg-white/5 border border-white/10 p-2.5 backdrop-blur-sm shrink-0">
+                    <span x-show="loading && loaded" x-cloak class="inline-flex items-center gap-1.5 rounded-full bg-[#FFD900] px-2.5 py-1 font-extrabold text-[#171717]">
+                        <span class="h-2 w-2 animate-pulse rounded-full bg-[#171717]"></span>
+                        Updating…
+                    </span>
+                    <span class="px-1">Total: <span class="font-extrabold text-[#FFD900]" x-text="meta.total ?? 0"></span></span>
+                    <x-admin.view-toggle />
+                </div>
             </div>
         </header>
 
@@ -171,11 +178,11 @@
                                 <td>
                                     <span class="admin-badge" :class="adminStatusClass(item.availability_status || 'offline')" x-text="adminLabel(item.availability_status || 'offline')"></span>
                                 </td>
-                                <td>
-                                    <div class="flex flex-wrap items-center justify-end gap-1.5">
-                                        <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary">View</a>
+                                <td class="align-middle">
+                                    <div class="grid grid-cols-2 gap-1.5 min-w-[184px] [&_button]:w-full [&_a]:w-full lg:flex lg:flex-nowrap lg:items-center lg:justify-end lg:[&_button]:w-auto lg:[&_a]:w-auto">
+                                        <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary whitespace-nowrap">View</a>
                                         @if ($canVerify)
-                                            <x-admin.approval-actions status-field="verification_status" />
+                                            <x-admin.approval-actions status-field="verification_status" class="contents" />
                                         @endif
                                     </div>
                                 </td>
@@ -215,10 +222,10 @@
                             <div class="font-mono text-[11px] text-[#777777]" x-text="item.vehicle_number ? ('Plate: ' + item.vehicle_number) : 'No plate number'"></div>
                         </div>
                     </div>
-                    <div class="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-[#ECE8DE]">
-                        <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary">View</a>
+                    <div class="grid grid-cols-2 gap-2 [&_button]:w-full [&_a]:w-full sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:[&_button]:w-auto sm:[&_a]:w-auto pt-3 border-t border-[#ECE8DE]">
+                        <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary whitespace-nowrap">View</a>
                         @if ($canVerify)
-                            <x-admin.approval-actions status-field="verification_status" />
+                            <x-admin.approval-actions status-field="verification_status" class="contents" />
                         @endif
                     </div>
                 </article>

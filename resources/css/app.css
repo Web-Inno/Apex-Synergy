@@ -6,21 +6,21 @@
 
 @layer components {
     .admin-card {
-        @apply rounded-[24px] border border-[#ECE8DE] bg-white shadow-sm;
+        @apply rounded-[26px] border border-[#ECE8DE] bg-gradient-to-b from-white to-[#FFFDF8] shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)];
     }
 
     .admin-filter-panel {
-        @apply space-y-4 rounded-[24px] border border-[#ECE8DE] bg-white p-4 shadow-sm sm:p-5;
+        @apply space-y-4 rounded-[26px] border border-[#ECE8DE] bg-gradient-to-b from-white to-[#FFFDF8] p-4 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)];
     }
 
     .admin-label {
-        @apply mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[#777777];
+        @apply mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-[#7A746B];
     }
 
     .admin-input,
     .admin-select,
     .admin-textarea {
-        @apply w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm text-[#171717] placeholder:text-[#999999] transition-colors focus:border-[#171717] focus:outline-none focus:ring-2 focus:ring-[#FFD900];
+        @apply w-full rounded-xl border border-[#DCD6C8] bg-[#FFFDF8] px-3.5 py-2.5 text-sm text-[#171717] placeholder:text-[#999999] transition-all focus:border-[#171717] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFD900];
     }
 
     .admin-select {
@@ -41,15 +41,15 @@
     }
 
     .admin-btn-primary {
-        @apply bg-[#171717] text-white hover:bg-[#2a2a2a];
+        @apply bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000] hover:bg-[#2a2a2a] active:translate-y-0.5;
     }
 
     .admin-btn-accent {
-        @apply bg-[#FFD900] text-[#171717] hover:bg-[#F2CF00];
+        @apply bg-gradient-to-b from-[#FFE347] to-[#FFD900] text-[#171717] shadow-[0_3px_0_#C89F00] hover:from-[#FFE96B] hover:to-[#FFE033] active:translate-y-0.5;
     }
 
     .admin-btn-secondary {
-        @apply border border-[#DCD6C8] bg-white text-[#171717] hover:bg-[#FFFDF8];
+        @apply border border-[#DCD6C8] bg-white text-[#171717] shadow-[0_2px_0_rgba(220,214,200,0.8)] hover:bg-[#FFFDF8] active:translate-y-0.5;
     }
 
     .admin-btn-soft {
@@ -85,7 +85,7 @@
     }
 
     .admin-table-card {
-        @apply overflow-hidden rounded-[24px] border border-[#ECE8DE] bg-white shadow-sm;
+        @apply overflow-hidden rounded-[26px] border border-[#ECE8DE] bg-gradient-to-b from-white to-[#FFFDF8] shadow-[0_6px_0_rgba(232,224,204,0.85),0_14px_28px_rgba(23,23,23,0.06)];
     }
 
     .admin-table {
@@ -129,7 +129,7 @@
     }
 
     .admin-stat-card {
-        @apply rounded-2xl border border-[#ECE8DE] bg-white p-4 shadow-sm;
+        @apply rounded-[24px] border border-[#ECE8DE] bg-gradient-to-b from-white to-[#FFFDF8] p-5 shadow-[0_5px_0_rgba(232,224,204,0.85),0_10px_22px_rgba(23,23,23,0.05)] transition-all hover:-translate-y-0.5 hover:border-[#FFD900]/80;
     }
 
     .admin-stat-label {
@@ -161,11 +161,11 @@
     }
 
     .admin-empty-state {
-        @apply rounded-[24px] border border-[#ECE8DE] bg-white p-8 text-center;
+        @apply rounded-[26px] border border-[#ECE8DE] bg-gradient-to-b from-white to-[#FFFDF8] p-10 text-center shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.05)];
     }
 
     .admin-loading-state {
-        @apply rounded-[24px] border border-[#ECE8DE] bg-white p-8 text-center text-sm font-semibold text-[#777777];
+        @apply rounded-[26px] border border-[#ECE8DE] bg-gradient-to-b from-white to-[#FFFDF8] p-10 text-center text-sm font-semibold text-[#777777] shadow-[0_5px_0_rgba(232,224,204,0.85)];
     }
 
     .admin-empty-title {

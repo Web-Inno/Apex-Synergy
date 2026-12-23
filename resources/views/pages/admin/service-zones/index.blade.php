@@ -28,20 +28,27 @@
         @keydown.escape.window="if (editorOpen) closeEditor()"
         class="space-y-6"
     >
-        <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-                <h2 class="font-display font-bold text-2xl text-[#171717]">Service Zones &amp; Fee Rules</h2>
-                <p class="mt-1 text-sm text-[#777777]">Draw and edit delivery coverage boundaries visually on the map and configure distance-based pricing tiers.</p>
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#0F1F1B] via-[#173029] to-[#111917] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(16,185,129,0.28),0_18px_36px_rgba(15,31,27,0.22)] border border-emerald-400/15">
+            <div class="pointer-events-none absolute inset-0 opacity-15" style="background-image: radial-gradient(#FFD900 1px, transparent 1px); background-size: 22px 22px;"></div>
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-emerald-400/15 blur-2xl"></div>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 rounded-full bg-emerald-400/15 border border-emerald-300/30 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-emerald-200 mb-2">
+                        Geospatial Coverage Studio
+                    </div>
+                    <h2 class="font-display font-bold text-2xl sm:text-4xl text-white tracking-tight">Service Zones &amp; Fee Rules</h2>
+                    <p class="mt-1.5 text-sm text-white/75 max-w-2xl">Draw and edit delivery coverage boundaries visually on the map and configure distance-based pricing tiers.</p>
+                </div>
+                @if ($canManage)
+                    <button
+                        type="button"
+                        @click="openCreate()"
+                        class="self-start sm:self-center rounded-2xl bg-gradient-to-b from-[#FFE347] to-[#FFD900] hover:from-[#FFE96B] hover:to-[#FFE033] text-[#171717] px-5 py-3 text-xs font-extrabold shadow-[0_4px_0_#C89F00] active:translate-y-0.5 transition-all shrink-0 focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-2 focus:ring-offset-[#0F1F1B]"
+                    >
+                        + New Service Zone
+                    </button>
+                @endif
             </div>
-            @if ($canManage)
-                <button
-                    type="button"
-                    @click="openCreate()"
-                    class="self-start rounded-2xl bg-[#171717] text-[#FFD900] px-4 py-2.5 text-xs font-bold hover:bg-[#2a2a2a] focus:outline-none focus:ring-2 focus:ring-[#FFD900] focus:ring-offset-2"
-                >
-                    + New Service Zone
-                </button>
-            @endif
         </header>
 
         <x-admin.feedback />
@@ -58,17 +65,20 @@
             Loading service zones…
         </div>
 
-        <div x-show="!loading && !loadError && zones.length === 0" x-cloak class="rounded-[24px] bg-white border border-[#ECE8DE] p-8 text-center space-y-3">
-            <p class="font-display font-bold text-lg text-[#171717]">No service zones yet</p>
+        <div x-show="!loading && !loadError && zones.length === 0" x-cloak class="admin-empty-state space-y-3">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-emerald-100 to-emerald-200 border border-white text-emerald-900 inline-flex items-center justify-center shadow-xs">
+                <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/></svg>
+            </div>
+            <p class="font-display font-bold text-xl text-[#171717]">No service zones yet</p>
             <p class="text-sm text-[#777777]">Create your first delivery coverage area using the interactive map editor.</p>
             @if ($canManage)
-                <button type="button" @click="openCreate()" class="rounded-xl bg-[#171717] text-[#FFD900] px-4 py-2 text-xs font-bold">+ Create Service Zone</button>
+                <button type="button" @click="openCreate()" class="admin-btn admin-btn-primary mt-1">+ Create Service Zone</button>
             @endif
         </div>
 
         <div x-show="!loading && zones.length > 0" x-cloak class="space-y-4">
             <template x-for="zone in zones" :key="zone.id">
-                <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm space-y-4">
+                <div class="admin-card p-5 sm:p-6 space-y-4">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="space-y-1">
                             <div class="flex flex-wrap items-center gap-2">

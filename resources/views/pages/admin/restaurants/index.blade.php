@@ -20,27 +20,31 @@
         @keydown.escape.window="if (reviewOpen) closeReview()"
         class="space-y-6"
     >
-        <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-                <div class="flex flex-wrap items-center gap-2.5">
-                    <h2 class="font-display font-bold text-2xl text-[#171717]">Restaurants</h2>
-                    <span class="inline-flex items-center gap-1.5 rounded-full border border-[#ECE8DE] bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#777777]">
-                        <svg class="h-3.5 w-3.5 text-[#171717]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                        </svg>
-                        Read-only Review
-                    </span>
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <h2 class="font-display font-bold text-2xl sm:text-4xl text-white tracking-tight">Restaurants</h2>
+                        <span class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-extrabold text-[#FFD900]">
+                            <svg class="h-3.5 w-3.5 text-[#FFD900]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                            </svg>
+                            Read-only Review
+                        </span>
+                    </div>
+                    <p class="mt-1.5 text-sm text-white/75 max-w-2xl">Search, filter, and review restaurant partner profiles in real time. Restaurant details are read-only and cannot be edited here.</p>
                 </div>
-                <p class="mt-1 text-sm text-[#777777]">Search, filter, and review restaurant partner profiles in real time. Restaurant details are read-only and cannot be edited here.</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-3 text-xs font-semibold text-[#777777]">
-                <span x-show="searching && loaded" x-cloak class="inline-flex items-center gap-1.5 rounded-full bg-[#FFFBE6] border border-[#FFD900] px-2.5 py-1 text-[#171717] font-bold">
-                    <span class="h-2 w-2 rounded-full bg-[#171717] animate-pulse"></span>
-                    Updating…
-                </span>
-                <span>Showing <span class="font-bold text-[#171717]" x-text="meta.total ?? 0"></span> matching</span>
-                <x-admin.view-toggle />
+                <div class="flex flex-wrap items-center gap-3 text-xs font-semibold text-white/80 rounded-2xl bg-white/5 border border-white/10 p-2.5 backdrop-blur-sm shrink-0">
+                    <span x-show="searching && loaded" x-cloak class="inline-flex items-center gap-1.5 rounded-full bg-[#FFD900] px-2.5 py-1 text-[#171717] font-extrabold">
+                        <span class="h-2 w-2 rounded-full bg-[#171717] animate-pulse"></span>
+                        Updating…
+                    </span>
+                    <span class="px-1">Showing <span class="font-extrabold text-[#FFD900]" x-text="meta.total ?? 0"></span> matching</span>
+                    <x-admin.view-toggle />
+                </div>
             </div>
         </header>
 
@@ -281,27 +285,27 @@
                                     <div class="text-xs text-[#777777] mt-1" x-show="item.approved_at">Approved <span x-text="adminFormatDate(item.approved_at)"></span></div>
                                 </td>
                                 <td class="text-xs text-[#777777]" x-text="adminFormatDate(item.created_at)"></td>
-                                <td>
-                                    <div class="flex flex-wrap items-center justify-end gap-2">
+                                <td class="align-middle">
+                                    <div class="grid grid-cols-2 gap-1.5 min-w-[184px] [&_button]:w-full [&_a]:w-full lg:flex lg:flex-nowrap lg:items-center lg:justify-end lg:[&_button]:w-auto lg:[&_a]:w-auto">
                                         <a
                                             :href="detailPageUrl(item)"
-                                            class="admin-btn admin-btn-sm admin-btn-secondary"
+                                            class="admin-btn admin-btn-sm admin-btn-secondary whitespace-nowrap"
                                         >
                                             View
                                         </a>
                                         <button
                                             type="button"
                                             @click="openReview(item)"
-                                            class="admin-btn admin-btn-sm admin-btn-accent"
+                                            class="admin-btn admin-btn-sm admin-btn-accent whitespace-nowrap"
                                         >
-                                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                                             </svg>
-                                            Review
+                                            <span>Review</span>
                                         </button>
                                         @if ($canApprove)
-                                            <x-admin.approval-actions status-field="approval_status" />
+                                            <x-admin.approval-actions status-field="approval_status" class="contents" />
                                         @endif
                                     </div>
                                 </td>
@@ -344,11 +348,11 @@
                             <div class="text-[#777777]" x-text="`Commission: ${item.commission_rate ?? 0}% • Branches: ${item.branches_count ?? 0}`"></div>
                         </div>
                     </div>
-                    <div class="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-[#ECE8DE]">
-                        <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary">View</a>
-                        <button type="button" @click="openReview(item)" class="admin-btn admin-btn-sm admin-btn-accent">Review</button>
+                    <div class="grid grid-cols-2 gap-2 [&_button]:w-full [&_a]:w-full sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:[&_button]:w-auto sm:[&_a]:w-auto pt-3 border-t border-[#ECE8DE]">
+                        <a :href="detailPageUrl(item)" class="admin-btn admin-btn-sm admin-btn-secondary whitespace-nowrap">View</a>
+                        <button type="button" @click="openReview(item)" class="admin-btn admin-btn-sm admin-btn-accent whitespace-nowrap">Review</button>
                         @if ($canApprove)
-                            <x-admin.approval-actions status-field="approval_status" />
+                            <x-admin.approval-actions status-field="approval_status" class="contents" />
                         @endif
                     </div>
                 </article>

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountPhoneController;
 use App\Http\Controllers\Admin\AdminListController;
+use App\Http\Controllers\Admin\AdminStaffController;
 use App\Http\Controllers\Admin\AiOperationsController;
 use App\Http\Controllers\Admin\ApprovalController;
 use App\Http\Controllers\Admin\AuditLogController;
@@ -587,7 +588,7 @@ Route::middleware(['auth', 'account.active', 'role:delivery_partner'])
 |--------------------------------------------------------------------------
 */
 
-Route::middleware(['auth', 'account.active', 'role:admin'])
+Route::middleware(['auth', 'account.active', 'admin.staff'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -746,7 +747,13 @@ Route::middleware(['auth', 'account.active', 'role:admin'])
         // RBAC management & audit logs
         Route::middleware('permission:roles.manage')->group(function () {
             Route::get('/roles', [RoleManagementController::class, 'index'])->name('roles.index');
+            Route::post('/roles', [RoleManagementController::class, 'store'])->name('roles.store');
             Route::put('/roles/{role}/permissions', [RoleManagementController::class, 'syncPermissions'])->name('roles.permissions.sync');
+
+            Route::get('/staff', [AdminStaffController::class, 'index'])->name('staff.index');
+            Route::post('/staff', [AdminStaffController::class, 'store'])->name('staff.store');
+            Route::patch('/staff/{user}/role', [AdminStaffController::class, 'updateRole'])->name('staff.role.update');
+            Route::patch('/staff/{user}/status', [AdminStaffController::class, 'updateStatus'])->name('staff.status.update');
         });
         Route::get('/audit-logs', [AuditLogController::class, 'index'])
             ->middleware('permission:audit_logs.view')

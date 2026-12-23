@@ -9,12 +9,12 @@ class GrowthProposalPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->role?->slug === 'admin' || $user->restaurantProfile !== null;
+        return $user->isAdminStaff() || $user->restaurantProfile !== null;
     }
 
     public function view(User $user, GrowthProposal $proposal): bool
     {
-        if ($user->role?->slug === 'admin') {
+        if ($user->isAdminStaff()) {
             return true;
         }
 
@@ -31,6 +31,6 @@ class GrowthProposalPolicy
 
     public function manageAdmin(User $user): bool
     {
-        return $user->role?->slug === 'admin';
+        return $user->isAdminStaff();
     }
 }

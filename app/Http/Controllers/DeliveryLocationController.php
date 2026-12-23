@@ -214,7 +214,7 @@ class DeliveryLocationController extends Controller
     ): JsonResponse {
         $user = $request->user();
         $isAuthorized = $user !== null && (
-            ($user->hasRole('admin') && $user->hasPermission('orders.track'))
+            ($user->isAdminStaff() && $user->hasPermission('orders.track'))
             || $delivery->order->customer_id === $user->id
             || $delivery->deliveryPartner->user_id === $user->id
             || $delivery->order->branch->restaurantProfile->user_id === $user->id

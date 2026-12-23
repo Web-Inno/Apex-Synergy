@@ -25,6 +25,7 @@
             || ($adminUser?->hasPermission('campaigns.update') ?? false)
             || ($adminUser?->hasPermission('campaigns.manage_budget') ?? false)
             || ($adminUser?->hasPermission('campaigns.approve') ?? false),
+        'manageProposals' => ($adminUser?->isAdminStaff() ?? false),
     ];
 
     $urls = [
@@ -67,33 +68,43 @@
 
 <x-admin-layout title="Business Growth — HuHu Admin">
     <div x-data="adminGrowthHub(@js(['urls' => $urls, 'can' => $can]))" class="space-y-6">
-        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-                <h1 class="font-display font-bold text-2xl sm:text-3xl text-[#171717]">Business Growth Management</h1>
-                <p class="mt-1 text-sm text-[#777777]">Manage advertisements, invoices, packages, placements, business partners, collaborations, sponsorships, and promotional campaigns.</p>
+        <header class="relative overflow-hidden rounded-[30px] bg-gradient-to-br from-[#171717] via-[#22201C] to-[#171717] text-white p-6 sm:p-8 shadow-[0_6px_0_rgba(255,217,0,0.22),0_18px_36px_rgba(23,23,23,0.18)]">
+            <div class="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-[#FFD900]/15 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-12 w-56 h-56 rounded-full bg-[#FF665F]/15 blur-2xl"></div>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD900] mb-2">
+                        Ads, Sponsorships &amp; Campaigns
+                    </div>
+                    <h1 class="font-display font-bold text-2xl sm:text-4xl text-white tracking-tight">Business Growth Management</h1>
+                    <p class="mt-1.5 text-sm text-white/75 max-w-2xl">Manage advertisements, invoices, packages, placements, business partners, collaborations, sponsorships, and promotional campaigns.</p>
+                </div>
+                <button type="button" @click="loadTab(activeTab)" class="self-start sm:self-center rounded-2xl bg-gradient-to-b from-[#FFE347] to-[#FFD900] hover:from-[#FFE96B] hover:to-[#FFE033] text-[#171717] px-5 py-3 text-xs font-extrabold shadow-[0_4px_0_#C89F00] active:translate-y-0.5 transition-all shrink-0">
+                    Refresh View
+                </button>
             </div>
-            <button type="button" @click="loadTab(activeTab)" class="self-start rounded-2xl bg-[#171717] text-[#FFD900] px-4 py-2.5 text-xs font-bold hover:bg-[#2a2a2a]">
-                Refresh View
-            </button>
         </header>
 
         {{-- Primary Navigation Tabs --}}
-        <nav aria-label="Business Growth Modules" class="flex flex-wrap items-center gap-2 border-b border-[#ECE8DE] pb-3">
-            <button type="button" @click="switchTab('overview')" :class="activeTab === 'overview' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Overview</button>
+        <nav aria-label="Business Growth Modules" class="inline-flex flex-wrap items-center gap-2 rounded-[22px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] p-2 shadow-[0_4px_0_rgba(232,224,204,0.85),0_10px_20px_rgba(23,23,23,0.05)]">
+            <button type="button" @click="switchTab('overview')" :class="activeTab === 'overview' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Overview</button>
             @if ($can['manageAds'] || $can['manageAdPackages'])
-                <button type="button" @click="switchTab('advertisements')" :class="activeTab === 'advertisements' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Advertisements</button>
+                <button type="button" @click="switchTab('advertisements')" :class="activeTab === 'advertisements' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Advertisements</button>
             @endif
             @if ($can['managePartners'])
-                <button type="button" @click="switchTab('partners')" :class="activeTab === 'partners' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Business Partners</button>
+                <button type="button" @click="switchTab('partners')" :class="activeTab === 'partners' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Business Partners</button>
             @endif
             @if ($can['manageCollaborations'])
-                <button type="button" @click="switchTab('collaborations')" :class="activeTab === 'collaborations' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Collaborations</button>
+                <button type="button" @click="switchTab('collaborations')" :class="activeTab === 'collaborations' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Collaborations</button>
             @endif
             @if ($can['manageSponsorships'])
-                <button type="button" @click="switchTab('sponsorships')" :class="activeTab === 'sponsorships' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Sponsorships</button>
+                <button type="button" @click="switchTab('sponsorships')" :class="activeTab === 'sponsorships' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Sponsorships</button>
             @endif
             @if ($can['manageCampaigns'])
-                <button type="button" @click="switchTab('campaigns')" :class="activeTab === 'campaigns' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Campaigns</button>
+                <button type="button" @click="switchTab('campaigns')" :class="activeTab === 'campaigns' ? 'bg-[#171717] text-[#FFD900] shadow-[0_3px_0_#000]' : 'bg-transparent text-[#555555] hover:bg-[#FFFBE6] hover:text-[#171717]'" class="rounded-xl px-4 py-2 text-xs font-extrabold transition-all">Campaigns</button>
+            @endif
+            @if ($can['manageProposals'])
+                <button type="button" @click="switchTab('proposals')" :class="activeTab === 'proposals' ? 'bg-[#FFD900] text-[#171717]' : 'bg-white border border-[#ECE8DE] text-[#555555] hover:bg-[#FFFBE6]'" class="rounded-xl px-4 py-2 text-xs font-extrabold">Proposals &amp; Displays</button>
             @endif
         </nav>
 
@@ -107,22 +118,22 @@
                 <template x-for="i in 4" :key="i"><div class="h-28 rounded-[24px] bg-white border border-[#ECE8DE] animate-pulse"></div></template>
             </div>
             <div x-show="!loadingOverview && summary" x-cloak class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
+                <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                     <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Active Ads</div>
                     <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="(summary?.advertisements?.active ?? 0) + ' / ' + (summary?.advertisements?.total ?? 0)"></div>
                     <div class="mt-1 text-xs text-[#777777]" x-text="'Impressions: ' + (summary?.advertisements?.impressions ?? 0) + ' • CTR: ' + (summary?.advertisements?.ctr_pct ?? 0) + '%'"></div>
                 </div>
-                <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
+                <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                     <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Collaborations</div>
                     <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="(summary?.collaborations?.active ?? 0) + ' / ' + (summary?.collaborations?.total ?? 0)"></div>
                     <div class="mt-1 text-xs text-[#777777]">Active commercial partnerships</div>
                 </div>
-                <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
+                <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                     <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Sponsorship Funding</div>
                     <div class="mt-2 font-display font-bold text-2xl text-[#171717]" x-text="formatMoney(summary?.sponsorships?.received_funding ?? 0)"></div>
                     <div class="mt-1 text-xs text-[#777777]" x-text="'Consumed: ' + formatMoney(summary?.sponsorships?.consumed_funding ?? 0) + ' (' + (summary?.sponsorships?.utilization_pct ?? 0) + '%)'"></div>
                 </div>
-                <div class="rounded-[24px] bg-white border border-[#ECE8DE] p-5 shadow-sm">
+                <div class="rounded-[26px] bg-gradient-to-b from-white to-[#FFFDF8] border border-[#ECE8DE] hover:border-[#FFD900]/80 p-5 sm:p-6 shadow-[0_5px_0_rgba(232,224,204,0.85),0_12px_24px_rgba(23,23,23,0.06)] hover:-translate-y-1 transition-all duration-200">
                     <div class="text-xs font-bold uppercase tracking-wider text-[#777777]">Promotional Campaigns</div>
                     <div class="mt-2 font-display font-bold text-3xl text-[#171717]" x-text="(summary?.campaigns?.active ?? 0) + ' / ' + (summary?.campaigns?.total ?? 0)"></div>
                     <div class="mt-1 text-xs text-[#777777]">Active vs total campaigns</div>
@@ -666,6 +677,13 @@
                         </table>
                     </div>
                 </div>
+            </section>
+        @endif
+
+        {{-- TAB 7: PROPOSALS & PUBLIC DISPLAYS --}}
+        @if ($can['manageProposals'])
+            <section x-show="activeTab === 'proposals'" x-cloak class="space-y-4">
+                <x-admin-proposals-panel />
             </section>
         @endif
 
